@@ -1,0 +1,11 @@
+[project]
+name = "sllvm"
+language = "0.1"
+
+[package]
+name = "sllvm"
+version = "0.1.0"
+edition = "2026"
+
+[package.api]
+expose = ["root"]

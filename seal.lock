@@ -1,0 +1,29 @@
+version = 2
+toolchain = "seal 0.1.0"
+targets = ["x86_64-unknown-linux"]
+
+[[package]]
+name = "sllvm"
+version = "0.1.0"
+source = "path+."
+checksum = "sha256:f664284697369ca9ac6d186cc0cc8b3590784318ad77808f6b5282432befed62"
+
+[package.cfg]
+os = "linux"
+arch = "x86_64"
+env = ""
+pointer_width = 64
+debug_assertions = true
+
+[[instances]]
+name = "sllvm"
+version = "0.1.0"
+source = "path+."
+instance = 586426943
+
+[instances.cfg]
+os = "linux"
+arch = "x86_64"
+env = ""
+pointer_width = 64
+debug_assertions = true
