@@ -10,11 +10,17 @@
 //! - [`Error`] and [`ErrorKind`] for every fallible operation;
 //! - [`LlvmVersion`], [`llvm_version`], and [`require_supported_version`] for
 //!   the LLVM 23.1 baseline;
-//! - [`initialize_targets`] for idempotent target-registry initialization.
+//! - [`initialize_targets`] for idempotent target-registry initialization;
+//! - [`Context`], [`ContextOptions`], [`Diagnostic`], and
+//!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture.
 //!
-//! The package exposes the modules `error`, `support`, and `targets`, and
-//! re-exports their principal items here.
+//! The package exposes the modules `error`, `support`, `targets`, and
+//! `context`, and re-exports their principal items here.
 
+public use context::Context;
+public use context::ContextOptions;
+public use context::Diagnostic;
+public use context::DiagnosticSeverity;
 public use error::Error;
 public use error::ErrorKind;
 public use support::LlvmVersion;

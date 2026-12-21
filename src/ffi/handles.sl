@@ -15,6 +15,23 @@ internal type LLVMBool = c_int;
 extern type LLVMOpaqueError;
 internal type LLVMErrorRef = *raw mut LLVMOpaqueError;
 
+/// C `struct LLVMOpaqueContext *`, the owned context handle.
+extern type LLVMOpaqueContext;
+internal type LLVMContextRef = *raw mut LLVMOpaqueContext;
+
+/// C `struct LLVMOpaqueDiagnosticInfo *`, a borrowed diagnostic descriptor.
+extern type LLVMOpaqueDiagnosticInfo;
+internal type LLVMDiagnosticInfoRef = *raw mut LLVMOpaqueDiagnosticInfo;
+
+/// C `void (*)(LLVMDiagnosticInfoRef, void *)`, the context diagnostic handler.
+internal type LLVMDiagnosticHandler = *raw extern "c" func(
+  LLVMDiagnosticInfoRef,
+  *raw mut c_void,
+) -> ();
+
+/// C `LLVMDiagnosticSeverity`, an enum whose values fit in 32 bits.
+internal type LLVMDiagnosticSeverity = c_uint;
+
 /// C `struct LLVMOpaqueMemoryBuffer *`, the owned memory-buffer handle.
 extern type LLVMOpaqueMemoryBuffer;
 internal type LLVMMemoryBufferRef = *raw mut LLVMOpaqueMemoryBuffer;

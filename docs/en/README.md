@@ -6,7 +6,8 @@ The library is written in Seal, and its public API is pure, safe Seal.
 
 ## Status
 
-The Phase 0 foundation is implemented and verified. sllvm currently provides:
+The Phase 0 foundation and the Phase 1 `Context` slice are implemented and
+verified. sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -15,14 +16,17 @@ The Phase 0 foundation is implemented and verified. sllvm currently provides:
   `SUPPORTED_LLVM_MAJOR` and `SUPPORTED_LLVM_MINOR`;
 - `initialize_targets()` (also available as `targets::initialize()`) for
   idempotent LLVM target-registry initialization;
+- `Context`, `ContextOptions`, `Diagnostic`, and `DiagnosticSeverity` for LLVM
+  context ownership, discard-value-names control, and opt-in diagnostic
+  capture;
 - the default package feature `llvm_23_1`, which selects the LLVM 23.1 C API
   declarations.
 
-Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, and
-`sllvm::targets`. The internal `ffi` layer is not exposed. Higher-level IR,
-module, builder, target-machine, pass, and debug APIs are not implemented yet;
-[architecture.md](architecture.md) explains the layer and safety model they
-build on.
+Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
+and `sllvm::context`. The internal `ffi` layer is not exposed. Module, types,
+builder, function, target-machine, pass, and debug APIs are not implemented
+yet; [architecture.md](architecture.md) explains the layer and safety model
+they build on.
 
 ## Requirements
 
@@ -48,14 +52,17 @@ $ seal doc --project . --format json
 | `src/error.sl` | `Error`, `ErrorKind`, formatting, and standard error integration. |
 | `src/support.sl` | Runtime LLVM version, baseline constants, and compatibility checks. |
 | `src/targets.sl` | Target registry initialization. |
-| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, and FFI unit tests. |
+| `src/context.sl` | `Context` ownership, options, and diagnostic capture. |
+| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context wrappers, and FFI unit tests. |
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
+| `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
 | `docs/en/` | User documentation in English. |
 | `docs/pt_br/` | User documentation in Brazilian Portuguese. |
 
 [architecture.md](architecture.md) describes the layers, error model, memory
-ownership, version gate, and current foundation. The private FFI layer is never
-part of the public API.
+ownership, version gate, and current foundation. [context.md](context.md)
+documents context creation, options, and diagnostic capture. The private FFI
+layer is never part of the public API.
 
 ## Documentation policy
 

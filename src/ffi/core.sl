@@ -12,6 +12,31 @@ extern "c" {
   link "LLVM";
 
   // llvm-c/Core.h
+  func LLVMContextCreate() -> LLVMContextRef;
+  func LLVMContextDispose(context: LLVMContextRef);
+  func LLVMContextSetDiagnosticHandler(
+    context: LLVMContextRef,
+    handler: LLVMDiagnosticHandler,
+    diagnostic_context: *raw mut c_void,
+  );
+  func LLVMContextGetDiagnosticHandler(
+    context: LLVMContextRef,
+  ) -> LLVMDiagnosticHandler;
+  func LLVMContextGetDiagnosticContext(
+    context: LLVMContextRef,
+  ) -> *raw mut c_void;
+  func LLVMContextSetDiscardValueNames(
+    context: LLVMContextRef,
+    discard: LLVMBool,
+  );
+  func LLVMContextShouldDiscardValueNames(context: LLVMContextRef) -> LLVMBool;
+  func LLVMGetDiagInfoDescription(
+    info: LLVMDiagnosticInfoRef,
+  ) -> *raw mut c_char;
+  func LLVMGetDiagInfoSeverity(
+    info: LLVMDiagnosticInfoRef,
+  ) -> LLVMDiagnosticSeverity;
+
   func LLVMGetVersion(
     major: *raw mut c_uint,
     minor: *raw mut c_uint,

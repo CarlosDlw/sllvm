@@ -37,7 +37,7 @@ Os conceitos do LLVM mantêm seus nomes (`Context`, `Module`, `Builder`, `Type`,
 específicos de C não vazam para esta camada.
 
 Os módulos públicos atuais são `sllvm` (fachada raiz e reexports),
-`sllvm::error`, `sllvm::support` e `sllvm::targets`.
+`sllvm::error`, `sllvm::support`, `sllvm::targets` e `sllvm::context`.
 
 ### Helpers internos seguros
 
@@ -74,7 +74,9 @@ Seus arquivos são:
 | `ffi/strings.sl` | Conversão de strings C, tratamento de UTF-8, referências de erro e mensagens do LLVM com dono. |
 | `ffi/target.sl` | Busca de target e conversão do nome do target. |
 | `ffi/memory_buffer.sl` | Wrapper `RawMemoryBuffer` com dono e `Drop`. |
+| `ffi/context.sl` | Criação e configuração de contexto, callback de diagnóstico e sink de diagnóstico com dono. |
 | `ffi/tests.sl` | Testes unitários da camada FFI privada. |
+| `ffi/context_tests.sl` | Testes unitários do FFI de contexto e do sink de diagnóstico. |
 
 Todo bloco `unsafe` documenta seu invariante: não nulo, dono vivo, inicializado
 e argumentos corretos para a ABI.
@@ -83,15 +85,21 @@ e argumentos corretos para a ABI.
 
 | Módulo | Itens públicos |
 |--------|----------------|
-| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version` e `initialize_targets`. |
+| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic` e `DiagnosticSeverity`. |
 | `error` | `ErrorKind` com `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage` e `AllocationFailed`; `Error` com `new`, `with_message`, `kind`, `message` e `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version` e `require_supported_version`. |
 | `targets` | `initialize`, retornando `Result<(), Error>`. |
+| `context` | `Context` com `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics` e `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` com `severity` e `message`; `DiagnosticSeverity`. |
 
 `ErrorKind` implementa `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>` e
 `Format<Developer>`. `Error` implementa `Format<Human>`, `Format<Developer>` e
 `std::error::Error`. `LlvmVersion` tem os campos públicos `major`, `minor` e
 `patch` e implementa `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>` e
+`Format<Developer>`. `ContextOptions` tem os campos públicos
+`discard_value_names` e `capture_diagnostics` e implementa `Copy`, `Clone`,
+`PartialEq` e `Eq`. `Context` implementa `Drop`. `DiagnosticSeverity`
+implementa `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>` e
+`Format<Developer>`; `Diagnostic` implementa `Format<Human>` e
 `Format<Developer>`.
 
 Todas as declarações FFI sensíveis à versão são controladas pela feature
@@ -143,6 +151,38 @@ Alocações do LLVM e alocações do Seal são contratos separados:
 - strings C vazias e buffers de memória vazios são válidos; bytes NUL internos
   são rejeitados antes de chegar ao LLVM.
 
+## Contexto e diagnósticos
+
+`Context` é dono de um `LLVMContextRef` e o libera exatamente uma vez com
+`LLVMContextDispose` no `Drop`. O wrapper público guarda o handle raw e um sink
+de diagnóstico com dono em campos privados; nenhum tipo FFI aparece em campo,
+assinatura ou alias público.
+
+- `Context::new()` usa `ContextOptions` padrão.
+- `Context::with_options(options)` aplica `discard_value_names` e
+  `capture_diagnostics` na criação. Se o sink foi alocado mas a criação do
+  contexto falha, o sink é descartado antes de retornar o erro.
+- `set_discard_value_names` e `should_discard_value_names` definem e consultam
+  a flag por contexto. A configuração é isolada entre contextos.
+- `enable_diagnostics` instala um callback C cujo payload `void *` aponta para
+  o `DiagnosticSink` com dono no heap. `disable_diagnostics` limpa o handler e
+  restaura o handler padrão do LLVM; diagnósticos em buffer permanecem até
+  serem retirados ou limpos.
+- O callback copia cada descrição com o disposer do LLVM e a acrescenta ao
+  sink. Ele nunca entra em pânico através da fronteira C: falhas de alocação
+  incrementam o contador de descartados, e UTF-8 inválido é registrado de forma
+  explícita como o texto do erro de conversão.
+- `take_diagnostics` retorna um `Vec<Diagnostic>` na ordem de captura ou
+  `AllocationFailed` quando o vetor de resultado não pode ser alocado, mantendo
+  o buffer intacto. `clear_diagnostics` descarta as entradas em buffer.
+- `Drop` remove o callback antes de liberar o contexto e antes de liberar a
+  alocação do sink.
+
+O ponteiro do sink permanece estável porque é uma alocação separada no heap;
+um valor de contexto pode se mover sem invalidar o payload de um callback
+instalado. Os diagnósticos são opcionais, então um contexto padrão mantém o
+handler normal do LLVM.
+
 ## Versão, link e inicialização de targets do LLVM
 
 A linha de base suportada é o LLVM 23.1 (`SUPPORTED_LLVM_MAJOR = 23`,
@@ -173,11 +213,14 @@ sllvm não mantém estado global mutável próprio.
 
 - Assinaturas, campos e aliases de tipo públicos não contêm ponteiros raw,
   tipos escalares C, handles opacos do LLVM nem `unsafe`.
-- O snapshot da API pública expõe `root`, `error`, `support` e `targets`; `ffi`
-  aparece nos metadados como não exposto e não tem itens públicos.
+- O snapshot da API pública expõe `root`, `error`, `support`, `targets` e
+  `context`; `ffi` aparece nos metadados como não exposto e não tem itens
+  públicos.
 - `LlvmVersion` é um tipo de valor `Copy`; `Error` é dono da cópia da mensagem.
 - Mensagens e buffers de memória com dono do LLVM são possuídos e liberados por
   wrappers privados, nunca pelos chamadores.
+- `Context` é dono do handle do LLVM e do sink de diagnóstico. Descartá-lo limpa
+  o callback de diagnóstico, libera o contexto uma vez e libera o sink.
 - Handles nulos são rejeitados antes da desreferência, bytes NUL são rejeitados
   antes da conversão para C e UTF-8 inválido vira um erro tipado.
 - Wrappers futuros do LLVM preservarão estas regras: wrappers com dono usam

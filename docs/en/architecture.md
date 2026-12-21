@@ -36,7 +36,7 @@ LLVM concepts keep their own names (`Context`, `Module`, `Builder`, `Type`,
 functions do not leak into this layer.
 
 The current public modules are `sllvm` (root facade and re-exports),
-`sllvm::error`, `sllvm::support`, and `sllvm::targets`.
+`sllvm::error`, `sllvm::support`, `sllvm::targets`, and `sllvm::context`.
 
 ### Internal safe helpers
 
@@ -73,7 +73,9 @@ Its files are:
 | `ffi/strings.sl` | C string conversion, UTF-8 handling, error references, and owned LLVM messages. |
 | `ffi/target.sl` | Target lookup and target name conversion. |
 | `ffi/memory_buffer.sl` | Owning `RawMemoryBuffer` wrapper with `Drop`. |
+| `ffi/context.sl` | Context creation, configuration, diagnostic callback, and owned diagnostic sink. |
 | `ffi/tests.sl` | Unit tests for the private FFI layer. |
+| `ffi/context_tests.sl` | Unit tests for context FFI and the diagnostic sink. |
 
 Every `unsafe` block documents its invariant: non-null, live owner, initialized,
 and ABI-correct arguments.
@@ -82,16 +84,22 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, and `initialize_targets`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, and `DiagnosticSeverity`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
+| `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
 
 `ErrorKind` implements `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>`, and
 `Format<Developer>`. `Error` implements `Format<Human>`,
 `Format<Developer>`, and `std::error::Error`. `LlvmVersion` has public
 `major`, `minor`, and `patch` fields and implements `Copy`, `Clone`,
 `PartialEq`, `Eq`, `Format<Human>`, and `Format<Developer>`.
+`ContextOptions` has public `discard_value_names` and `capture_diagnostics`
+fields and implements `Copy`, `Clone`, `PartialEq`, and `Eq`. `Context`
+implements `Drop`. `DiagnosticSeverity` implements `Copy`, `Clone`,
+`PartialEq`, `Eq`, `Format<Human>`, and `Format<Developer>`; `Diagnostic`
+implements `Format<Human>` and `Format<Developer>`.
 
 All version-specific FFI declarations are gated by the default package feature
 `llvm_23_1`.
@@ -142,6 +150,37 @@ LLVM allocations and Seal allocations are separate contracts:
 - Empty C strings and empty memory buffers are valid; interior NUL bytes are
   rejected before reaching LLVM.
 
+## Context and diagnostics
+
+`Context` owns one `LLVMContextRef` and disposes it exactly once with
+`LLVMContextDispose` in `Drop`. The public wrapper holds the raw handle and an
+owned diagnostic sink in private fields; no FFI type appears in a public field,
+signature, or alias.
+
+- `Context::new()` uses default `ContextOptions`.
+- `Context::with_options(options)` applies `discard_value_names` and
+  `capture_diagnostics` at creation. If the sink was allocated but context
+  creation fails, the sink is dropped before the error is returned.
+- `set_discard_value_names` and `should_discard_value_names` set and query the
+  per-context flag. The setting is isolated between contexts.
+- `enable_diagnostics` installs a C callback whose `void *` payload points to
+  the heap-owned `DiagnosticSink`. `disable_diagnostics` clears the handler and
+  restores LLVM's default handler; buffered diagnostics stay until taken or
+  cleared.
+- The callback copies each description with the LLVM disposer and appends it
+  to the sink. It never panics across the C boundary: allocation failures
+  increment the discarded counter, and invalid UTF-8 is recorded explicitly as
+  the conversion error text.
+- `take_diagnostics` returns a `Vec<Diagnostic>` in capture order or
+  `AllocationFailed` when the result vector cannot be allocated, leaving the
+  buffer intact. `clear_diagnostics` drops the buffered entries.
+- `Drop` removes the callback before disposing the context and before the sink
+  allocation is released.
+
+The sink pointer stays stable because it is a separate heap allocation; a
+context value can move without invalidating an installed callback payload.
+Diagnostics are opt-in, so a default context keeps LLVM's normal handler.
+
 ## LLVM version, linking, and target initialization
 
 The supported baseline is LLVM 23.1 (`SUPPORTED_LLVM_MAJOR = 23`,
@@ -171,11 +210,13 @@ its own.
 
 - Public signatures, fields, and type aliases contain no raw pointers, C
   scalar types, opaque LLVM handles, or `unsafe`.
-- The public API snapshot exposes `root`, `error`, `support`, and `targets`;
-  `ffi` is present in metadata as unexposed and has no public items.
+- The public API snapshot exposes `root`, `error`, `support`, `targets`, and
+  `context`; `ffi` is present in metadata as unexposed and has no public items.
 - `LlvmVersion` is a `Copy` value type; `Error` owns its message copy.
 - LLVM-owned messages and memory buffers are owned and disposed by private
   wrappers, never by callers.
+- `Context` owns its LLVM handle and its diagnostic sink. Dropping it clears
+  the diagnostic callback, disposes the context once, and releases the sink.
 - Null handles are rejected before dereference, NUL bytes are rejected before
   C conversion, and invalid UTF-8 is converted into a typed error.
 - Future LLVM wrappers will preserve these rules: owning wrappers use `Drop`,
