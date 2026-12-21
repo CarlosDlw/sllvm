@@ -12,15 +12,18 @@
 //!   the LLVM 23.1 baseline;
 //! - [`initialize_targets`] for idempotent target-registry initialization;
 //! - [`Context`], [`ContextOptions`], [`Diagnostic`], and
-//!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture.
+//!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;
+//! - [`Type`] and the basic context type constructors for integers, floating
+//!   types, pointers, functions, structs, arrays, and fixed vectors.
 //!
-//! The package exposes the modules `error`, `support`, `targets`, and
-//! `context`, and re-exports their principal items here.
+//! The package exposes the modules `error`, `support`, `targets`, `context`,
+//! and `types`, and re-exports their principal items here.
 
 public use context::Context;
 public use context::ContextOptions;
 public use context::Diagnostic;
 public use context::DiagnosticSeverity;
+public use types::Type;
 public use error::Error;
 public use error::ErrorKind;
 public use support::LlvmVersion;

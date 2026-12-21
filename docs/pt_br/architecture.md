@@ -75,8 +75,10 @@ Seus arquivos são:
 | `ffi/target.sl` | Busca de target e conversão do nome do target. |
 | `ffi/memory_buffer.sl` | Wrapper `RawMemoryBuffer` com dono e `Drop`. |
 | `ffi/context.sl` | Criação e configuração de contexto, callback de diagnóstico e sink de diagnóstico com dono. |
+| `ffi/types.sl` | Construtores raw de tipos, validação de tipo, checagens de dono e impressão de tipos. |
 | `ffi/tests.sl` | Testes unitários da camada FFI privada. |
 | `ffi/context_tests.sl` | Testes unitários do FFI de contexto e do sink de diagnóstico. |
+| `ffi/types_tests.sl` | Testes unitários dos wrappers FFI de tipos e helpers de validação. |
 
 Todo bloco `unsafe` documenta seu invariante: não nulo, dono vivo, inicializado
 e argumentos corretos para a ABI.
@@ -85,11 +87,12 @@ e argumentos corretos para a ABI.
 
 | Módulo | Itens públicos |
 |--------|----------------|
-| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic` e `DiagnosticSeverity`. |
+| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity` e `Type`. |
 | `error` | `ErrorKind` com `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage` e `AllocationFailed`; `Error` com `new`, `with_message`, `kind`, `message` e `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version` e `require_supported_version`. |
 | `targets` | `initialize`, retornando `Result<(), Error>`. |
 | `context` | `Context` com `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics` e `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` com `severity` e `message`; `DiagnosticSeverity`. |
+| `types` | `Type` com `context`, `is_same` e `print_to_string`; construtores em `Context`: `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `float_type`, `double_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type` e `vector_type`. |
 
 `ErrorKind` implementa `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>` e
 `Format<Developer>`. `Error` implementa `Format<Human>`, `Format<Developer>` e
@@ -100,7 +103,8 @@ e argumentos corretos para a ABI.
 `PartialEq` e `Eq`. `Context` implementa `Drop`. `DiagnosticSeverity`
 implementa `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>` e
 `Format<Developer>`; `Diagnostic` implementa `Format<Human>` e
-`Format<Developer>`.
+`Format<Developer>`. `Type<'ctx>` é um handle emprestado `Copy` e `Clone`
+ligado à região do seu contexto.
 
 Todas as declarações FFI sensíveis à versão são controladas pela feature
 padrão `llvm_23_1`.
@@ -183,6 +187,30 @@ um valor de contexto pode se mover sem invalidar o payload de um callback
 instalado. Os diagnósticos são opcionais, então um contexto padrão mantém o
 handler normal do LLVM.
 
+## Tipos
+
+`Type<'ctx>` é um handle emprestado `Copy` cuja região o liga ao `Context`
+dono; o LLVM é dono e deduplica o tipo durante a vida do contexto. `context()`
+retorna o dono, `is_same(other)` compara a identidade do tipo no LLVM e
+`print_to_string()` retorna a grafia do LLVM em uma `String` com dono.
+
+Os construtores básicos ficam em `Context` e retornam
+`Result<Type<'ctx>, Error>`: `void_type`, `int1_type`, `int8_type`,
+`int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`,
+`float_type`, `double_type`, `pointer_type`, `pointer_type_with_address_space`,
+`function_type`, `struct_type`, `opaque_struct_type`, `array_type` e
+`vector_type`.
+
+A validação pública roda antes das chamadas ao LLVM: larguras inteiras devem
+estar em `1..=8388608`; tipos de retorno e parâmetro de função, campos de
+struct, elementos de array e elementos de vetor são checados contra as regras
+de categoria e sizedness do LLVM; contagens de vetor devem ser não zero; nomes
+de struct opaca rejeitam bytes NUL internos. Tipos passados de outro contexto
+retornam `ErrorKind::WrongOwner` com
+`type belongs to a different LLVM context`. Entrada inválida retorna
+`ErrorKind::InvalidArgument` ou `ErrorKind::NulInString` com a mensagem
+documentada em vez de chegar a uma asserção do LLVM.
+
 ## Versão, link e inicialização de targets do LLVM
 
 A linha de base suportada é o LLVM 23.1 (`SUPPORTED_LLVM_MAJOR = 23`,
@@ -213,9 +241,9 @@ sllvm não mantém estado global mutável próprio.
 
 - Assinaturas, campos e aliases de tipo públicos não contêm ponteiros raw,
   tipos escalares C, handles opacos do LLVM nem `unsafe`.
-- O snapshot da API pública expõe `root`, `error`, `support`, `targets` e
-  `context`; `ffi` aparece nos metadados como não exposto e não tem itens
-  públicos.
+- O snapshot da API pública expõe `root`, `error`, `support`, `targets`,
+  `context` e `types`; `ffi` aparece nos metadados como não exposto e não tem
+  itens públicos.
 - `LlvmVersion` é um tipo de valor `Copy`; `Error` é dono da cópia da mensagem.
 - Mensagens e buffers de memória com dono do LLVM são possuídos e liberados por
   wrappers privados, nunca pelos chamadores.
@@ -223,6 +251,8 @@ sllvm não mantém estado global mutável próprio.
   o callback de diagnóstico, libera o contexto uma vez e libera o sink.
 - Handles nulos são rejeitados antes da desreferência, bytes NUL são rejeitados
   antes da conversão para C e UTF-8 inválido vira um erro tipado.
+- `Type<'ctx>` é um handle emprestado `Copy` ligado à região do contexto;
+  todo construtor verifica a posse do contexto antes de chamar o LLVM.
 - Wrappers futuros do LLVM preservarão estas regras: wrappers com dono usam
   `Drop`, handles emprestados são `Copy` e regiões do Seal impedem uso depois
   que o dono é liberado.

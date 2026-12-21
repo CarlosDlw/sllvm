@@ -231,6 +231,11 @@ public struct Context {
 }
 
 impl Context {
+  /// Returns the private LLVM context handle for internal type factories.
+  internal func raw_handle(self: *Context) -> ffi::LLVMContextRef {
+    (*self).raw
+  }
+
   /// Creates a context with the default options.
   public func new() -> Result<Context, Error> {
     Context::with_options(ContextOptions::new())

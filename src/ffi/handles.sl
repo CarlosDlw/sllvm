@@ -23,6 +23,13 @@ internal type LLVMContextRef = *raw mut LLVMOpaqueContext;
 extern type LLVMOpaqueDiagnosticInfo;
 internal type LLVMDiagnosticInfoRef = *raw mut LLVMOpaqueDiagnosticInfo;
 
+/// C `struct LLVMOpaqueType *`, a context-owned LLVM type handle.
+extern type LLVMOpaqueType;
+internal type LLVMTypeRef = *raw mut LLVMOpaqueType;
+
+/// C `LLVMTypeKind`, an enum whose values fit in 32 bits.
+internal type LLVMTypeKind = c_uint;
+
 /// C `void (*)(LLVMDiagnosticInfoRef, void *)`, the context diagnostic handler.
 internal type LLVMDiagnosticHandler = *raw extern "c" func(
   LLVMDiagnosticInfoRef,

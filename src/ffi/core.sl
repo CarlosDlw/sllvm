@@ -37,6 +37,47 @@ extern "c" {
     info: LLVMDiagnosticInfoRef,
   ) -> LLVMDiagnosticSeverity;
 
+  // llvm-c/Core.h — types
+  func LLVMVoidTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMIntTypeInContext(
+    context: LLVMContextRef,
+    num_bits: c_uint,
+  ) -> LLVMTypeRef;
+  func LLVMFloatTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMDoubleTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMPointerTypeInContext(
+    context: LLVMContextRef,
+    address_space: c_uint,
+  ) -> LLVMTypeRef;
+  func LLVMFunctionType(
+    return_type: LLVMTypeRef,
+    param_types: *raw mut LLVMTypeRef,
+    param_count: c_uint,
+    is_vararg: LLVMBool,
+  ) -> LLVMTypeRef;
+  func LLVMStructTypeInContext(
+    context: LLVMContextRef,
+    element_types: *raw mut LLVMTypeRef,
+    element_count: c_uint,
+    packed: LLVMBool,
+  ) -> LLVMTypeRef;
+  func LLVMStructCreateNamed(
+    context: LLVMContextRef,
+    name: *raw c_char,
+  ) -> LLVMTypeRef;
+  func LLVMArrayType2(
+    element_type: LLVMTypeRef,
+    element_count: u64,
+  ) -> LLVMTypeRef;
+  func LLVMVectorType(
+    element_type: LLVMTypeRef,
+    element_count: c_uint,
+  ) -> LLVMTypeRef;
+  func LLVMGetTypeKind(ty: LLVMTypeRef) -> LLVMTypeKind;
+  func LLVMTypeIsSized(ty: LLVMTypeRef) -> LLVMBool;
+  func LLVMGetTypeContext(ty: LLVMTypeRef) -> LLVMContextRef;
+  func LLVMPrintTypeToString(ty: LLVMTypeRef) -> *raw mut c_char;
+
   func LLVMGetVersion(
     major: *raw mut c_uint,
     minor: *raw mut c_uint,

@@ -74,8 +74,10 @@ Its files are:
 | `ffi/target.sl` | Target lookup and target name conversion. |
 | `ffi/memory_buffer.sl` | Owning `RawMemoryBuffer` wrapper with `Drop`. |
 | `ffi/context.sl` | Context creation, configuration, diagnostic callback, and owned diagnostic sink. |
+| `ffi/types.sl` | Raw type constructors, type-kind validation, owner checks, and type printing. |
 | `ffi/tests.sl` | Unit tests for the private FFI layer. |
 | `ffi/context_tests.sl` | Unit tests for context FFI and the diagnostic sink. |
+| `ffi/types_tests.sl` | Unit tests for type FFI wrappers and validation helpers. |
 
 Every `unsafe` block documents its invariant: non-null, live owner, initialized,
 and ABI-correct arguments.
@@ -84,11 +86,12 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, and `DiagnosticSeverity`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, and `Type`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
 | `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
+| `types` | `Type` with `context`, `is_same`, and `print_to_string`; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `float_type`, `double_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, and `vector_type`. |
 
 `ErrorKind` implements `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>`, and
 `Format<Developer>`. `Error` implements `Format<Human>`,
@@ -99,7 +102,8 @@ and ABI-correct arguments.
 fields and implements `Copy`, `Clone`, `PartialEq`, and `Eq`. `Context`
 implements `Drop`. `DiagnosticSeverity` implements `Copy`, `Clone`,
 `PartialEq`, `Eq`, `Format<Human>`, and `Format<Developer>`; `Diagnostic`
-implements `Format<Human>` and `Format<Developer>`.
+implements `Format<Human>` and `Format<Developer>`. `Type<'ctx>` is a `Copy`
+and `Clone` borrowed handle tied to its context region.
 
 All version-specific FFI declarations are gated by the default package feature
 `llvm_23_1`.
@@ -181,6 +185,28 @@ The sink pointer stays stable because it is a separate heap allocation; a
 context value can move without invalidating an installed callback payload.
 Diagnostics are opt-in, so a default context keeps LLVM's normal handler.
 
+## Types
+
+`Type<'ctx>` is a `Copy` borrowed handle whose region ties it to the owning
+`Context`; LLVM owns and deduplicates the type for the context lifetime.
+`context()` returns the owner, `is_same(other)` compares LLVM type identity,
+and `print_to_string()` returns the LLVM spelling as an owned `String`.
+
+Basic constructors live on `Context` and return `Result<Type<'ctx>, Error>`:
+`void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`,
+`int64_type`, `int128_type`, `int_type`, `float_type`, `double_type`,
+`pointer_type`, `pointer_type_with_address_space`, `function_type`,
+`struct_type`, `opaque_struct_type`, `array_type`, and `vector_type`.
+
+Public validation runs before LLVM calls: integer widths must be in
+`1..=8388608`; function return and parameter types, struct fields, array
+elements, and vector elements are checked against LLVM's kind and sizedness
+rules; vector counts must be non-zero; opaque struct names reject interior
+NUL bytes. Types passed from another context return `ErrorKind::WrongOwner`
+with `type belongs to a different LLVM context`. Invalid input returns
+`ErrorKind::InvalidArgument` or `ErrorKind::NulInString` with the documented
+message instead of reaching an LLVM assertion.
+
 ## LLVM version, linking, and target initialization
 
 The supported baseline is LLVM 23.1 (`SUPPORTED_LLVM_MAJOR = 23`,
@@ -210,8 +236,9 @@ its own.
 
 - Public signatures, fields, and type aliases contain no raw pointers, C
   scalar types, opaque LLVM handles, or `unsafe`.
-- The public API snapshot exposes `root`, `error`, `support`, `targets`, and
-  `context`; `ffi` is present in metadata as unexposed and has no public items.
+- The public API snapshot exposes `root`, `error`, `support`, `targets`,
+  `context`, and `types`; `ffi` is present in metadata as unexposed and has no
+  public items.
 - `LlvmVersion` is a `Copy` value type; `Error` owns its message copy.
 - LLVM-owned messages and memory buffers are owned and disposed by private
   wrappers, never by callers.
@@ -219,6 +246,8 @@ its own.
   the diagnostic callback, disposes the context once, and releases the sink.
 - Null handles are rejected before dereference, NUL bytes are rejected before
   C conversion, and invalid UTF-8 is converted into a typed error.
+- `Type<'ctx>` is a borrowed `Copy` handle tied to its context region; every
+  constructor checks context ownership before calling LLVM.
 - Future LLVM wrappers will preserve these rules: owning wrappers use `Drop`,
   borrowed handles are `Copy`, and Seal regions prevent use after the owner is
   dropped.
