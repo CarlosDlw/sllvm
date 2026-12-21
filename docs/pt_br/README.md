@@ -1,0 +1,84 @@
+# sllvm
+
+sllvm é uma biblioteca Seal que envolve a API C do LLVM para construir
+compiladores. Um programa Seal usa sllvm para criar IR do LLVM, otimizá-la e
+emitir código nativo. A biblioteca é escrita em Seal, e sua API pública é Seal
+puro e seguro.
+
+## Estado
+
+A fundação da Fase 0 está implementada e verificada. O sllvm fornece atualmente:
+
+- `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
+  desenvolvedor e integração com `std::error::Error`;
+- `LlvmVersion`, `llvm_version()`, `is_supported_version()`,
+  `require_supported_version()` e as constantes da linha de base
+  `SUPPORTED_LLVM_MAJOR` e `SUPPORTED_LLVM_MINOR`;
+- `initialize_targets()` (também disponível como `targets::initialize()`) para
+  inicialização idempotente do registro de targets do LLVM;
+- a feature padrão `llvm_23_1`, que seleciona as declarações da API C do
+  LLVM 23.1.
+
+Os módulos públicos são `sllvm`, `sllvm::error`, `sllvm::support` e
+`sllvm::targets`. A camada interna `ffi` não é exposta. APIs de IR, módulo,
+builder, máquina de destino, passes e debug de nível superior ainda não estão
+implementadas; [architecture.md](architecture.md) explica a camada e o modelo
+de segurança sobre os quais elas serão construídas.
+
+## Requisitos
+
+- Seal 0.1 (`seal` e `sealc` no `PATH`)
+- API C do LLVM 23.1 no host (biblioteca compartilhada `libLLVM` e headers
+  `llvm-c`)
+
+## Comandos
+
+```console
+$ seal check --project .
+$ seal test --project .
+$ seal build --project .
+$ seal api --project . --json
+$ seal doc --project . --format json
+```
+
+## Estrutura do projeto
+
+| Caminho | Conteúdo |
+|---------|----------|
+| `seal.toml` | Manifesto do pacote, features e exposição da API pública. |
+| `src/lib.sl` | Raiz do pacote e fachada pública. |
+| `src/error.sl` | `Error`, `ErrorKind`, formatação e integração com o erro padrão. |
+| `src/support.sl` | Versão do LLVM em tempo de execução, constantes da linha de base e checagens de compatibilidade. |
+| `src/targets.sl` | Inicialização do registro de targets. |
+| `src/ffi/` | Declarações FFI privadas, tipos de handle, conversões, buffers com dono e testes unitários do FFI. |
+| `tests/foundation.sl` | Testes de integração de consumidor para link, versão, erros e inicialização de targets. |
+| `docs/en/` | Documentação do usuário em inglês. |
+| `docs/pt_br/` | Documentação do usuário em português do Brasil. |
+
+[architecture.md](architecture.md) descreve as camadas, o modelo de erros, a
+posse de memória, o portão de versão e a fundação atual. A camada FFI privada
+nunca faz parte da API pública.
+
+## Política de documentação
+
+Toda feature concluída é documentada em `docs/en/` e `docs/pt_br/` na mesma
+mudança. As duas pastas mantêm a mesma estrutura e os mesmos fatos. A
+documentação descreve comportamento implementado. O trabalho planejado fica no
+plano de implementação local, não aqui.
+
+## Contrato de design
+
+- A API pública usa apenas Seal seguro: structs, enums, traits, referências,
+  slices, `String`, `Vec`, `Option`, `Result` e tipos da biblioteca padrão.
+- A API pública nunca expõe ponteiros raw (`*raw`), handles C opacos ou tipos
+  escalares C, e nunca exige que o chamador escreva `unsafe`.
+- Posse e tempo de vida são garantidos por regiões do Seal. Objetos do LLVM
+  com dono liberam seus recursos com `Drop`.
+- Operações falíveis do LLVM retornam erros tipados em `Result` que preservam
+  os diagnósticos do LLVM.
+- Todas as declarações `extern "c"`, conversões de ponteiros raw e blocos
+  `unsafe` ficam dentro da camada FFI interna privada.
+- A biblioteca é confinada a uma única thread e não mantém estado global
+  mutável.
+
+Veja [architecture.md](architecture.md) para detalhes.

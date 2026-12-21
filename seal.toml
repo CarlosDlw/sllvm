@@ -6,6 +6,12 @@ language = "0.1"
 name = "sllvm"
 version = "0.1.0"
 edition = "2026"
+description = "A safe Seal wrapper for the LLVM C API"
+stdlib = "std"
+
+[package.features]
+default = ["llvm_23_1"]
+llvm_23_1 = []
 
 [package.api]
-expose = ["root"]
+expose = ["root", "error", "support", "targets"]

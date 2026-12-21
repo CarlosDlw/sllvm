@@ -1,3 +1,26 @@
-public func answer() -> i32 {
-  42
-}
+//! sllvm — a safe Seal wrapper for the LLVM C API.
+//!
+//! The public API is pure Seal: it uses regions, owning wrappers with `Drop`,
+//! borrowed handles with `Copy`, and typed `Result` errors. LLVM opaque handles,
+//! raw pointers, C strings, and `unsafe` blocks stay inside the private `ffi`
+//! module and are never part of a public signature.
+//!
+//! This foundation provides:
+//!
+//! - [`Error`] and [`ErrorKind`] for every fallible operation;
+//! - [`LlvmVersion`], [`llvm_version`], and [`require_supported_version`] for
+//!   the LLVM 23.1 baseline;
+//! - [`initialize_targets`] for idempotent target-registry initialization.
+//!
+//! The package exposes the modules `error`, `support`, and `targets`, and
+//! re-exports their principal items here.
+
+public use error::Error;
+public use error::ErrorKind;
+public use support::LlvmVersion;
+public use support::SUPPORTED_LLVM_MAJOR;
+public use support::SUPPORTED_LLVM_MINOR;
+public use support::is_supported_version;
+public use support::llvm_version;
+public use support::require_supported_version;
+public use targets::initialize as initialize_targets;

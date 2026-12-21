@@ -6,7 +6,11 @@ targets = ["x86_64-unknown-linux"]
 name = "sllvm"
 version = "0.1.0"
 source = "path+."
-checksum = "sha256:f664284697369ca9ac6d186cc0cc8b3590784318ad77808f6b5282432befed62"
+checksum = "sha256:acc71483e081f725b2e405dbc1d4a99500883367a6f5f21cdb20c986f74f19be"
+features = [
+    "default",
+    "llvm_23_1",
+]
 
 [package.cfg]
 os = "linux"
@@ -19,7 +23,11 @@ debug_assertions = true
 name = "sllvm"
 version = "0.1.0"
 source = "path+."
-instance = 586426943
+instance = 174333554
+features = [
+    "default",
+    "llvm_23_1",
+]
 
 [instances.cfg]
 os = "linux"

@@ -1,0 +1,197 @@
+# sllvm architecture
+
+## Purpose
+
+sllvm lets Seal programs build and process LLVM IR without touching LLVM's C
+ABI. Target users are compilers: a front end creates types, functions, globals,
+and instructions through the safe API, runs the optimization pipeline, and
+emits object files, assembly, or bitcode.
+
+## Layers
+
+The library has three layers. Dependencies point only downward.
+
+```text
+consumer Seal code
+  -> public safe API
+     -> internal safe helpers (conversion, validation, error mapping)
+        -> private FFI module (extern "c", opaque types, raw pointers, unsafe)
+           -> system LLVM C API (libLLVM)
+```
+
+### Public safe API
+
+The public API is pure Seal:
+
+- named structs and enums, not C handles or integer flags;
+- `*T` and `*mut T` references with inferred or written regions;
+- `*str` / `String` for text, `*[u8]` / `Vec<u8>` for bytes, `*Path` for paths;
+- `Option` for absent objects and `Result<T, Error>` for fallible operations;
+- `Drop` on owning wrappers and `Copy` on non-owning borrowed handles;
+- no `*raw`, no C scalar types, no opaque FFI types, no `unsafe` required of
+  callers.
+
+LLVM concepts keep their own names (`Context`, `Module`, `Builder`, `Type`,
+`Function`, `BasicBlock`, `TargetMachine`, and so on). C-specific names and
+functions do not leak into this layer.
+
+The current public modules are `sllvm` (root facade and re-exports),
+`sllvm::error`, `sllvm::support`, and `sllvm::targets`.
+
+### Internal safe helpers
+
+This layer converts Seal values to FFI values and back. In the current
+foundation it:
+
+- converts `*str` / `String` to NUL-terminated buffers and rejects interior NUL
+  bytes with a typed error carrying the byte offset;
+- copies LLVM-owned C strings into Seal `String` values and releases the
+  original with the matching LLVM disposer;
+- wraps LLVM error references and `char *` error messages in `Error` values,
+  consuming the LLVM error reference;
+- rejects null handles and maps allocation failures to typed errors;
+- validates the runtime LLVM version against the build baseline.
+
+### Private FFI layer
+
+The `ffi` module is internal and is not exposed by the package API. It holds:
+
+- `extern "c"` prototypes for LLVM C API functions, grouped by concern;
+- one opaque `extern type` per LLVM opaque handle, so different handles cannot
+  be mixed accidentally;
+- exact C scalar spellings (`c_uint`, `c_int`, `c_char`, `size_t`);
+- every raw pointer conversion and every `unsafe` block.
+
+Its files are:
+
+| Path | Responsibility |
+|------|----------------|
+| `ffi/handles.sl` | Opaque `extern type` handles and C scalar aliases. |
+| `ffi/core.sl` | LLVM 23.1 C declarations and the `link "LLVM"` directive. |
+| `ffi/init.sl` | Target registry initializer declarations for all backends in `libLLVM`. |
+| `ffi/raw.sl` | Safe internal wrappers around the unsafe version and initialization calls. |
+| `ffi/strings.sl` | C string conversion, UTF-8 handling, error references, and owned LLVM messages. |
+| `ffi/target.sl` | Target lookup and target name conversion. |
+| `ffi/memory_buffer.sl` | Owning `RawMemoryBuffer` wrapper with `Drop`. |
+| `ffi/tests.sl` | Unit tests for the private FFI layer. |
+
+Every `unsafe` block documents its invariant: non-null, live owner, initialized,
+and ABI-correct arguments.
+
+## Implemented foundation
+
+| Module | Public items |
+|--------|--------------|
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, and `initialize_targets`. |
+| `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
+| `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
+| `targets` | `initialize`, returning `Result<(), Error>`. |
+
+`ErrorKind` implements `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>`, and
+`Format<Developer>`. `Error` implements `Format<Human>`,
+`Format<Developer>`, and `std::error::Error`. `LlvmVersion` has public
+`major`, `minor`, and `patch` fields and implements `Copy`, `Clone`,
+`PartialEq`, `Eq`, `Format<Human>`, and `Format<Developer>`.
+
+All version-specific FFI declarations are gated by the default package feature
+`llvm_23_1`.
+
+## Error model
+
+All fallible operations return `Result<T, Error>`. `Error` stores an
+`ErrorKind` and an `Option<String>` diagnostic message owned by Seal. The
+message is copied from any LLVM diagnostic text, so an `Error` never borrows
+from LLVM after creation.
+
+- `Error::new(kind)` creates an error without a message.
+- `Error::with_message(kind, message)` copies the message; if the copy cannot
+  be allocated, the result is `AllocationFailed` with no message.
+- `Error::kind()` returns the stable kind, `Error::message()` returns
+  `Option<*str>` borrowed from the error, and `Error::is(kind)` tests the kind.
+- `Format<Human>` prints `Kind` or `Kind: message`; `Format<Developer>` prints
+  the structured `Error { kind: ..., message: ... }` form.
+- `ErrorKind::name()` returns the stable developer-facing kind name.
+
+C string conversions reject an interior NUL with `NulInString` and the message
+`interior zero byte at position N`. Invalid UTF-8 from C returns `InvalidUtf8`
+with the message `invalid UTF-8 at byte N`. A null C string or null LLVM error
+reference returns `NullHandle`. An LLVM error reference becomes `LlvmMessage`
+with its copied message; a target lookup failure becomes `InvalidArgument`
+with the copied LLVM message when one is present.
+
+Caller mistakes never become undefined behavior, LLVM assertions, or silent
+fallbacks. Public methods in this foundation return errors for invalid input
+and do not panic on caller-recoverable failures.
+
+## Memory rules
+
+LLVM allocations and Seal allocations are separate contracts:
+
+- Seal strings cross into C only through a `CString` built by
+  `CString::try_new`; Seal memory is never freed by C.
+- LLVM-owned C messages are wrapped in an internal `OwnedMessage` immediately
+  on receipt, so the matching disposer (`LLVMDisposeMessage` or
+  `LLVMDisposeErrorMessage`) runs exactly once on success and on every error
+  path.
+- `LLVMGetErrorMessage` consumes the LLVM error reference and returns an owned
+  message that is copied before disposal.
+- LLVM memory buffers are held by the private `RawMemoryBuffer` owner, which
+  releases them with `LLVMDisposeMemoryBuffer` on drop; callers receive a
+  copied `Vec<u8>`.
+- Allocation failures in Seal conversions are mapped to `AllocationFailed`.
+- Empty C strings and empty memory buffers are valid; interior NUL bytes are
+  rejected before reaching LLVM.
+
+## LLVM version, linking, and target initialization
+
+The supported baseline is LLVM 23.1 (`SUPPORTED_LLVM_MAJOR = 23`,
+`SUPPORTED_LLVM_MINOR = 1`). `llvm_version()` calls `LLVMGetVersion` at call
+time and reports the loaded library version; it is not a compile-time
+constant. `is_supported_version` accepts the baseline major and minor with any
+patch number. `require_supported_version` returns
+`ErrorKind::UnsupportedVersion` otherwise, with the message
+`unsupported LLVM version X.Y.Z; sllvm requires 23.1`.
+
+The default feature `llvm_23_1` selects the version-specific FFI declarations
+in the private `ffi` modules. The native library is requested with
+`link "LLVM"` inside the private `extern "c"` block. The consumer integration
+tests in `tests/foundation.sl` compile, link, and run with the host `libLLVM`
+and with no extra linker flags; they also verify that the linked runtime
+version matches the baseline.
+
+`targets::initialize()` (re-exported as `initialize_targets()`) validates the
+runtime version and then calls LLVM's idempotent target initializers for every
+backend built into the linked `libLLVM`: target info, target, target MC, asm
+printer, and asm parser where the backend provides one. It is safe to call
+more than once. Initialization changes process-global LLVM state and is
+documented as single-thread-confined; sllvm keeps no mutable global state of
+its own.
+
+## Safety model
+
+- Public signatures, fields, and type aliases contain no raw pointers, C
+  scalar types, opaque LLVM handles, or `unsafe`.
+- The public API snapshot exposes `root`, `error`, `support`, and `targets`;
+  `ffi` is present in metadata as unexposed and has no public items.
+- `LlvmVersion` is a `Copy` value type; `Error` owns its message copy.
+- LLVM-owned messages and memory buffers are owned and disposed by private
+  wrappers, never by callers.
+- Null handles are rejected before dereference, NUL bytes are rejected before
+  C conversion, and invalid UTF-8 is converted into a typed error.
+- Future LLVM wrappers will preserve these rules: owning wrappers use `Drop`,
+  borrowed handles are `Copy`, and Seal regions prevent use after the owner is
+  dropped.
+
+## Concurrency
+
+Seal has no threads or atomics in the current language version. sllvm keeps no
+mutable global state and confines each context and module to one thread. Target
+initialization is idempotent and documented. The contract will be revisited
+with compile-time confinement when Seal adds threading support.
+
+## Documentation policy
+
+Every completed feature is documented in `docs/en/` and `docs/pt_br/` in the same
+change, with identical structure and facts. Public items carry doc comments,
+and examples are compiled or tested so documentation cannot drift from the
+implementation.
