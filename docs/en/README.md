@@ -8,7 +8,9 @@ The library is written in Seal, and its public API is pure, safe Seal.
 
 The Phase 0 foundation and the Phase 1 `Context`, basic type, `Module`,
 `Function`/`BasicBlock`, and `Builder`/typed value slices are implemented and
-verified. sllvm currently provides:
+verified. The first Phase 2 slice adds the remaining scalar and special type
+constructors, `TypeKind`, and type classification and structure queries. sllvm
+currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -20,10 +22,15 @@ verified. sllvm currently provides:
 - `Context`, `ContextOptions`, `Diagnostic`, and `DiagnosticSeverity` for LLVM
   context ownership, discard-value-names control, and opt-in diagnostic
   capture;
-- `Type` and the basic context type constructors for `void`, integers of any
-  supported width, `float`/`double`, opaque pointers with address spaces,
-  function types with varargs, literal/packed/empty and named opaque structs,
-  arrays, and fixed-width vectors, with printing and context-ownership checks;
+- `Type`, `TypeKind`, and the context type constructors for `void`, integers
+  and bytes of any supported width, `half`, `bfloat`, `float`, `double`,
+  `x86_fp80`, `fp128`, `ppc_fp128`, `label`, `metadata`, `token`, `x86_amx`,
+  opaque pointers with address spaces, function types with varargs,
+  literal/packed/empty and named opaque structs, arrays, and fixed-width
+  vectors, with printing and context-ownership checks;
+- type classification predicates and detailed queries for bit widths, pointer
+  address spaces, element types, array and vector lengths, and function
+  signatures, with typed errors for wrong type categories;
 - `Module` for owning an LLVM module, querying its context, reading or writing
   its identifier, source filename, target triple, and validated data layout,
   verifying its IR, and printing LLVM IR text;
@@ -42,8 +49,9 @@ verified. sllvm currently provides:
 Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
 `sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
 `sllvm::blocks`, `sllvm::values`, and `sllvm::builder`. The internal `ffi`
-layer is not exposed. Global, full constant-family, target-machine, pass, and
- debug APIs are not implemented yet;
+layer is not exposed. Remaining Phase 2 work (target extension types,
+scalable vectors, named struct bodies, and constants) and the later global,
+target-machine, pass, and debug APIs are not implemented yet;
 [architecture.md](architecture.md) explains the layer and safety model they
 build on.
 
@@ -72,7 +80,7 @@ $ seal doc --project . --format json
 | `src/support.sl` | Runtime LLVM version, baseline constants, and compatibility checks. |
 | `src/targets.sl` | Target registry initialization. |
 | `src/context.sl` | `Context` ownership, options, and diagnostic capture. |
-| `src/types.sl` | `Type` borrowed handles and the basic type constructors on `Context`. |
+| `src/types.sl` | `Type` borrowed handles; `src/types/scalars.sl`, `src/types/special.sl`, and `src/types/compound.sl` hold the `Context` constructors; `src/types/kind.sl` holds `TypeKind`; `src/types/queries.sl` holds classification and structure queries. |
 | `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing. |
 | `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, lookups, and parameter access. |
 | `src/blocks.sl` | Borrowed `BasicBlock` handles and block append, lookup, and naming methods. |
@@ -82,6 +90,7 @@ $ seal doc --project . --format json
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
 | `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
 | `tests/types.sl` | Consumer integration tests for type constructors, printing, identity, and validation errors. |
+| `tests/type_queries.sl` | Consumer integration tests for extended scalar and special types, `TypeKind`, predicates, detailed queries, and wrong-kind errors. |
 | `tests/modules.sl` | Consumer integration tests for module ownership, metadata, validation, and drop safety. |
 | `tests/functions.sl` | Consumer integration tests for function declarations, names, lookups, parameters, and errors. |
 | `tests/blocks.sl` | Consumer integration tests for basic blocks, verification failures, and module IR printing. |
@@ -94,7 +103,8 @@ $ seal doc --project . --format json
 [architecture.md](architecture.md) describes the layers, error model, memory
 ownership, version gate, and current foundation. [context.md](context.md)
 documents context creation, options, and diagnostic capture.
-[types.md](types.md) documents the borrowed type handles and constructors.
+[types.md](types.md) documents the borrowed type handles, constructors,
+`TypeKind`, classification, and queries.
 [modules.md](modules.md) documents module ownership, metadata, data layout
 validation, verification, and printing. [functions.md](functions.md) documents
 function declarations, parameters, and naming. [blocks.md](blocks.md) documents

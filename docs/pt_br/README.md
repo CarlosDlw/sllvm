@@ -9,7 +9,9 @@ puro e seguro.
 
 A fundação da Fase 0 e as fatias `Context`, tipos básicos, `Module`,
 `Function`/`BasicBlock` e `Builder`/valores tipados da Fase 1 estão
-implementadas e verificadas. O sllvm fornece atualmente:
+implementadas e verificadas. A primeira fatia da Fase 2 adiciona os
+construtores escalares e especiais restantes, `TypeKind` e consultas de
+classificação e estrutura de tipos. O sllvm fornece atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
@@ -21,11 +23,16 @@ implementadas e verificadas. O sllvm fornece atualmente:
 - `Context`, `ContextOptions`, `Diagnostic` e `DiagnosticSeverity` para posse
   do contexto do LLVM, controle de descarte de nomes de valores e captura
   opcional de diagnósticos;
-- `Type` e os construtores básicos de tipos no contexto para `void`, inteiros
-  de qualquer largura suportada, `float`/`double`, ponteiros opacos com
-  espaços de endereço, tipos de função com varargs, structs literais/compactos/
-  vazios e opacos nomeados, arrays e vetores de largura fixa, com impressão e
-  checagens de posse do contexto;
+- `Type`, `TypeKind` e os construtores de tipos no contexto para `void`,
+  inteiros e bytes de qualquer largura suportada, `half`, `bfloat`, `float`,
+  `double`, `x86_fp80`, `fp128`, `ppc_fp128`, `label`, `metadata`, `token`,
+  `x86_amx`, ponteiros opacos com espaços de endereço, tipos de função com
+  varargs, structs literais/compactos/vazios e opacos nomeados, arrays e
+  vetores de largura fixa, com impressão e checagens de posse do contexto;
+- predicados de classificação e consultas detalhadas de tipos para larguras em
+  bits, espaços de endereço de ponteiros, tipos de elemento, comprimentos de
+  arrays e vetores e assinaturas de função, com erros tipados para categorias
+  erradas;
 - `Module` para posse de um módulo do LLVM, consulta do contexto, leitura ou
   escrita de identificador, nome do arquivo fonte, triple de destino e data
   layout validado, verificação da IR e impressão de texto de IR do LLVM;
@@ -44,10 +51,11 @@ implementadas e verificadas. O sllvm fornece atualmente:
 Os módulos públicos são `sllvm`, `sllvm::error`, `sllvm::support`,
 `sllvm::targets`, `sllvm::context`, `sllvm::types`, `sllvm::modules`,
 `sllvm::functions`, `sllvm::blocks`, `sllvm::values` e `sllvm::builder`. A camada
-interna `ffi` não é exposta. APIs de globais, famílias completas de constantes,
-máquina de destino, passes e debug ainda não estão implementadas;
-[architecture.md](architecture.md) explica a camada e o modelo de segurança
-sobre os quais elas serão construídas.
+interna `ffi` não é exposta. O trabalho restante da Fase 2 (tipos de extensão
+de target, vetores escaláveis, corpo de structs nomeadas e constantes) e as
+APIs posteriores de globais, máquina de destino, passes e debug ainda não
+estão implementadas; [architecture.md](architecture.md) explica a camada e o
+modelo de segurança sobre os quais elas serão construídas.
 
 ## Requisitos
 
@@ -75,7 +83,7 @@ $ seal doc --project . --format json
 | `src/support.sl` | Versão do LLVM em tempo de execução, constantes da linha de base e checagens de compatibilidade. |
 | `src/targets.sl` | Inicialização do registro de targets. |
 | `src/context.sl` | Posse de `Context`, opções e captura de diagnósticos. |
-| `src/types.sl` | Handles emprestados `Type` e os construtores básicos de tipos em `Context`. |
+| `src/types.sl` | Handles emprestados `Type`; `src/types/scalars.sl`, `src/types/special.sl` e `src/types/compound.sl` contêm os construtores em `Context`; `src/types/kind.sl` contém `TypeKind`; `src/types/queries.sl` contém classificação e consultas de estrutura. |
 | `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação e impressão. |
 | `src/functions.sl` | Handles emprestados `Function` e `Parameter`, criação de funções, buscas e acesso a parâmetros. |
 | `src/blocks.sl` | Handles emprestados `BasicBlock` e métodos de anexar, buscar e nomear blocos. |
@@ -85,6 +93,7 @@ $ seal doc --project . --format json
 | `tests/foundation.sl` | Testes de integração de consumidor para link, versão, erros e inicialização de targets. |
 | `tests/context.sl` | Testes de integração de consumidor para criação de contexto, opções, controles de diagnóstico e segurança no drop. |
 | `tests/types.sl` | Testes de integração de consumidor para construtores de tipos, impressão, identidade e erros de validação. |
+| `tests/type_queries.sl` | Testes de integração de consumidor para tipos escalares e especiais estendidos, `TypeKind`, predicados, consultas detalhadas e erros de categoria errada. |
 | `tests/modules.sl` | Testes de integração de consumidor para posse de módulo, metadados, validação e segurança no drop. |
 | `tests/functions.sl` | Testes de integração de consumidor para declarações de funções, nomes, buscas, parâmetros e erros. |
 | `tests/blocks.sl` | Testes de integração de consumidor para blocos básicos, falhas de verificação e impressão de IR do módulo. |
@@ -97,7 +106,8 @@ $ seal doc --project . --format json
 [architecture.md](architecture.md) descreve as camadas, o modelo de erros, a
 posse de memória, o portão de versão e a fundação atual. [context.md](context.md)
 documenta a criação de contexto, opções e captura de diagnósticos.
-[types.md](types.md) documenta os handles de tipo emprestados e os construtores.
+[types.md](types.md) documenta os handles de tipo emprestados, construtores,
+`TypeKind`, classificação e consultas.
 [modules.md](modules.md) documenta a posse de módulos, metadados, validação de
 data layout, verificação e impressão. [functions.md](functions.md) documenta
 declarações de funções, parâmetros e nomes. [blocks.md](blocks.md) documenta

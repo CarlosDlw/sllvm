@@ -12,7 +12,7 @@ use error::ErrorKind;
 use std::result::Result;
 use std::string::String;
 
-/// LLVM's maximum integer bit width (`IntegerType::MAX_INT_BITS`).
+/// LLVM's maximum integer and byte bit width (`IntegerType::MAX_INT_BITS`).
 const MAX_INTEGER_WIDTH: u32 = 8_388_608u32;
 
 /// `LLVMTypeKind` values used by validation.
@@ -26,10 +26,15 @@ const KIND_PPC_FP128: u32 = 6u32;
 const KIND_LABEL: u32 = 7u32;
 const KIND_INTEGER: u32 = 8u32;
 const KIND_FUNCTION: u32 = 9u32;
+const KIND_STRUCT: u32 = 10u32;
+const KIND_ARRAY: u32 = 11u32;
 const KIND_POINTER: u32 = 12u32;
+const KIND_VECTOR: u32 = 13u32;
 const KIND_METADATA: u32 = 14u32;
 const KIND_TOKEN: u32 = 16u32;
+const KIND_SCALABLE_VECTOR: u32 = 17u32;
 const KIND_BFLOAT: u32 = 18u32;
+const KIND_BYTE: u32 = 21u32;
 
 func ensure_type(raw: LLVMTypeRef) -> Result<LLVMTypeRef, Error> {
   if raw.is_null() {
@@ -45,6 +50,63 @@ internal func raw_void_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Erro
   }
   // The context is live and takes no type arguments.
   ensure_type(unsafe { LLVMVoidTypeInContext(context) })
+}
+
+/// Creates a label type in `context`.
+internal func raw_label_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The context is live and takes no type arguments.
+  ensure_type(unsafe { LLVMLabelTypeInContext(context) })
+}
+
+/// Creates a metadata type in `context`.
+internal func raw_metadata_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The context is live and takes no type arguments.
+  ensure_type(unsafe { LLVMMetadataTypeInContext(context) })
+}
+
+/// Creates a token type in `context`.
+internal func raw_token_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The context is live and takes no type arguments.
+  ensure_type(unsafe { LLVMTokenTypeInContext(context) })
+}
+
+/// Creates an X86 AMX tile type in `context`.
+internal func raw_x86_amx_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The context is live and takes no type arguments.
+  ensure_type(unsafe { LLVMX86AMXTypeInContext(context) })
+}
+
+/// Creates a byte type of `bits` bits in `context`.
+///
+/// LLVM requires `1 <= bits <= 8388608`; an out-of-range width returns
+/// `InvalidArgument` before reaching LLVM.
+internal func raw_byte_type(
+  context: LLVMContextRef,
+  bits: u32,
+) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  if bits == 0u32 || bits > MAX_INTEGER_WIDTH {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "byte bit width must be between 1 and 8388608",
+    ));
+  }
+  // The width is within LLVM's supported range and the context is live.
+  ensure_type(unsafe { LLVMByteTypeInContext(context, bits as c_uint) })
 }
 
 /// Creates an integer type of `bits` bits in `context`.
@@ -68,6 +130,24 @@ internal func raw_integer_type(
   ensure_type(unsafe { LLVMIntTypeInContext(context, bits as c_uint) })
 }
 
+/// Creates a 16-bit half-precision floating-point type in `context`.
+internal func raw_half_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The context is live and takes no type arguments.
+  ensure_type(unsafe { LLVMHalfTypeInContext(context) })
+}
+
+/// Creates a 16-bit brain floating-point type in `context`.
+internal func raw_bfloat_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The context is live and takes no type arguments.
+  ensure_type(unsafe { LLVMBFloatTypeInContext(context) })
+}
+
 /// Creates a 32-bit floating-point type in `context`.
 internal func raw_float_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
   if context.is_null() {
@@ -84,6 +164,33 @@ internal func raw_double_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Er
   }
   // The context is live and takes no type arguments.
   ensure_type(unsafe { LLVMDoubleTypeInContext(context) })
+}
+
+/// Creates an 80-bit x87 floating-point type in `context`.
+internal func raw_x86_fp80_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The context is live and takes no type arguments.
+  ensure_type(unsafe { LLVMX86FP80TypeInContext(context) })
+}
+
+/// Creates a 128-bit IEEE floating-point type in `context`.
+internal func raw_fp128_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The context is live and takes no type arguments.
+  ensure_type(unsafe { LLVMFP128TypeInContext(context) })
+}
+
+/// Creates a 128-bit PowerPC floating-point type in `context`.
+internal func raw_ppc_fp128_type(context: LLVMContextRef) -> Result<LLVMTypeRef, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The context is live and takes no type arguments.
+  ensure_type(unsafe { LLVMPPCFP128TypeInContext(context) })
 }
 
 /// Creates an opaque pointer type in `address_space` within `context`.
@@ -282,6 +389,56 @@ internal func type_is_i1(ty: LLVMTypeRef) -> bool {
   width == 1u32
 }
 
+/// Reports whether `ty` is an array, fixed vector, or scalable vector type.
+internal func type_is_sequential(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  let kind = type_kind(ty);
+  kind == KIND_ARRAY || kind == KIND_VECTOR || kind == KIND_SCALABLE_VECTOR
+}
+
+/// Reports whether `ty` is a fixed or scalable vector type.
+internal func type_is_vector(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  let kind = type_kind(ty);
+  kind == KIND_VECTOR || kind == KIND_SCALABLE_VECTOR
+}
+
+/// Reports whether `ty` is an array type.
+internal func type_is_array(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  type_kind(ty) == KIND_ARRAY
+}
+
+/// Reports whether `ty` is a struct type.
+internal func type_is_struct(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  type_kind(ty) == KIND_STRUCT
+}
+
+/// Reports whether `ty` is a pointer type.
+internal func type_is_pointer(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  type_kind(ty) == KIND_POINTER
+}
+
+/// Reports whether `ty` is a byte type.
+internal func type_is_byte(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  type_kind(ty) == KIND_BYTE
+}
+
 /// Reports whether `ty` is a valid function return type.
 internal func type_is_valid_function_return(ty: LLVMTypeRef) -> bool {
   if ty.is_null() {
@@ -332,6 +489,7 @@ internal func type_is_valid_vector_element(ty: LLVMTypeRef) -> bool {
   }
   let kind = type_kind(ty);
   kind == KIND_INTEGER
+    || kind == KIND_BYTE
     || kind == KIND_POINTER
     || kind == KIND_HALF
     || kind == KIND_FLOAT

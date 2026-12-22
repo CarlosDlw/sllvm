@@ -248,7 +248,7 @@ func invalid_element_and_parameter_types_return_typed_errors() {
   let array_vector_error = expect_type_error(context.vector_type(array, 2u32));
   assert_invalid_argument(
     array_vector_error,
-    "vector element type must be an integer, floating-point, or pointer type",
+    "vector element type must be an integer, floating-point, pointer, or byte type",
   );
   let return_error = expect_type_error(context.function_type(
     function,

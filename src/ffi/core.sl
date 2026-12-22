@@ -118,12 +118,26 @@ extern "c" {
 
   // llvm-c/Core.h — types
   func LLVMVoidTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMLabelTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMMetadataTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMTokenTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMX86AMXTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMByteTypeInContext(
+    context: LLVMContextRef,
+    num_bits: c_uint,
+  ) -> LLVMTypeRef;
+  func LLVMGetByteTypeWidth(ty: LLVMTypeRef) -> c_uint;
   func LLVMIntTypeInContext(
     context: LLVMContextRef,
     num_bits: c_uint,
   ) -> LLVMTypeRef;
+  func LLVMHalfTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMBFloatTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
   func LLVMFloatTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
   func LLVMDoubleTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMX86FP80TypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMFP128TypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
+  func LLVMPPCFP128TypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
   func LLVMPointerTypeInContext(
     context: LLVMContextRef,
     address_space: c_uint,
@@ -156,6 +170,10 @@ extern "c" {
   func LLVMGetIntTypeWidth(ty: LLVMTypeRef) -> c_uint;
   func LLVMTypeIsSized(ty: LLVMTypeRef) -> LLVMBool;
   func LLVMGetTypeContext(ty: LLVMTypeRef) -> LLVMContextRef;
+  func LLVMGetElementType(ty: LLVMTypeRef) -> LLVMTypeRef;
+  func LLVMGetArrayLength2(ty: LLVMTypeRef) -> u64;
+  func LLVMGetPointerAddressSpace(ty: LLVMTypeRef) -> c_uint;
+  func LLVMGetVectorSize(ty: LLVMTypeRef) -> c_uint;
   func LLVMPrintTypeToString(ty: LLVMTypeRef) -> *raw mut c_char;
 
   func LLVMGetVersion(

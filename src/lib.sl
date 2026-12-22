@@ -13,8 +13,10 @@
 //! - [`initialize_targets`] for idempotent target-registry initialization;
 //! - [`Context`], [`ContextOptions`], [`Diagnostic`], and
 //!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;
-//! - [`Type`] and the basic context type constructors for integers, floating
-//!   types, pointers, functions, structs, arrays, and fixed vectors;
+//! - [`Type`], [`TypeKind`], and context type constructors for integers,
+//!   bytes, all LLVM floating formats, label/metadata/token/x86_amx, pointers,
+//!   functions, structs, arrays, and fixed vectors, plus classification and
+//!   structure queries with typed errors for wrong type categories;
 //! - [`Module`] for owning an LLVM module, querying its context, reading or
 //!   writing its identifier, source filename, target triple, and data layout,
 //!   verifying its IR, and printing LLVM IR text;
@@ -35,6 +37,7 @@ public use context::ContextOptions;
 public use context::Diagnostic;
 public use context::DiagnosticSeverity;
 public use types::Type;
+public use types::TypeKind;
 public use modules::Module;
 public use functions::Function;
 public use functions::Parameter;

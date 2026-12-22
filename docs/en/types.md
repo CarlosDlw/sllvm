@@ -28,11 +28,13 @@ only safe Seal types and exposes no raw pointers, C handles, or `unsafe`.
   in the same context.
 - `print_to_string()` returns the LLVM textual spelling of the type as an
   owned `String`.
+- `kind()` returns the [`TypeKind`](#typekind) category.
 
 ```seal
 let first = context.int32_type()?;
 let second = context.int_type(32u32)?;
 assert(first.is_same(second));
+assert(first.kind() == TypeKind::Integer);
 let text = first.print_to_string()?;
 assert_eq!(text.as_str(), "i32");
 ```
@@ -49,15 +51,92 @@ assert_eq!(text.as_str(), "i32");
 | `int64_type()` | `i64` |
 | `int128_type()` | `i128` |
 | `int_type(bits)` | `i<bits>` for `1 <= bits <= 8388608` |
+| `byte_type(bits)` | `b<bits>` for `1 <= bits <= 8388608` |
+| `half_type()` | `half` |
+| `bfloat_type()` | `bfloat` |
 | `float_type()` | `float` |
 | `double_type()` | `double` |
+| `x86_fp80_type()` | `x86_fp80` |
+| `fp128_type()` | `fp128` |
+| `ppc_fp128_type()` | `ppc_fp128` |
 | `pointer_type()` | `ptr` |
 | `pointer_type_with_address_space(address_space)` | `ptr` or `ptr addrspace(N)` |
 
 An integer width of zero or greater than 8388608 returns
 `ErrorKind::InvalidArgument` with the message
 `integer bit width must be between 1 and 8388608` before LLVM is called.
-Arbitrary non-power-of-two widths are valid.
+A byte width outside the same range returns `ErrorKind::InvalidArgument` with
+`byte bit width must be between 1 and 8388608`. Arbitrary non-power-of-two
+widths are valid for integers and bytes.
+
+## Special types
+
+| Constructor | LLVM type |
+|-------------|-----------|
+| `label_type()` | `label` |
+| `metadata_type()` | `metadata` |
+| `token_type()` | `token` |
+| `x86_amx_type()` | `x86_amx` |
+
+These types are not sized. They can still be classified, printed, compared,
+and passed to construction checks that reject invalid positions.
+
+## TypeKind
+
+`TypeKind` mirrors the LLVM 23.1 `LLVMTypeKind` values: `Void`, `Half`,
+`BFloat`, `Float`, `Double`, `X86FP80`, `FP128`, `PPCFP128`, `Label`,
+`Integer`, `Function`, `Struct`, `Array`, `Pointer`, `Vector`, `Metadata`,
+`Token`, `ScalableVector`, `X86AMX`, `TargetExt`, `Byte`, and
+`Unknown(u32)`.
+
+`TypeKind` is `Copy`, `Clone`, `PartialEq`, and `Eq`. `name()` returns the
+developer name, `label()` returns the lower-case label, and both `Format<Human>`
+and `Format<Developer>` are implemented. An unrecognized LLVM value is kept in
+`Unknown(code)` and formats as `unknown(code)` or
+`TypeKind::Unknown(code)` instead of being discarded.
+
+## Classification predicates
+
+Predicates return `bool` and have no failure mode:
+
+- `is_sized()` delegates to LLVM's sized-type classification.
+- `is_void()`, `is_integer()`, `is_pointer()`, `is_function()`, `is_struct()`,
+  `is_array()`, `is_vector()`, `is_scalable_vector()`, `is_label()`,
+  `is_metadata()`, and `is_token()` classify the type kind.
+- `is_byte()`, `is_x86_amx()`, and `is_target_ext()` classify the corresponding
+  LLVM kinds.
+- `is_half()`, `is_bfloat()`, `is_float()`, `is_double()`, `is_x86_fp80()`,
+  `is_fp128()`, and `is_ppc_fp128()` classify individual floating formats;
+  `is_floating_point()` is true for any of them.
+- `is_vector()` is true for fixed and scalable vectors;
+  `is_scalable_vector()` distinguishes scalable vectors.
+
+## Detailed queries
+
+Detailed queries validate the type category before calling LLVM. A wrong
+category returns `ErrorKind::InvalidArgument` with the documented message
+instead of reaching an LLVM assertion.
+
+| Query | Result | Error message on wrong kind |
+|-------|--------|------------------------------|
+| `integer_bit_width()` | `Result<u32, Error>` | `type is not an integer type` |
+| `byte_bit_width()` | `Result<u32, Error>` | `type is not a byte type` |
+| `pointer_address_space()` | `Result<u32, Error>` | `type is not a pointer type` |
+| `element_type()` | `Result<Type<'ctx>, Error>` | `type is not an array or vector type` |
+| `array_length()` | `Result<u64, Error>` | `type is not an array type` |
+| `vector_length()` | `Result<u32, Error>` | `type is not a vector type` |
+| `function_return_type()` | `Result<Type<'ctx>, Error>` | `type is not a function type` |
+| `function_param_count()` | `Result<usize, Error>` | `type is not a function type` |
+| `function_param_types()` | `Result<Vec<Type<'ctx>>, Error>` | `type is not a function type` |
+| `function_is_vararg()` | `Result<bool, Error>` | `type is not a function type` |
+
+`element_type()` works for arrays, fixed vectors, and scalable vectors.
+Opaque pointers have no element type. `array_length()` returns the full `u64`
+length. `vector_length()` returns LLVM's element count; for a scalable vector
+it is the minimum count. `function_param_types()` keeps parameter order and
+returns `ErrorKind::AllocationFailed` if the output vector cannot be allocated.
+For non-function types, every function query uses the message
+`type is not a function type`.
 
 ## Function types
 
@@ -103,13 +182,13 @@ An invalid element returns `ErrorKind::InvalidArgument` with
 `array element type must be sized`.
 
 `vector_type(element_type, count)` creates a fixed-width vector with a non-zero
-`u32` count. The element type must be an integer, floating-point, or pointer
-type. Invalid input returns `ErrorKind::InvalidArgument` with
+`u32` count. The element type must be an integer, floating-point, pointer, or
+byte type. Invalid input returns `ErrorKind::InvalidArgument` with
 `vector element count must be greater than zero` or
-`vector element type must be an integer, floating-point, or pointer type`.
+`vector element type must be an integer, floating-point, pointer, or byte type`.
 
 LLVM spellings: `[4 x i32]`, `[0 x i32]`, `<4 x i32>`, `<2 x float>`,
-`<1 x ptr>`.
+`<1 x ptr>`, `<4 x b16>`, and `[3 x b16]`.
 
 ## Context ownership checks
 

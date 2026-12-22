@@ -14,14 +14,16 @@ mutable global state.
 
 ## Status
 
-The phase 0 foundation and the core IR slice of phase 1 are implemented and
-tested. Current public capabilities:
+The phase 0 foundation, the core IR slice of phase 1, and the first phase 2
+type slice are implemented and tested. Current public capabilities:
 
 - `Error` and `ErrorKind` for typed, fallible operations with LLVM messages;
 - LLVM version checks and idempotent target-registry initialization;
 - `Context` ownership with options and opt-in diagnostic capture;
-- `Type` handles and basic type constructors for integers, floating types,
-  pointers, functions, structs, arrays, and fixed vectors;
+- `Type` handles, `TypeKind`, type constructors for integers, bytes, half and
+  bfloat floats, float formats, pointers, functions, structs, arrays, fixed
+  vectors, label, metadata, token, and x86_amx, plus classification and
+  structure queries;
 - `Module` ownership, metadata, validated data layout, IR verification, and
   IR text printing;
 - `Function`, `Parameter`, and `BasicBlock` declarations, lookups, naming, and
@@ -30,10 +32,11 @@ tested. Current public capabilities:
 - `Builder` for insertion positions, integer constants, integer arithmetic,
   direct and vararg calls, branches, returns, and unreachable terminators.
 
-Not yet implemented: globals, the complete constant families, comparisons,
-casts, memory instructions, aggregate operations, optimization passes, target
-machines and code generation, metadata and debug information, IR parsing and
-bitcode, module linking, and JIT execution.
+Not yet implemented: target extension types, scalable vectors, named struct
+bodies, globals, the complete constant families, comparisons, casts, memory
+instructions, aggregate operations, optimization passes, target machines and
+code generation, metadata and debug information, IR parsing and bitcode,
+module linking, and JIT execution.
 
 ## Example
 

@@ -78,6 +78,7 @@ Seus arquivos são:
 | `ffi/memory_buffer.sl` | Wrapper `RawMemoryBuffer` com dono e `Drop`. |
 | `ffi/context.sl` | Criação e configuração de contexto, callback de diagnóstico e sink de diagnóstico com dono. |
 | `ffi/types.sl` | Construtores raw de tipos, validação de tipo, checagens de dono e impressão de tipos. |
+| `ffi/type_queries.sl` | Consultas raw de categoria de tipo para larguras em bits, espaços de endereço, tipos de elemento, comprimentos de array e vetor e tipos de retorno de função. |
 | `ffi/modules.sl` | Criação e descarte raw de módulos, acesso a metadados, verificação, impressão e validação de data layout. |
 | `ffi/functions.sl` | Criação, busca, nomeação, tipos de valor e acesso a parâmetros de funções raw. |
 | `ffi/blocks.sl` | Anexar, iterar, nomear e buscar blocos básicos raw. |
@@ -86,6 +87,7 @@ Seus arquivos são:
 | `ffi/tests.sl` | Testes unitários da camada FFI privada. |
 | `ffi/context_tests.sl` | Testes unitários do FFI de contexto e do sink de diagnóstico. |
 | `ffi/types_tests.sl` | Testes unitários dos wrappers FFI de tipos e helpers de validação. |
+| `ffi/type_queries_tests.sl` | Testes unitários dos wrappers FFI de consulta de tipos, limites de byte e erros de categoria errada. |
 | `ffi/modules_tests.sl` | Testes unitários dos wrappers FFI de módulos e da cópia de strings por comprimento. |
 | `ffi/functions_tests.sl` | Testes unitários dos wrappers FFI de funções e parâmetros. |
 | `ffi/blocks_tests.sl` | Testes unitários dos wrappers FFI de blocos básicos. |
@@ -99,12 +101,12 @@ e argumentos corretos para a ABI.
 
 | Módulo | Itens públicos |
 |--------|----------------|
-| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue` e `Builder`. |
+| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue` e `Builder`. |
 | `error` | `ErrorKind` com `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage` e `AllocationFailed`; `Error` com `new`, `with_message`, `kind`, `message` e `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version` e `require_supported_version`. |
 | `targets` | `initialize`, retornando `Result<(), Error>`. |
 | `context` | `Context` com `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics` e `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` com `severity` e `message`; `DiagnosticSeverity`. |
-| `types` | `Type` com `context`, `is_same` e `print_to_string`; construtores em `Context`: `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `float_type`, `double_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type` e `vector_type`. |
+| `types` | `Type` com `context`, `is_same`, `print_to_string`, `kind`, predicados de classificação e consultas detalhadas; `TypeKind` com `name`, `label` e saída formatada; construtores em `Context`: `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type` e `vector_type`. |
 | `modules` | `Module` com `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify` e `print_to_string`. |
 | `functions` | `Function` com `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count` e `param`; `Parameter` com `name`, `set_name`, `param_type` e `is_same`; métodos em `Module`: `add_function`, `function_count`, `function_at` e `named_function`. |
 | `blocks` | `BasicBlock` com `name`, `set_name` e `is_same`; métodos em `Function`: `basic_block_count`, `append_basic_block`, `entry_block`, `basic_block_at` e `named_basic_block`. |
@@ -215,22 +217,37 @@ handler normal do LLVM.
 
 `Type<'ctx>` é um handle emprestado `Copy` cuja região o liga ao `Context`
 dono; o LLVM é dono e deduplica o tipo durante a vida do contexto. `context()`
-retorna o dono, `is_same(other)` compara a identidade do tipo no LLVM e
-`print_to_string()` retorna a grafia do LLVM em uma `String` com dono.
+retorna o dono, `is_same(other)` compara a identidade do tipo no LLVM,
+`print_to_string()` retorna a grafia do LLVM em uma `String` com dono e
+`kind()` retorna `TypeKind`. `TypeKind` espelha `LLVMTypeKind`, implementa
+`Copy`, `Clone`, `PartialEq` e `Eq`, e preserva valores desconhecidos em
+`Unknown(u32)`.
 
-Os construtores básicos ficam em `Context` e retornam
-`Result<Type<'ctx>, Error>`: `void_type`, `int1_type`, `int8_type`,
-`int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`,
-`float_type`, `double_type`, `pointer_type`, `pointer_type_with_address_space`,
+Os construtores ficam em `Context` e retornam `Result<Type<'ctx>, Error>`:
+`void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`,
+`int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`,
+`bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`,
+`ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`,
+`x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`,
 `function_type`, `struct_type`, `opaque_struct_type`, `array_type` e
-`vector_type`.
+`vector_type`. A implementação é dividida em `types/scalars.sl`,
+`types/special.sl`, `types/compound.sl`, `types/kind.sl` e
+`types/queries.sl`.
 
-A validação pública roda antes das chamadas ao LLVM: larguras inteiras devem
-estar em `1..=8388608`; tipos de retorno e parâmetro de função, campos de
-struct, elementos de array e elementos de vetor são checados contra as regras
-de categoria e sizedness do LLVM; contagens de vetor devem ser não zero; nomes
-de struct opaca rejeitam bytes NUL internos. Tipos passados de outro contexto
-retornam `ErrorKind::WrongOwner` com
+Predicados de classificação consultam o kind ou a sizedness do LLVM sem modo
+de falha. Consultas detalhadas validam a categoria primeiro: largura de
+inteiro e byte, espaço de endereço de ponteiro, tipo de elemento de array e
+vetor, comprimento de array e vetor e tipo de retorno, contagem de parâmetros,
+tipos de parâmetros e flag vararg de função. Categorias erradas retornam
+`ErrorKind::InvalidArgument` com a mensagem documentada `type is not ... type`
+antes de chamar o LLVM.
+
+A validação pública roda antes das chamadas ao LLVM: larguras de inteiro e
+byte devem estar em `1..=8388608`; tipos de retorno e parâmetro de função,
+campos de struct, elementos de array e elementos de vetor são checados contra
+as regras de categoria e sizedness do LLVM; contagens de vetor devem ser não
+zero; nomes de struct opaca rejeitam bytes NUL internos. Tipos passados de
+outro contexto retornam `ErrorKind::WrongOwner` com
 `type belongs to a different LLVM context`. Entrada inválida retorna
 `ErrorKind::InvalidArgument` ou `ErrorKind::NulInString` com a mensagem
 documentada em vez de chegar a uma asserção do LLVM.

@@ -28,11 +28,13 @@ tipos Seal seguros e não expõe ponteiros raw, handles C nem `unsafe`.
   mesmo tipo no mesmo contexto.
 - `print_to_string()` retorna a grafia textual do tipo no LLVM como uma
   `String` com dono.
+- `kind()` retorna a categoria [`TypeKind`](#typekind).
 
 ```seal
 let first = context.int32_type()?;
 let second = context.int_type(32u32)?;
 assert(first.is_same(second));
+assert(first.kind() == TypeKind::Integer);
 let text = first.print_to_string()?;
 assert_eq!(text.as_str(), "i32");
 ```
@@ -49,14 +51,93 @@ assert_eq!(text.as_str(), "i32");
 | `int64_type()` | `i64` |
 | `int128_type()` | `i128` |
 | `int_type(bits)` | `i<bits>` para `1 <= bits <= 8388608` |
+| `byte_type(bits)` | `b<bits>` para `1 <= bits <= 8388608` |
+| `half_type()` | `half` |
+| `bfloat_type()` | `bfloat` |
 | `float_type()` | `float` |
 | `double_type()` | `double` |
+| `x86_fp80_type()` | `x86_fp80` |
+| `fp128_type()` | `fp128` |
+| `ppc_fp128_type()` | `ppc_fp128` |
 | `pointer_type()` | `ptr` |
 | `pointer_type_with_address_space(address_space)` | `ptr` ou `ptr addrspace(N)` |
 
 Largura inteira zero ou maior que 8388608 retorna `ErrorKind::InvalidArgument`
 com a mensagem `integer bit width must be between 1 and 8388608` antes de
-chamar o LLVM. Larguras arbitrárias que não são potência de dois são válidas.
+chamar o LLVM. Largura de byte fora da mesma faixa retorna
+`ErrorKind::InvalidArgument` com
+`byte bit width must be between 1 and 8388608`. Larguras arbitrárias que não
+são potência de dois são válidas para inteiros e bytes.
+
+## Tipos especiais
+
+| Construtor | Tipo LLVM |
+|-------------|-----------|
+| `label_type()` | `label` |
+| `metadata_type()` | `metadata` |
+| `token_type()` | `token` |
+| `x86_amx_type()` | `x86_amx` |
+
+Esses tipos não são sized. Ainda assim podem ser classificados, impressos,
+comparados e passados a checagens de construção que rejeitam posições
+inválidas.
+
+## TypeKind
+
+`TypeKind` espelha os valores de `LLVMTypeKind` do LLVM 23.1: `Void`, `Half`,
+`BFloat`, `Float`, `Double`, `X86FP80`, `FP128`, `PPCFP128`, `Label`,
+`Integer`, `Function`, `Struct`, `Array`, `Pointer`, `Vector`, `Metadata`,
+`Token`, `ScalableVector`, `X86AMX`, `TargetExt`, `Byte` e
+`Unknown(u32)`.
+
+`TypeKind` implementa `Copy`, `Clone`, `PartialEq` e `Eq`. `name()` retorna o
+nome de desenvolvedor, `label()` retorna o rótulo em minúsculas, e
+`Format<Human>` e `Format<Developer>` são implementados. Um valor desconhecido
+do LLVM é preservado em `Unknown(code)` e formatado como `unknown(code)` ou
+`TypeKind::Unknown(code)` em vez de ser descartado.
+
+## Predicados de classificação
+
+Predicados retornam `bool` e não têm modo de falha:
+
+- `is_sized()` delega à classificação de sized do LLVM.
+- `is_void()`, `is_integer()`, `is_pointer()`, `is_function()`, `is_struct()`,
+  `is_array()`, `is_vector()`, `is_scalable_vector()`, `is_label()`,
+  `is_metadata()` e `is_token()` classificam o kind do tipo.
+- `is_byte()`, `is_x86_amx()` e `is_target_ext()` classificam os kinds
+  correspondentes do LLVM.
+- `is_half()`, `is_bfloat()`, `is_float()`, `is_double()`, `is_x86_fp80()`,
+  `is_fp128()` e `is_ppc_fp128()` classificam formatos de ponto flutuante
+  individuais; `is_floating_point()` é verdadeiro para qualquer um deles.
+- `is_vector()` é verdadeiro para vetores fixos e escaláveis;
+  `is_scalable_vector()` distingue vetores escaláveis.
+
+## Consultas detalhadas
+
+Consultas detalhadas validam a categoria do tipo antes de chamar o LLVM. Uma
+categoria errada retorna `ErrorKind::InvalidArgument` com a mensagem
+documentada em vez de chegar a uma asserção do LLVM.
+
+| Consulta | Resultado | Mensagem de erro em categoria errada |
+|----------|-----------|---------------------------------------|
+| `integer_bit_width()` | `Result<u32, Error>` | `type is not an integer type` |
+| `byte_bit_width()` | `Result<u32, Error>` | `type is not a byte type` |
+| `pointer_address_space()` | `Result<u32, Error>` | `type is not a pointer type` |
+| `element_type()` | `Result<Type<'ctx>, Error>` | `type is not an array or vector type` |
+| `array_length()` | `Result<u64, Error>` | `type is not an array type` |
+| `vector_length()` | `Result<u32, Error>` | `type is not a vector type` |
+| `function_return_type()` | `Result<Type<'ctx>, Error>` | `type is not a function type` |
+| `function_param_count()` | `Result<usize, Error>` | `type is not a function type` |
+| `function_param_types()` | `Result<Vec<Type<'ctx>>, Error>` | `type is not a function type` |
+| `function_is_vararg()` | `Result<bool, Error>` | `type is not a function type` |
+
+`element_type()` funciona para arrays, vetores fixos e vetores escaláveis.
+Ponteiros opacos não têm tipo de elemento. `array_length()` retorna o
+comprimento `u64` completo. `vector_length()` retorna a contagem de elementos
+do LLVM; para um vetor escalável é a contagem mínima. `function_param_types()`
+mantém a ordem dos parâmetros e retorna `ErrorKind::AllocationFailed` se o vetor
+de saída não puder ser alocado. Para tipos que não são função, toda consulta de
+função usa a mensagem `type is not a function type`.
 
 ## Tipos de função
 
@@ -101,13 +182,13 @@ elemento inválido retorna `ErrorKind::InvalidArgument` com
 `array element type must be sized`.
 
 `vector_type(element_type, count)` cria um vetor de largura fixa com `count`
-`u32` não zero. O tipo do elemento deve ser inteiro, ponto flutuante ou
-ponteiro. Entrada inválida retorna `ErrorKind::InvalidArgument` com
+`u32` não zero. O tipo do elemento deve ser inteiro, ponto flutuante, ponteiro
+ou byte. Entrada inválida retorna `ErrorKind::InvalidArgument` com
 `vector element count must be greater than zero` ou
-`vector element type must be an integer, floating-point, or pointer type`.
+`vector element type must be an integer, floating-point, pointer, or byte type`.
 
 Grafias LLVM: `[4 x i32]`, `[0 x i32]`, `<4 x i32>`, `<2 x float>`,
-`<1 x ptr>`.
+`<1 x ptr>`, `<4 x b16>` e `[3 x b16]`.
 
 ## Checagens de posse do contexto
 
