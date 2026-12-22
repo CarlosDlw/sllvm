@@ -30,6 +30,29 @@ impl<'m, 'ctx> Clone for BasicBlock<'m, 'ctx> {
 }
 
 impl<'m, 'ctx> BasicBlock<'m, 'ctx> {
+  /// Wraps a live LLVM basic-block handle owned by `owner`.
+  internal func from_raw(
+    raw: ffi::LLVMBasicBlockRef,
+    owner: *'m Module<'ctx>,
+  ) -> BasicBlock<'m, 'ctx> {
+    BasicBlock {
+      raw: raw,
+      owner: owner,
+    }
+  }
+
+  /// Returns the private LLVM basic-block handle for internal operations.
+  internal func raw_handle(self: *BasicBlock<'m, 'ctx>) -> ffi::LLVMBasicBlockRef {
+    (*self).raw
+  }
+
+  /// Returns the module that owns this basic block.
+  internal func raw_owner_module(
+    self: *BasicBlock<'m, 'ctx>,
+  ) -> *'m Module<'ctx> {
+    (*self).owner
+  }
+
   /// Returns the block name as an owned `String`.
   ///
   /// An unnamed block returns an empty string.

@@ -68,6 +68,31 @@ internal func raw_next_basic_block(
   unsafe { LLVMGetNextBasicBlock(block) }
 }
 
+/// Reports whether `block` already has a terminator instruction.
+internal func raw_block_has_terminator(block: LLVMBasicBlockRef) -> bool {
+  if block.is_null() {
+    return false;
+  }
+  // The block handle is live; LLVM returns null when it has no terminator.
+  let terminator = unsafe { LLVMGetBasicBlockTerminator(block) };
+  !terminator.is_null()
+}
+
+/// Returns the function that owns `block`.
+internal func raw_block_parent_function(
+  block: LLVMBasicBlockRef,
+) -> Result<LLVMValueRef, Error> {
+  if block.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The block handle is live; LLVM returns its parent function value.
+  let function = unsafe { LLVMGetBasicBlockParent(block) };
+  if function.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  Result::Ok(function)
+}
+
 /// Returns the basic block at `index`, or null when out of range.
 internal func raw_basic_block_at(
   function: LLVMValueRef,

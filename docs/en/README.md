@@ -6,9 +6,9 @@ The library is written in Seal, and its public API is pure, safe Seal.
 
 ## Status
 
-The Phase 0 foundation and the Phase 1 `Context`, basic type, `Module`, and
-`Function`/`BasicBlock` slices are implemented and verified. sllvm currently
-provides:
+The Phase 0 foundation and the Phase 1 `Context`, basic type, `Module`,
+`Function`/`BasicBlock`, and `Builder`/typed value slices are implemented and
+verified. sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -30,13 +30,20 @@ provides:
 - `Function`, `Parameter`, and `BasicBlock` for declaring functions, inspecting
   parameters, appending, naming, and looking up basic blocks, and checking the
   declaration/definition state;
+- `IntValue`, `FunctionValue`, and `InstructionValue` for typed, module-owned
+  value handles with type, name, identity, and integer-view queries;
+- `Builder` for owning an LLVM instruction builder, setting insertion
+  positions, creating integer constants, building integer arithmetic, calls,
+  and terminators, and validating ownership, operand types, and terminator
+  rules before calling LLVM;
 - the default package feature `llvm_23_1`, which selects the LLVM 23.1 C API
   declarations.
 
 Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
-`sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`, and
-`sllvm::blocks`. The internal `ffi` layer is not exposed. Builder, global,
-constant, target-machine, pass, and debug APIs are not implemented yet;
+`sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
+`sllvm::blocks`, `sllvm::values`, and `sllvm::builder`. The internal `ffi`
+layer is not exposed. Global, full constant-family, target-machine, pass, and
+ debug APIs are not implemented yet;
 [architecture.md](architecture.md) explains the layer and safety model they
 build on.
 
@@ -69,13 +76,18 @@ $ seal doc --project . --format json
 | `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing. |
 | `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, lookups, and parameter access. |
 | `src/blocks.sl` | Borrowed `BasicBlock` handles and block append, lookup, and naming methods. |
-| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/block wrappers, and FFI unit tests. |
+| `src/values.sl` | Borrowed typed value handles `IntValue` and `FunctionValue`; `src/values/instruction.sl` adds `InstructionValue`. |
+| `src/builder.sl` | Owning `Builder` positions and lifecycle; `src/builder/instructions.sl` adds constants, calls, and terminators; `src/builder/arithmetic.sl` adds integer arithmetic. |
+| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/block/value/builder wrappers, and FFI unit tests. |
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
 | `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
 | `tests/types.sl` | Consumer integration tests for type constructors, printing, identity, and validation errors. |
 | `tests/modules.sl` | Consumer integration tests for module ownership, metadata, validation, and drop safety. |
 | `tests/functions.sl` | Consumer integration tests for function declarations, names, lookups, parameters, and errors. |
 | `tests/blocks.sl` | Consumer integration tests for basic blocks, verification failures, and module IR printing. |
+| `tests/values.sl` | Consumer integration tests for typed value handles, names, types, integer views, and validation errors. |
+| `tests/builder.sl` | Consumer integration tests for builder positions, constants, arithmetic, branches, loops, calls, terminators, and lifecycle loops. |
+| `tests/builder_errors.sl` | Consumer integration tests for builder validation, terminator rules, type mismatches, and cross-module/cross-context misuse. |
 | `docs/en/` | User documentation in English. |
 | `docs/pt_br/` | User documentation in Brazilian Portuguese. |
 
@@ -86,8 +98,11 @@ documents context creation, options, and diagnostic capture.
 [modules.md](modules.md) documents module ownership, metadata, data layout
 validation, verification, and printing. [functions.md](functions.md) documents
 function declarations, parameters, and naming. [blocks.md](blocks.md) documents
-basic blocks and declaration/definition transitions. The private FFI layer is
-never part of the public API.
+basic blocks and declaration/definition transitions. [values.md](values.md)
+documents typed value handles and their naming rules. [builder.md](builder.md)
+documents builder positions, constants, integer arithmetic, calls,
+terminators, and validation errors. The private FFI layer is never part of the
+public API.
 
 ## Documentation policy
 

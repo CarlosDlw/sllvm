@@ -39,8 +39,15 @@ internal type LLVMValueRef = *raw mut LLVMOpaqueValue;
 extern type LLVMOpaqueBasicBlock;
 internal type LLVMBasicBlockRef = *raw mut LLVMOpaqueBasicBlock;
 
+/// C `struct LLVMOpaqueBuilder *`, the owned instruction-builder handle.
+extern type LLVMOpaqueBuilder;
+internal type LLVMBuilderRef = *raw mut LLVMOpaqueBuilder;
+
 /// C `LLVMTypeKind`, an enum whose values fit in 32 bits.
 internal type LLVMTypeKind = c_uint;
+
+/// C `LLVMValueKind`, an enum whose values fit in 32 bits.
+internal type LLVMValueKind = c_uint;
 
 /// C `LLVMVerifierFailureAction`, an enum whose values fit in 32 bits.
 internal type LLVMVerifierFailureAction = c_uint;

@@ -256,6 +256,32 @@ internal func type_is_function(ty: LLVMTypeRef) -> bool {
   type_kind(ty) == KIND_FUNCTION
 }
 
+/// Reports whether `ty` is an integer type.
+internal func type_is_integer(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  type_kind(ty) == KIND_INTEGER
+}
+
+/// Reports whether `ty` is the void type.
+internal func type_is_void(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  type_kind(ty) == KIND_VOID
+}
+
+/// Reports whether `ty` is the `i1` integer type.
+internal func type_is_i1(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() || type_kind(ty) != KIND_INTEGER {
+    return false;
+  }
+  // The handle is a live integer type; LLVM returns its bit width.
+  let width = unsafe { LLVMGetIntTypeWidth(ty) as u32 };
+  width == 1u32
+}
+
 /// Reports whether `ty` is a valid function return type.
 internal func type_is_valid_function_return(ty: LLVMTypeRef) -> bool {
   if ty.is_null() {

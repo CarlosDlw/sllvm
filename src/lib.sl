@@ -20,11 +20,15 @@
 //!   verifying its IR, and printing LLVM IR text;
 //! - [`Function`], [`Parameter`], and [`BasicBlock`] for declaring or defining
 //!   functions, inspecting parameters, and appending, naming, and looking up
-//!   basic blocks.
+//!   basic blocks;
+//! - [`IntValue`], [`FunctionValue`], and [`InstructionValue`] for typed,
+//!   module-owned value handles;
+//! - [`Builder`] for constants, integer arithmetic, calls, branches, returns,
+//!   unreachable terminators, and insertion-point control.
 //!
 //! The package exposes the modules `error`, `support`, `targets`, `context`,
-//! `types`, `modules`, `functions`, and `blocks`, and re-exports their
-//! principal items here.
+//! `types`, `modules`, `functions`, `blocks`, `values`, and `builder`, and
+//! re-exports their principal items here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -35,6 +39,10 @@ public use modules::Module;
 public use functions::Function;
 public use functions::Parameter;
 public use blocks::BasicBlock;
+public use values::IntValue;
+public use values::FunctionValue;
+public use values::InstructionValue;
+public use builder::Builder;
 public use error::Error;
 public use error::ErrorKind;
 public use support::LlvmVersion;

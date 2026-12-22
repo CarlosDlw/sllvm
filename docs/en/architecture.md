@@ -37,7 +37,8 @@ functions do not leak into this layer.
 
 The current public modules are `sllvm` (root facade and re-exports),
 `sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::context`,
-`sllvm::types`, `sllvm::modules`, `sllvm::functions`, and `sllvm::blocks`.
+`sllvm::types`, `sllvm::modules`, `sllvm::functions`, `sllvm::blocks`,
+`sllvm::values`, and `sllvm::builder`.
 
 ### Internal safe helpers
 
@@ -79,12 +80,16 @@ Its files are:
 | `ffi/modules.sl` | Raw module creation, disposal, metadata access, verification, printing, and data layout validation. |
 | `ffi/functions.sl` | Raw function creation, lookup, naming, value types, and parameter access. |
 | `ffi/blocks.sl` | Raw basic-block append, iteration, naming, and lookup. |
+| `ffi/values.sl` | Raw integer constants, value-kind checks, and naming support checks. |
+| `ffi/builder.sl` | Raw builder lifecycle, positions, constants, arithmetic, calls, and terminators. |
 | `ffi/tests.sl` | Unit tests for the private FFI layer. |
 | `ffi/context_tests.sl` | Unit tests for context FFI and the diagnostic sink. |
 | `ffi/types_tests.sl` | Unit tests for type FFI wrappers and validation helpers. |
 | `ffi/modules_tests.sl` | Unit tests for module FFI wrappers and length-based string copying. |
 | `ffi/functions_tests.sl` | Unit tests for function and parameter FFI wrappers. |
 | `ffi/blocks_tests.sl` | Unit tests for basic-block FFI wrappers. |
+| `ffi/values_tests.sl` | Unit tests for value-kind and integer-constant FFI wrappers. |
+| `ffi/builder_tests.sl` | Unit tests for builder, signature, and block-parent FFI wrappers. |
 
 Every `unsafe` block documents its invariant: non-null, live owner, initialized,
 and ABI-correct arguments.
@@ -93,7 +98,7 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `Module`, `Function`, `Parameter`, and `BasicBlock`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, and `Builder`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
@@ -102,6 +107,8 @@ and ABI-correct arguments.
 | `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, and `print_to_string`. |
 | `functions` | `Function` with `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count`, and `param`; `Parameter` with `name`, `set_name`, `param_type`, and `is_same`; `Module` methods `add_function`, `function_count`, `function_at`, and `named_function`. |
 | `blocks` | `BasicBlock` with `name`, `set_name`, and `is_same`; `Function` methods `basic_block_count`, `append_basic_block`, `entry_block`, `basic_block_at`, and `named_basic_block`. |
+| `values` | `IntValue` with `value_type`, `name`, `set_name`, and `is_same`; `FunctionValue` with `name`, `set_name`, `function_type`, and `is_same`; `InstructionValue` with `value_type`, `name`, `set_name`, `as_int_value`, and `is_same`; `Function::as_value`; `Parameter::as_int_value`. |
+| `builder` | `Builder` with `new`, `context`, `insertion_block`, `position_at_end`, `position_before`, `clear_insertion_point`, `int_constant`, `build_add`, `build_sub`, `build_mul`, `build_sdiv`, `build_udiv`, `build_srem`, `build_urem`, `build_ret`, `build_ret_void`, `build_br`, `build_condbr`, `build_unreachable`, and `build_call`. |
 
 `ErrorKind` implements `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>`, and
 `Format<Developer>`. `Error` implements `Format<Human>`,
@@ -116,7 +123,10 @@ implements `Format<Human>` and `Format<Developer>`. `Type<'ctx>` is a `Copy`
 and `Clone` borrowed handle tied to its context region. `Module<'ctx>` owns its
 LLVM module, borrows its context, and implements `Drop`. `Function<'m, 'ctx>`,
 `Parameter<'m, 'ctx>`, and `BasicBlock<'m, 'ctx>` are `Copy` and `Clone`
-borrowed handles tied to their module and context regions.
+borrowed handles tied to their module and context regions. `IntValue<'m, 'ctx>`,
+`FunctionValue<'m, 'ctx>`, and `InstructionValue<'m, 'ctx>` are `Copy` and
+`Clone` borrowed handles tied to their module and context regions. `Builder<'m,
+'ctx>` owns its LLVM builder, borrows the module, and implements `Drop`.
 
 All version-specific FFI declarations are gated by the default package feature
 `llvm_23_1`.
@@ -287,6 +297,36 @@ private. The private `ffi/functions.sl` and `ffi/blocks.sl` layers validate null
 handles, owner context, and NUL bytes and release nothing because LLVM owns these
 entities.
 
+## Builder and typed values
+
+`Builder<'m, 'ctx>` owns its LLVM builder and disposes it once on drop. Its
+module borrow keeps the module alive and blocks mutable module metadata changes
+while the builder is live. Build methods borrow the builder shared with an
+independent receiver region so returned handles stay tied to the module region,
+not to the builder borrow; position changes do not retire previously built
+values. Position methods use a mutable builder borrow.
+
+- Positions validate module identity and terminator state before LLVM:
+  `position_at_end` rejects terminated blocks, `position_before` inserts before
+  an existing instruction, and failed requests preserve the previous position.
+- `int_constant` validates the integer type and context ownership. Integer
+  arithmetic validates both operands belong to the builder's module and have
+  the same type. All name arguments reject interior NUL bytes before C
+  conversion.
+- Calls validate module ownership for the callee and arguments, fixed/vararg
+  argument count and fixed parameter types, and the empty-name rule for
+  void-returning callees. Terminators validate return type compatibility,
+  `i1` conditions, and same-function branch destinations.
+- `IntValue`, `FunctionValue`, and `InstructionValue` are `Copy` borrowed
+  handles tied to the module. `set_name` rejects integer constants and
+  non-empty names on void instructions before calling LLVM; `raw_set_value_name`
+  additionally checks the LLVM value kind for every caller.
+
+The private `ffi/builder.sl`, `ffi/values.sl`, and `ffi/functions.sl` layers
+validate handles, contexts, and value kinds before LLVM and release nothing
+except the owned builder. See [builder.md](builder.md) and
+[values.md](values.md).
+
 ## LLVM version, linking, and target initialization
 
 The supported baseline is LLVM 23.1 (`SUPPORTED_LLVM_MAJOR = 23`,
@@ -317,8 +357,8 @@ its own.
 - Public signatures, fields, and type aliases contain no raw pointers, C
   scalar types, opaque LLVM handles, or `unsafe`.
 - The public API snapshot exposes `root`, `error`, `support`, `targets`,
-  `context`, `types`, `modules`, `functions`, and `blocks`; `ffi` is present in
-  metadata as unexposed and has no public items.
+  `context`, `types`, `modules`, `functions`, `blocks`, `values`, and `builder`;
+  `ffi` is present in metadata as unexposed and has no public items.
 - `LlvmVersion` is a `Copy` value type; `Error` owns its message copy.
 - LLVM-owned messages and memory buffers are owned and disposed by private
   wrappers, never by callers.
@@ -335,6 +375,12 @@ its own.
   borrowed handles tied to the module region; the module owns their LLVM
   storage and the FFI layer rejects null handles, foreign context types, and
   NUL names before calling LLVM.
+- `IntValue<'m, 'ctx>`, `FunctionValue<'m, 'ctx>`, and
+  `InstructionValue<'m, 'ctx>` are borrowed value handles tied to the module
+  region. `Builder<'m, 'ctx>` owns and drops its LLVM builder; its module borrow
+  prevents dropping or mutably borrowing the module while it is live. All
+  builder operations validate positions, ownership, operand and branch types,
+  terminator rules, and naming preconditions before calling LLVM.
 - Future LLVM wrappers will preserve these rules: owning wrappers use `Drop`,
   borrowed handles are `Copy`, and Seal regions prevent use after the owner is
   dropped.

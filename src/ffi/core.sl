@@ -83,6 +83,7 @@ extern "c" {
   func LLVMIsDeclaration(global: LLVMValueRef) -> LLVMBool;
   func LLVMGlobalGetValueType(global: LLVMValueRef) -> LLVMTypeRef;
   func LLVMTypeOf(value: LLVMValueRef) -> LLVMTypeRef;
+  func LLVMGetValueKind(value: LLVMValueRef) -> LLVMValueKind;
   func LLVMGetValueName2(
     value: LLVMValueRef,
     length: *raw mut size_t,
@@ -103,6 +104,17 @@ extern "c" {
     name: *raw c_char,
   ) -> LLVMBasicBlockRef;
   func LLVMBasicBlockAsValue(block: LLVMBasicBlockRef) -> LLVMValueRef;
+  func LLVMGetBasicBlockParent(block: LLVMBasicBlockRef) -> LLVMValueRef;
+  func LLVMGetBasicBlockTerminator(block: LLVMBasicBlockRef) -> LLVMValueRef;
+  func LLVMGetInstructionParent(instruction: LLVMValueRef) -> LLVMBasicBlockRef;
+  func LLVMIsAInstruction(value: LLVMValueRef) -> LLVMValueRef;
+  func LLVMIsFunctionVarArg(function_type: LLVMTypeRef) -> LLVMBool;
+  func LLVMGetReturnType(function_type: LLVMTypeRef) -> LLVMTypeRef;
+  func LLVMCountParamTypes(function_type: LLVMTypeRef) -> c_uint;
+  func LLVMGetParamTypes(
+    function_type: LLVMTypeRef,
+    destinations: *raw mut LLVMTypeRef,
+  );
 
   // llvm-c/Core.h — types
   func LLVMVoidTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
@@ -141,6 +153,7 @@ extern "c" {
     element_count: c_uint,
   ) -> LLVMTypeRef;
   func LLVMGetTypeKind(ty: LLVMTypeRef) -> LLVMTypeKind;
+  func LLVMGetIntTypeWidth(ty: LLVMTypeRef) -> c_uint;
   func LLVMTypeIsSized(ty: LLVMTypeRef) -> LLVMBool;
   func LLVMGetTypeContext(ty: LLVMTypeRef) -> LLVMContextRef;
   func LLVMPrintTypeToString(ty: LLVMTypeRef) -> *raw mut c_char;
@@ -160,6 +173,85 @@ extern "c" {
     length: size_t,
     buffer_name: *raw c_char,
   ) -> LLVMMemoryBufferRef;
+
+  // llvm-c/Core.h — constants and builder
+  func LLVMConstInt(
+    integer_type: LLVMTypeRef,
+    value: u64,
+    sign_extend: LLVMBool,
+  ) -> LLVMValueRef;
+  func LLVMCreateBuilderInContext(context: LLVMContextRef) -> LLVMBuilderRef;
+  func LLVMDisposeBuilder(builder: LLVMBuilderRef);
+  func LLVMPositionBuilderAtEnd(builder: LLVMBuilderRef, block: LLVMBasicBlockRef);
+  func LLVMPositionBuilderBefore(
+    builder: LLVMBuilderRef,
+    instruction: LLVMValueRef,
+  );
+  func LLVMClearInsertionPosition(builder: LLVMBuilderRef);
+  func LLVMGetInsertBlock(builder: LLVMBuilderRef) -> LLVMBasicBlockRef;
+  func LLVMBuildRetVoid(builder: LLVMBuilderRef) -> LLVMValueRef;
+  func LLVMBuildRet(builder: LLVMBuilderRef, value: LLVMValueRef) -> LLVMValueRef;
+  func LLVMBuildBr(
+    builder: LLVMBuilderRef,
+    destination: LLVMBasicBlockRef,
+  ) -> LLVMValueRef;
+  func LLVMBuildCondBr(
+    builder: LLVMBuilderRef,
+    condition: LLVMValueRef,
+    then_block: LLVMBasicBlockRef,
+    else_block: LLVMBasicBlockRef,
+  ) -> LLVMValueRef;
+  func LLVMBuildUnreachable(builder: LLVMBuilderRef) -> LLVMValueRef;
+  func LLVMBuildCall2(
+    builder: LLVMBuilderRef,
+    function_type: LLVMTypeRef,
+    callee: LLVMValueRef,
+    arguments: *raw mut LLVMValueRef,
+    argument_count: c_uint,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildAdd(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildSub(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildMul(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildSDiv(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildUDiv(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildSRem(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildURem(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
 
   // llvm-c/Analysis.h
   func LLVMVerifyModule(

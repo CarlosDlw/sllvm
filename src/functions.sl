@@ -14,6 +14,8 @@ use modules::Module;
 use std::result::Result;
 use std::string::String;
 use types::Type;
+use values::FunctionValue;
+use values::IntValue;
 
 /// A borrowed handle to a function in a module.
 ///
@@ -91,6 +93,13 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
       }
     };
     Type::from_raw(raw_type, (*self).context)
+  }
+
+  /// Returns this function as a reusable [`FunctionValue`] handle.
+  public func as_value(
+    self: *Function<'m, 'ctx>,
+  ) -> FunctionValue<'m, 'ctx> {
+    FunctionValue::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
   /// Reports whether this function is a declaration (has no basic blocks).
@@ -180,6 +189,16 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
     name: *str,
   ) -> Result<(), Error> {
     ffi::raw_set_value_name((*self).raw, name)
+  }
+
+  /// Returns this parameter as an [`IntValue`] when its type is an integer.
+  ///
+  /// A non-integer parameter returns `ErrorKind::InvalidArgument` with
+  /// `value is not an integer`.
+  public func as_int_value(
+    self: *Parameter<'m, 'ctx>,
+  ) -> Result<IntValue<'m, 'ctx>, Error> {
+    IntValue::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
   /// Returns the parameter type as a [`Type`] in the owning context.

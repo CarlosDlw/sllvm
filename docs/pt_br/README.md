@@ -7,9 +7,9 @@ puro e seguro.
 
 ## Estado
 
-A fundação da Fase 0 e as fatias `Context`, tipos básicos, `Module` e
-`Function`/`BasicBlock` da Fase 1 estão implementadas e verificadas. O sllvm
-fornece atualmente:
+A fundação da Fase 0 e as fatias `Context`, tipos básicos, `Module`,
+`Function`/`BasicBlock` e `Builder`/valores tipados da Fase 1 estão
+implementadas e verificadas. O sllvm fornece atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
@@ -32,15 +32,22 @@ fornece atualmente:
 - `Function`, `Parameter` e `BasicBlock` para declarar funções, inspecionar
   parâmetros, anexar, nomear e buscar blocos básicos e consultar o estado de
   declaração/definição;
+- `IntValue`, `FunctionValue` e `InstructionValue` para handles tipados de
+  valor com consultas de tipo, nome, identidade e visão inteira;
+- `Builder` para possuir um construtor de instruções do LLVM, definir posições
+  de inserção, criar constantes inteiras, construir aritmética inteira,
+  chamadas e terminadores, e validar posse, tipos de operandos e regras de
+  terminador antes de chamar o LLVM;
 - a feature padrão `llvm_23_1`, que seleciona as declarações da API C do
   LLVM 23.1.
 
 Os módulos públicos são `sllvm`, `sllvm::error`, `sllvm::support`,
 `sllvm::targets`, `sllvm::context`, `sllvm::types`, `sllvm::modules`,
-`sllvm::functions` e `sllvm::blocks`. A camada interna `ffi` não é exposta. APIs
-de builder, globais, constantes, máquina de destino, passes e debug ainda não
-estão implementadas; [architecture.md](architecture.md) explica a camada e o
-modelo de segurança sobre os quais elas serão construídas.
+`sllvm::functions`, `sllvm::blocks`, `sllvm::values` e `sllvm::builder`. A camada
+interna `ffi` não é exposta. APIs de globais, famílias completas de constantes,
+máquina de destino, passes e debug ainda não estão implementadas;
+[architecture.md](architecture.md) explica a camada e o modelo de segurança
+sobre os quais elas serão construídas.
 
 ## Requisitos
 
@@ -72,13 +79,18 @@ $ seal doc --project . --format json
 | `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação e impressão. |
 | `src/functions.sl` | Handles emprestados `Function` e `Parameter`, criação de funções, buscas e acesso a parâmetros. |
 | `src/blocks.sl` | Handles emprestados `BasicBlock` e métodos de anexar, buscar e nomear blocos. |
-| `src/ffi/` | Declarações FFI privadas, tipos de handle, conversões, buffers com dono, wrappers de contexto/tipos/módulos/funções/blocos e testes unitários do FFI. |
+| `src/values.sl` | Handles tipados emprestados `IntValue` e `FunctionValue`; `src/values/instruction.sl` adiciona `InstructionValue`. |
+| `src/builder.sl` | Posições e ciclo de vida do `Builder` com dono; `src/builder/instructions.sl` adiciona constantes, chamadas e terminadores; `src/builder/arithmetic.sl` adiciona aritmética inteira. |
+| `src/ffi/` | Declarações FFI privadas, tipos de handle, conversões, buffers com dono, wrappers de contexto/tipos/módulos/funções/blocos/valores/builder e testes unitários do FFI. |
 | `tests/foundation.sl` | Testes de integração de consumidor para link, versão, erros e inicialização de targets. |
 | `tests/context.sl` | Testes de integração de consumidor para criação de contexto, opções, controles de diagnóstico e segurança no drop. |
 | `tests/types.sl` | Testes de integração de consumidor para construtores de tipos, impressão, identidade e erros de validação. |
 | `tests/modules.sl` | Testes de integração de consumidor para posse de módulo, metadados, validação e segurança no drop. |
 | `tests/functions.sl` | Testes de integração de consumidor para declarações de funções, nomes, buscas, parâmetros e erros. |
 | `tests/blocks.sl` | Testes de integração de consumidor para blocos básicos, falhas de verificação e impressão de IR do módulo. |
+| `tests/values.sl` | Testes de integração de consumidor para handles tipados de valor, nomes, tipos, visões inteiras e erros de validação. |
+| `tests/builder.sl` | Testes de integração de consumidor para posições, constantes, aritmética, branches, laços, chamadas, terminadores e ciclos de vida do builder. |
+| `tests/builder_errors.sl` | Testes de integração de consumidor para validação do builder, regras de terminador, incompatibilidades de tipo e uso entre módulos/contextos. |
 | `docs/en/` | Documentação do usuário em inglês. |
 | `docs/pt_br/` | Documentação do usuário em português do Brasil. |
 
@@ -89,7 +101,10 @@ documenta a criação de contexto, opções e captura de diagnósticos.
 [modules.md](modules.md) documenta a posse de módulos, metadados, validação de
 data layout, verificação e impressão. [functions.md](functions.md) documenta
 declarações de funções, parâmetros e nomes. [blocks.md](blocks.md) documenta
-blocos básicos e as transições entre declaração e definição. A camada FFI
+blocos básicos e as transições entre declaração e definição.
+[values.md](values.md) documenta handles tipados de valor e suas regras de
+nomeação. [builder.md](builder.md) documenta posições do builder, constantes,
+aritmética inteira, chamadas, terminadores e erros de validação. A camada FFI
 privada nunca faz parte da API pública.
 
 ## Política de documentação

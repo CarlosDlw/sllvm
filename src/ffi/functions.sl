@@ -11,6 +11,7 @@ use error::Error;
 use error::ErrorKind;
 use std::result::Result;
 use std::string::String;
+use std::vec::Vec;
 
 /// Creates a function `name` with `function_type` in `module`.
 internal func raw_add_function(
@@ -171,17 +172,118 @@ internal func raw_set_value_name(
   if value.is_null() {
     return Result::Err(Error::new(ErrorKind::NullHandle));
   }
+  match raw_value_supports_name(value) {
+    Result::Ok(true) => {}
+    Result::Ok(false) => {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "value does not support naming",
+      ));
+    }
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  }
   let c_name = match to_c_string(name) {
     Result::Ok(value) => value,
     Result::Err(error) => {
       return Result::Err(error);
     }
   };
-  // The value is live and the name buffer stays alive for the call.
+  // The value is live, its kind supports naming, and the name buffer stays
+  // alive for the call.
   unsafe {
     LLVMSetValueName2(value, c_name.as_c_char_ptr(), c_name.len() as size_t);
   }
   Result::Ok(())
+}
+
+/// Returns the return type of `function`.
+internal func raw_function_return_type(
+  function: LLVMValueRef,
+) -> Result<LLVMTypeRef, Error> {
+  if function.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The function handle is live and produces a function type.
+  let function_type = unsafe { LLVMGlobalGetValueType(function) };
+  if function_type.is_null() || !type_is_function(function_type) {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "function value does not have a function type",
+    ));
+  }
+  // The function type handle is live; LLVM returns its return type.
+  let return_type = unsafe { LLVMGetReturnType(function_type) };
+  if return_type.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  Result::Ok(return_type)
+}
+
+/// Returns the number of fixed parameters in `function_type`.
+internal func raw_function_type_param_count(
+  function_type: LLVMTypeRef,
+) -> Result<usize, Error> {
+  if function_type.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  if !type_is_function(function_type) {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "type is not a function type",
+    ));
+  }
+  // The function type handle is live; LLVM returns the fixed parameter count.
+  let count = unsafe { LLVMCountParamTypes(function_type) as usize };
+  Result::Ok(count)
+}
+
+/// Reports whether `function_type` accepts variable arguments.
+internal func raw_function_type_is_vararg(
+  function_type: LLVMTypeRef,
+) -> Result<bool, Error> {
+  if function_type.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  if !type_is_function(function_type) {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "type is not a function type",
+    ));
+  }
+  // The function type handle is live; any non-zero status means vararg.
+  let flag = unsafe { LLVMIsFunctionVarArg(function_type) };
+  Result::Ok(flag != 0)
+}
+
+/// Returns the fixed parameter types of `function_type` in order.
+internal func raw_function_type_param_types(
+  function_type: LLVMTypeRef,
+) -> Result<Vec<LLVMTypeRef>, Error> {
+  let count = match raw_function_type_param_count(function_type) {
+    Result::Ok(value) => value,
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  };
+  let mut types: Vec<LLVMTypeRef> = match Vec::<LLVMTypeRef>::try_with_capacity(count) {
+    Result::Ok(value) => value,
+    Result::Err(_) => {
+      return Result::Err(Error::new(ErrorKind::AllocationFailed));
+    }
+  };
+  let mut index = 0usize;
+  while index < count {
+    types.push(0usize as LLVMTypeRef);
+    index += 1usize;
+  }
+  if count > 0usize {
+    // The function type is live and the vector owns `count` initialized
+    // destination slots for LLVM to fill.
+    unsafe { LLVMGetParamTypes(function_type, types.as_mut_ptr()); }
+  }
+  Result::Ok(types)
 }
 
 /// Returns the number of parameters of `function`.
