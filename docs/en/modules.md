@@ -74,6 +74,32 @@ prevents that before the setter can be reached:
 The temporary context and temporary parsed module are disposed on success and
 on every error path.
 
+## Verification and printing
+
+`module.verify()` runs LLVM's module verifier and returns `Result<(), Error>`:
+
+```seal
+module.verify()?;
+```
+
+It calls `LLVMVerifyModule` with `LLVMReturnStatusAction`, so LLVM returns a
+status and an owned message instead of printing to stderr or aborting. A valid
+module returns `Ok(())`; an invalid module returns `ErrorKind::VerifyFailed`
+with a copied copy of LLVM's message when one is available. Verification does
+not modify the module or consume any handle, and it takes a shared borrow of
+the module, so it can run while function or block handles are live.
+
+`module.print_to_string()` returns the textual LLVM IR as an owned
+`Result<String, Error>`:
+
+```seal
+let ir = module.print_to_string()?;
+```
+
+The LLVM-allocated string is copied into Seal memory and disposed on success
+and on every error path. Printing works for declarations, definitions, and
+modules that do not verify yet; use `verify()` when the IR must be valid.
+
 ## Lifecycle and safety
 
 `Module` owns the LLVM module handle and disposes it exactly once in `Drop`.

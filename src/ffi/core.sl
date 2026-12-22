@@ -66,6 +66,43 @@ extern "c" {
   func LLVMSetTarget(module: LLVMModuleRef, triple: *raw c_char);
   func LLVMGetDataLayoutStr(module: LLVMModuleRef) -> *raw c_char;
   func LLVMSetDataLayout(module: LLVMModuleRef, layout: *raw c_char);
+  func LLVMPrintModuleToString(module: LLVMModuleRef) -> *raw mut c_char;
+
+  // llvm-c/Core.h — values, functions, parameters, and basic blocks
+  func LLVMAddFunction(
+    module: LLVMModuleRef,
+    name: *raw c_char,
+    function_type: LLVMTypeRef,
+  ) -> LLVMValueRef;
+  func LLVMGetNamedFunction(
+    module: LLVMModuleRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMGetFirstFunction(module: LLVMModuleRef) -> LLVMValueRef;
+  func LLVMGetNextFunction(function: LLVMValueRef) -> LLVMValueRef;
+  func LLVMIsDeclaration(global: LLVMValueRef) -> LLVMBool;
+  func LLVMGlobalGetValueType(global: LLVMValueRef) -> LLVMTypeRef;
+  func LLVMTypeOf(value: LLVMValueRef) -> LLVMTypeRef;
+  func LLVMGetValueName2(
+    value: LLVMValueRef,
+    length: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMSetValueName2(
+    value: LLVMValueRef,
+    name: *raw c_char,
+    name_len: size_t,
+  );
+  func LLVMCountParams(function: LLVMValueRef) -> c_uint;
+  func LLVMGetParam(function: LLVMValueRef, index: c_uint) -> LLVMValueRef;
+  func LLVMCountBasicBlocks(function: LLVMValueRef) -> c_uint;
+  func LLVMGetFirstBasicBlock(function: LLVMValueRef) -> LLVMBasicBlockRef;
+  func LLVMGetNextBasicBlock(block: LLVMBasicBlockRef) -> LLVMBasicBlockRef;
+  func LLVMAppendBasicBlockInContext(
+    context: LLVMContextRef,
+    function: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMBasicBlockRef;
+  func LLVMBasicBlockAsValue(block: LLVMBasicBlockRef) -> LLVMValueRef;
 
   // llvm-c/Core.h — types
   func LLVMVoidTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
@@ -123,6 +160,13 @@ extern "c" {
     length: size_t,
     buffer_name: *raw c_char,
   ) -> LLVMMemoryBufferRef;
+
+  // llvm-c/Analysis.h
+  func LLVMVerifyModule(
+    module: LLVMModuleRef,
+    action: LLVMVerifierFailureAction,
+    out_message: *raw mut *raw mut c_char,
+  ) -> LLVMBool;
 
   // llvm-c/IRReader.h
   func LLVMParseIRInContext2(

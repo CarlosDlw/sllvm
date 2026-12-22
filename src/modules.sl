@@ -5,7 +5,8 @@
 //! the context while a module is live is a compile error. Module metadata
 //! (identifier, source filename, target triple, and data layout) is copied into
 //! owned Seal `String` values on read and validated before reaching LLVM on
-//! write.
+//! write. The module also verifies its IR and prints textual LLVM IR, both as
+//! fallible Seal operations that dispose LLVM-owned message memory.
 
 module modules;
 
@@ -21,13 +22,20 @@ use std::string::String;
 /// every value and module derived from it.
 public struct Module<'ctx> {
   raw: ffi::LLVMModuleRef,
-  owner: *'ctx Context,
+  // Internal access lets borrowed Function/Parameter handles copy the context
+  // owner directly without exposing an FFI handle or widening the API.
+  internal owner: *'ctx Context,
 }
 
 impl<'ctx> Module<'ctx> {
   /// Returns the private LLVM module handle for internal module operations.
   internal func raw_handle(self: *Module<'ctx>) -> ffi::LLVMModuleRef {
     (*self).raw
+  }
+
+  /// Returns the private LLVM context handle for internal module operations.
+  internal func raw_context(self: *Module<'ctx>) -> ffi::LLVMContextRef {
+    (*self).owner.raw_handle()
   }
 
   /// Creates an empty module named `name` in `context`.
@@ -131,6 +139,23 @@ impl<'ctx> Module<'ctx> {
     layout: *str,
   ) -> Result<(), Error> {
     ffi::raw_set_data_layout((*self).raw, layout)
+  }
+
+  /// Verifies the module IR with LLVM's verifier.
+  ///
+  /// Returns `ErrorKind::VerifyFailed` when the module is invalid. The error
+  /// carries a copy of LLVM's verification message when LLVM provides one.
+  /// Verification does not modify the module or consume its handles.
+  public func verify(self: *Module<'ctx>) -> Result<(), Error> {
+    ffi::raw_verify_module((*self).raw)
+  }
+
+  /// Returns the textual LLVM IR for this module as an owned `String`.
+  ///
+  /// The LLVM-allocated message is copied and disposed on every path by the
+  /// FFI layer.
+  public func print_to_string(self: *Module<'ctx>) -> Result<String, Error> {
+    ffi::raw_print_module_to_string((*self).raw)
   }
 }
 

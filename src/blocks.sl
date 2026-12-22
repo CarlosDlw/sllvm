@@ -1,0 +1,144 @@
+//! LLVM basic blocks owned by a function in a [`Module`].
+//!
+//! [`BasicBlock`] is a `Copy` borrowed handle tied to the module region. LLVM
+//! owns the block storage; this handle never disposes an LLVM object. Dropping
+//! the module while a block handle is live is a compile error.
+
+module blocks;
+
+use functions::Function;
+use modules::Module;
+use error::Error;
+use std::result::Result;
+use std::string::String;
+
+/// A borrowed handle to a basic block in a function.
+///
+/// The handle is `Copy`; the module owns the LLVM function and basic block,
+/// and the context borrow in [`Function`] keeps the storage alive.
+public struct BasicBlock<'m, 'ctx> {
+  raw: ffi::LLVMBasicBlockRef,
+  owner: *'m Module<'ctx>,
+}
+
+impl<'m, 'ctx> Copy for BasicBlock<'m, 'ctx> {}
+
+impl<'m, 'ctx> Clone for BasicBlock<'m, 'ctx> {
+  func clone(self: *BasicBlock<'m, 'ctx>) -> BasicBlock<'m, 'ctx> {
+    *self
+  }
+}
+
+impl<'m, 'ctx> BasicBlock<'m, 'ctx> {
+  /// Returns the block name as an owned `String`.
+  ///
+  /// An unnamed block returns an empty string.
+  public func name(self: *BasicBlock<'m, 'ctx>) -> Result<String, Error> {
+    ffi::raw_basic_block_name((*self).raw)
+  }
+
+  /// Replaces the block name with `name`.
+  ///
+  /// An interior zero byte returns `ErrorKind::NulInString` before LLVM is
+  /// called; an empty string clears the name. LLVM assigns numeric suffixes
+  /// when names collide within a function.
+  public func set_name(
+    self: *BasicBlock<'m, 'ctx>,
+    name: *str,
+  ) -> Result<(), Error> {
+    ffi::raw_set_basic_block_name((*self).raw, name)
+  }
+
+  /// Reports whether both handles name the same LLVM basic block.
+  public func is_same(
+    self: *BasicBlock<'m, 'ctx>,
+    other: BasicBlock<'m, 'ctx>,
+  ) -> bool {
+    (*self).raw as usize == other.raw as usize
+  }
+}
+
+impl<'m, 'ctx> Function<'m, 'ctx> {
+  /// Returns the number of basic blocks in this function.
+  ///
+  /// A declaration has zero basic blocks.
+  public func basic_block_count(self: *Function<'m, 'ctx>) -> usize {
+    ffi::raw_basic_block_count((*self).raw_handle())
+  }
+
+  /// Appends a new basic block named `name` to this function.
+  ///
+  /// An interior zero byte in `name` returns `ErrorKind::NulInString` before
+  /// LLVM is called; an empty name creates an unnamed block. Duplicate names
+  /// receive a numeric suffix from LLVM. The first appended block makes the
+  /// function a definition and is its entry block.
+  public func append_basic_block(
+    self: *Function<'m, 'ctx>,
+    name: *str,
+  ) -> Result<BasicBlock<'m, 'ctx>, Error> {
+    let raw = match ffi::raw_append_basic_block(
+      (*self).raw_context(),
+      (*self).raw_handle(),
+      name,
+    ) {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    Result::Ok(BasicBlock {
+      raw: raw,
+      owner: (*self).raw_module(),
+    })
+  }
+
+  /// Returns the entry basic block, or `Option::None` when this function is a
+  /// declaration.
+  public func entry_block(
+    self: *Function<'m, 'ctx>,
+  ) -> Option<BasicBlock<'m, 'ctx>> {
+    let raw = ffi::raw_first_basic_block((*self).raw_handle());
+    if raw.is_null() {
+      return Option::None;
+    }
+    Option::Some(BasicBlock {
+      raw: raw,
+      owner: (*self).raw_module(),
+    })
+  }
+
+  /// Returns the basic block at `index`, or `Option::None` when out of range.
+  public func basic_block_at(
+    self: *Function<'m, 'ctx>,
+    index: usize,
+  ) -> Option<BasicBlock<'m, 'ctx>> {
+    let raw = ffi::raw_basic_block_at((*self).raw_handle(), index);
+    if raw.is_null() {
+      return Option::None;
+    }
+    Option::Some(BasicBlock {
+      raw: raw,
+      owner: (*self).raw_module(),
+    })
+  }
+
+  /// Looks up a basic block by exact name in this function.
+  ///
+  /// A missing block returns `Option::None`; an interior zero byte in `name`
+  /// returns `ErrorKind::NulInString`.
+  public func named_basic_block(
+    self: *Function<'m, 'ctx>,
+    name: *str,
+  ) -> Result<Option<BasicBlock<'m, 'ctx>>, Error> {
+    match ffi::raw_find_basic_block((*self).raw_handle(), name) {
+      Result::Ok(Option::Some(raw)) => {
+        Result::Ok(Option::Some(BasicBlock {
+          raw: raw,
+          owner: (*self).raw_module(),
+        }))
+      }
+      Result::Ok(Option::None) => Result::Ok(Option::None),
+      Result::Err(error) => Result::Err(error),
+    }
+  }
+}

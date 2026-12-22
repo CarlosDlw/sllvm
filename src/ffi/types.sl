@@ -248,6 +248,14 @@ internal func type_is_sized(ty: LLVMTypeRef) -> bool {
   flag != 0
 }
 
+/// Reports whether `ty` is a function type.
+internal func type_is_function(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  type_kind(ty) == KIND_FUNCTION
+}
+
 /// Reports whether `ty` is a valid function return type.
 internal func type_is_valid_function_return(ty: LLVMTypeRef) -> bool {
   if ty.is_null() {

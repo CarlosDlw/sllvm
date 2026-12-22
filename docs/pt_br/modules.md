@@ -76,6 +76,35 @@ sllvm evita isso antes de chamar o setter:
 O contexto temporário e o módulo temporário parseado são liberados em sucesso e
 em todos os caminhos de erro.
 
+## Verificação e impressão
+
+`module.verify()` executa o verificador de módulos do LLVM e retorna
+`Result<(), Error>`:
+
+```seal
+module.verify()?;
+```
+
+Ele chama `LLVMVerifyModule` com `LLVMReturnStatusAction`, então o LLVM devolve
+um status e uma mensagem com dono em vez de imprimir em stderr ou abortar. Um
+módulo válido retorna `Ok(())`; um módulo inválido retorna
+`ErrorKind::VerifyFailed` com uma cópia da mensagem do LLVM quando disponível.
+A verificação não modifica o módulo nem consome handles, e usa empréstimo
+compartilhado do módulo, então pode rodar enquanto handles de função ou bloco
+estão vivos.
+
+`module.print_to_string()` retorna a IR textual do LLVM como
+`Result<String, Error>` com dono:
+
+```seal
+let ir = module.print_to_string()?;
+```
+
+A string alocada pelo LLVM é copiada para memória Seal e liberada em sucesso e
+em todos os caminhos de erro. A impressão funciona para declarações, definições
+e módulos que ainda não verificam; use `verify()` quando a IR precisar ser
+válida.
+
 ## Ciclo de vida e segurança
 
 `Module` é dono do handle do módulo do LLVM e o libera exatamente uma vez no

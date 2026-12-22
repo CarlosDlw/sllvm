@@ -15,12 +15,16 @@
 //!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;
 //! - [`Type`] and the basic context type constructors for integers, floating
 //!   types, pointers, functions, structs, arrays, and fixed vectors;
-//! - [`Module`] for owning an LLVM module, querying its context, and reading
-//!   or writing its identifier, source filename, target triple, and data
-//!   layout.
+//! - [`Module`] for owning an LLVM module, querying its context, reading or
+//!   writing its identifier, source filename, target triple, and data layout,
+//!   verifying its IR, and printing LLVM IR text;
+//! - [`Function`], [`Parameter`], and [`BasicBlock`] for declaring or defining
+//!   functions, inspecting parameters, and appending, naming, and looking up
+//!   basic blocks.
 //!
 //! The package exposes the modules `error`, `support`, `targets`, `context`,
-//! `types`, and `modules`, and re-exports their principal items here.
+//! `types`, `modules`, `functions`, and `blocks`, and re-exports their
+//! principal items here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -28,6 +32,9 @@ public use context::Diagnostic;
 public use context::DiagnosticSeverity;
 public use types::Type;
 public use modules::Module;
+public use functions::Function;
+public use functions::Parameter;
+public use blocks::BasicBlock;
 public use error::Error;
 public use error::ErrorKind;
 public use support::LlvmVersion;

@@ -212,6 +212,55 @@ internal func raw_set_data_layout(
   Result::Ok(())
 }
 
+/// Verifies `module` with LLVM's verifier and returns a typed failure.
+internal func raw_verify_module(module: LLVMModuleRef) -> Result<(), Error> {
+  if module.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // `LLVMReturnStatusAction` asks the verifier to return a status and an
+  // owned message instead of printing to stderr or aborting the process.
+  let action: LLVMVerifierFailureAction = 2u32;
+  let mut message = 0usize as *raw mut c_char;
+  // The module is live and the out-parameter receives an owned message on
+  // failure; the caller's context diagnostics stay untouched.
+  let failed = unsafe {
+    LLVMVerifyModule(
+      module,
+      action,
+      &mut message as *raw mut *raw mut c_char,
+    )
+  };
+  if failed != 0 {
+    if !message.is_null() {
+      return Result::Err(error_from_llvm_message(
+        message,
+        ErrorKind::VerifyFailed,
+      ));
+    }
+    return Result::Err(Error::new(ErrorKind::VerifyFailed));
+  }
+  if !message.is_null() {
+    match take_llvm_message(message) {
+      Result::Ok(_) => {}
+      Result::Err(_) => {}
+    }
+  }
+  Result::Ok(())
+}
+
+/// Copies `LLVMPrintModuleToString` output and disposes the LLVM allocation.
+internal func raw_print_module_to_string(
+  module: LLVMModuleRef,
+) -> Result<String, Error> {
+  if module.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The module is live; LLVM returns an owned message that
+  // `take_llvm_message` copies and disposes on every path.
+  let message = unsafe { LLVMPrintModuleToString(module) };
+  take_llvm_message(message)
+}
+
 /// Validates a data layout string by parsing a temporary IR module.
 ///
 /// Characters that could terminate or escape the IR string literal are

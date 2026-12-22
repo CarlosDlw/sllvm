@@ -37,7 +37,7 @@ functions do not leak into this layer.
 
 The current public modules are `sllvm` (root facade and re-exports),
 `sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::context`,
-`sllvm::types`, and `sllvm::modules`.
+`sllvm::types`, `sllvm::modules`, `sllvm::functions`, and `sllvm::blocks`.
 
 ### Internal safe helpers
 
@@ -76,11 +76,15 @@ Its files are:
 | `ffi/memory_buffer.sl` | Owning `RawMemoryBuffer` wrapper with `Drop`. |
 | `ffi/context.sl` | Context creation, configuration, diagnostic callback, and owned diagnostic sink. |
 | `ffi/types.sl` | Raw type constructors, type-kind validation, owner checks, and type printing. |
-| `ffi/modules.sl` | Raw module creation, disposal, metadata access, and data layout validation. |
+| `ffi/modules.sl` | Raw module creation, disposal, metadata access, verification, printing, and data layout validation. |
+| `ffi/functions.sl` | Raw function creation, lookup, naming, value types, and parameter access. |
+| `ffi/blocks.sl` | Raw basic-block append, iteration, naming, and lookup. |
 | `ffi/tests.sl` | Unit tests for the private FFI layer. |
 | `ffi/context_tests.sl` | Unit tests for context FFI and the diagnostic sink. |
 | `ffi/types_tests.sl` | Unit tests for type FFI wrappers and validation helpers. |
 | `ffi/modules_tests.sl` | Unit tests for module FFI wrappers and length-based string copying. |
+| `ffi/functions_tests.sl` | Unit tests for function and parameter FFI wrappers. |
+| `ffi/blocks_tests.sl` | Unit tests for basic-block FFI wrappers. |
 
 Every `unsafe` block documents its invariant: non-null, live owner, initialized,
 and ABI-correct arguments.
@@ -89,13 +93,15 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, and `Module`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `Module`, `Function`, `Parameter`, and `BasicBlock`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
 | `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
 | `types` | `Type` with `context`, `is_same`, and `print_to_string`; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `float_type`, `double_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, and `vector_type`. |
-| `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, and `set_data_layout`. |
+| `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, and `print_to_string`. |
+| `functions` | `Function` with `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count`, and `param`; `Parameter` with `name`, `set_name`, `param_type`, and `is_same`; `Module` methods `add_function`, `function_count`, `function_at`, and `named_function`. |
+| `blocks` | `BasicBlock` with `name`, `set_name`, and `is_same`; `Function` methods `basic_block_count`, `append_basic_block`, `entry_block`, `basic_block_at`, and `named_basic_block`. |
 
 `ErrorKind` implements `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>`, and
 `Format<Developer>`. `Error` implements `Format<Human>`,
@@ -108,7 +114,9 @@ implements `Drop`. `DiagnosticSeverity` implements `Copy`, `Clone`,
 `PartialEq`, `Eq`, `Format<Human>`, and `Format<Developer>`; `Diagnostic`
 implements `Format<Human>` and `Format<Developer>`. `Type<'ctx>` is a `Copy`
 and `Clone` borrowed handle tied to its context region. `Module<'ctx>` owns its
-LLVM module, borrows its context, and implements `Drop`.
+LLVM module, borrows its context, and implements `Drop`. `Function<'m, 'ctx>`,
+`Parameter<'m, 'ctx>`, and `BasicBlock<'m, 'ctx>` are `Copy` and `Clone`
+borrowed handles tied to their module and context regions.
 
 All version-specific FFI declarations are gated by the default package feature
 `llvm_23_1`.
@@ -234,10 +242,50 @@ source filename both start as `name` (LLVM's constructor behavior).
   LLVM's copied error and leave the previous layout unchanged.
 - The temporary context, temporary module, memory buffer, and error message
   are released on success and on every error path.
+- `verify()` runs `LLVMVerifyModule` with `LLVMReturnStatusAction` and returns
+  `Ok(())` or `VerifyFailed` with LLVM's copied message. It does not mutate the
+  module. `print_to_string()` copies the owned string returned by
+  `LLVMPrintModuleToString` and disposes the LLVM allocation on every path.
 
 The context reference in `Module<'ctx>` prevents dropping or mutably borrowing
 the context while a module is live. After the module is dropped, the context is
 usable again.
+
+## Functions, parameters, and basic blocks
+
+`Function<'m, 'ctx>` and `Parameter<'m, 'ctx>` are owned by LLVM inside the
+module and are borrowed handles, not disposers. `BasicBlock<'m, 'ctx>` is owned
+inside its function. They are `Copy` and `Clone`, tied to the module region,
+and have no `Drop`. Dropping the module while one is live is a compile error.
+All mutating handle methods take shared module/function borrows, so handles can
+coexist; module metadata setters remain `*mut Module` and conflict with live
+handles by design.
+
+- `module.add_function(name, function_type)` validates context ownership
+  (`WrongOwner`), function-type kind (`InvalidArgument`, `type is not a
+  function type`), and NUL bytes (`NulInString`) before calling LLVM. An empty
+  name creates an unnamed function that `named_function` cannot find; numeric
+  suffixes make duplicate names unique.
+- `function_count`, `function_at`, and `named_function` expose module-order and
+  exact-name lookup. `function_at` returns `Option`; `named_function` returns
+  `Result<Option<...>>` to report NUL names.
+- `Function::function_type` and `Parameter::param_type` return `Type<'ctx>` in
+  the same context. `Function::param` checks bounds and returns `InvalidArgument`
+  with `parameter index N is out of bounds` before calling LLVM.
+- `Function::append_basic_block` creates blocks; the first block turns a
+  declaration into a definition and becomes `entry_block()`. `basic_block_count`,
+  `entry_block`, `basic_block_at`, and `named_basic_block` cover traversal and
+  exact-name lookup. Names accept Unicode and empty strings; interior NUL bytes
+  are rejected without changing state.
+- `Function`, `Parameter`, and `BasicBlock` compare identity with `is_same`;
+  names are read as owned `String` copies through the exact-length FFI helper.
+  No public signature exposes a raw pointer, C handle, or `unsafe`.
+
+The `Function` and `Parameter` structs keep their raw handle, module owner, and
+context reference private; `BasicBlock` keeps its raw handle and module owner
+private. The private `ffi/functions.sl` and `ffi/blocks.sl` layers validate null
+handles, owner context, and NUL bytes and release nothing because LLVM owns these
+entities.
 
 ## LLVM version, linking, and target initialization
 
@@ -269,8 +317,8 @@ its own.
 - Public signatures, fields, and type aliases contain no raw pointers, C
   scalar types, opaque LLVM handles, or `unsafe`.
 - The public API snapshot exposes `root`, `error`, `support`, `targets`,
-  `context`, `types`, and `modules`; `ffi` is present in metadata as unexposed
-  and has no public items.
+  `context`, `types`, `modules`, `functions`, and `blocks`; `ffi` is present in
+  metadata as unexposed and has no public items.
 - `LlvmVersion` is a `Copy` value type; `Error` owns its message copy.
 - LLVM-owned messages and memory buffers are owned and disposed by private
   wrappers, never by callers.
@@ -283,6 +331,10 @@ its own.
 - `Module<'ctx>` is an owning wrapper with `Drop`; its context borrow prevents
   use after the context is dropped, and its FFI layer validates data layouts
   before calling LLVM's fatal C setter.
+- `Function<'m, 'ctx>`, `Parameter<'m, 'ctx>`, and `BasicBlock<'m, 'ctx>` are
+  borrowed handles tied to the module region; the module owns their LLVM
+  storage and the FFI layer rejects null handles, foreign context types, and
+  NUL names before calling LLVM.
 - Future LLVM wrappers will preserve these rules: owning wrappers use `Drop`,
   borrowed handles are `Copy`, and Seal regions prevent use after the owner is
   dropped.

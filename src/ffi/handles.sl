@@ -31,8 +31,19 @@ internal type LLVMTypeRef = *raw mut LLVMOpaqueType;
 extern type LLVMOpaqueModule;
 internal type LLVMModuleRef = *raw mut LLVMOpaqueModule;
 
+/// C `struct LLVMOpaqueValue *`, a module-owned value handle.
+extern type LLVMOpaqueValue;
+internal type LLVMValueRef = *raw mut LLVMOpaqueValue;
+
+/// C `struct LLVMOpaqueBasicBlock *`, a function-owned block handle.
+extern type LLVMOpaqueBasicBlock;
+internal type LLVMBasicBlockRef = *raw mut LLVMOpaqueBasicBlock;
+
 /// C `LLVMTypeKind`, an enum whose values fit in 32 bits.
 internal type LLVMTypeKind = c_uint;
+
+/// C `LLVMVerifierFailureAction`, an enum whose values fit in 32 bits.
+internal type LLVMVerifierFailureAction = c_uint;
 
 /// C `void (*)(LLVMDiagnosticInfoRef, void *)`, the context diagnostic handler.
 internal type LLVMDiagnosticHandler = *raw extern "c" func(

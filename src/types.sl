@@ -39,6 +39,28 @@ impl<'ctx> Clone for Type<'ctx> {
 }
 
 impl<'ctx> Type<'ctx> {
+  /// Returns the private LLVM type handle for internal factories.
+  internal func raw_handle(self: *Type<'ctx>) -> ffi::LLVMTypeRef {
+    (*self).raw
+  }
+
+  /// Wraps a live LLVM type handle after checking context ownership.
+  internal func from_raw(
+    raw: ffi::LLVMTypeRef,
+    owner: *'ctx Context,
+  ) -> Result<Type<'ctx>, Error> {
+    match ffi::require_type_context(raw, owner.raw_handle()) {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    Result::Ok(Type {
+      raw: raw,
+      owner: owner,
+    })
+  }
+
   /// Returns the context that owns this type.
   public func context(self: *Type<'ctx>) -> *'ctx Context {
     (*self).owner
