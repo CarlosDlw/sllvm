@@ -1,0 +1,87 @@
+# Modules
+
+`Module<'ctx>` owns one LLVM module associated with a `Context`. The module
+borrows its context for the module lifetime, so dropping or mutably borrowing
+the context while a module is live is a compile error. `Module` is not `Copy`;
+it disposes the LLVM module exactly once when dropped.
+
+The public API is pure Seal: no raw pointers, C handles, or `unsafe` blocks.
+
+## Creating a module
+
+`Module::new(&context, name)` creates an empty module with the given name:
+
+```seal
+let context = Context::new()?;
+let mut module = Module::new(&context, "unit-module")?;
+```
+
+LLVM initializes both the module identifier and the source filename to `name`.
+An empty name is valid. An interior zero byte in `name` returns
+`ErrorKind::NulInString` with the byte position before LLVM is called. A null
+LLVM allocation returns `ErrorKind::AllocationFailed`.
+
+`module.context()` returns the `*Context` that owns the module.
+
+## Metadata
+
+All metadata getters return an owned copy as `Result<String, Error>`; all
+setters require `*mut Module` and return `Result<(), Error>`.
+
+| Getter | Setter | LLVM concept |
+|--------|--------|--------------|
+| `identifier()` | `set_identifier(identifier)` | Module identifier |
+| `source_filename()` | `set_source_filename(source_filename)` | Original source filename |
+| `target_triple()` | `set_target_triple(triple)` | Target triple |
+| `data_layout()` | `set_data_layout(layout)` | Data layout string |
+
+```seal
+module.set_identifier("renamed-module")?;
+module.set_source_filename("src/main.seal")?;
+module.set_target_triple("x86_64-unknown-linux-gnu")?;
+module.set_data_layout("e-m:e-p:64:64")?;
+
+assert_eq!(module.identifier()?.as_str(), "renamed-module");
+assert_eq!(module.source_filename()?.as_str(), "src/main.seal");
+assert_eq!(module.target_triple()?.as_str(), "x86_64-unknown-linux-gnu");
+assert_eq!(module.data_layout()?.as_str(), "e-m:e-p:64:64");
+```
+
+Setters accept Unicode strings and an empty string clears the value. An
+interior zero byte returns `ErrorKind::NulInString` with its byte position; the
+previous value stays unchanged. The identifier and source filename getters use
+the exact byte length reported by LLVM, so embedded NUL bytes are preserved if
+LLVM ever exposes them; invalid UTF-8 returns `ErrorKind::InvalidUtf8`.
+
+`set_target_triple` only stores the string. Triple validation happens when a
+target machine is created.
+
+## Data layout validation
+
+LLVM's C setter for data layouts aborts the process on malformed input. sllvm
+prevents that before the setter can be reached:
+
+- An interior zero byte returns `ErrorKind::NulInString`.
+- Non-printable ASCII characters, quotes, and backslashes return
+  `ErrorKind::InvalidArgument` with
+  `data layout must contain printable ASCII characters without quotes or backslashes`.
+- Other malformed layouts are validated with LLVM's own IR parser in an
+  isolated temporary context. A parse failure returns
+  `ErrorKind::InvalidArgument` with LLVM's copied parser message.
+- The previous layout stays unchanged on every error path.
+- An empty string clears the layout.
+
+The temporary context and temporary parsed module are disposed on success and
+on every error path.
+
+## Lifecycle and safety
+
+`Module` owns the LLVM module handle and disposes it exactly once in `Drop`.
+The public wrapper holds the context reference and the private raw handle; no
+FFI type appears in a public field, signature, or alias.
+
+A module cannot outlive its context: the context reference in `Module<'ctx>`
+makes dropping the context while a module is live a compile error. After a
+module is dropped, the context is usable again, including mutable operations
+such as `set_discard_value_names`. Repeated create/drop loops do not leak or
+double free.

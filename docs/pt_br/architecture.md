@@ -37,7 +37,8 @@ Os conceitos do LLVM mantêm seus nomes (`Context`, `Module`, `Builder`, `Type`,
 específicos de C não vazam para esta camada.
 
 Os módulos públicos atuais são `sllvm` (fachada raiz e reexports),
-`sllvm::error`, `sllvm::support`, `sllvm::targets` e `sllvm::context`.
+`sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::context`,
+`sllvm::types` e `sllvm::modules`.
 
 ### Helpers internos seguros
 
@@ -76,9 +77,11 @@ Seus arquivos são:
 | `ffi/memory_buffer.sl` | Wrapper `RawMemoryBuffer` com dono e `Drop`. |
 | `ffi/context.sl` | Criação e configuração de contexto, callback de diagnóstico e sink de diagnóstico com dono. |
 | `ffi/types.sl` | Construtores raw de tipos, validação de tipo, checagens de dono e impressão de tipos. |
+| `ffi/modules.sl` | Criação e descarte raw de módulos, acesso a metadados e validação de data layout. |
 | `ffi/tests.sl` | Testes unitários da camada FFI privada. |
 | `ffi/context_tests.sl` | Testes unitários do FFI de contexto e do sink de diagnóstico. |
 | `ffi/types_tests.sl` | Testes unitários dos wrappers FFI de tipos e helpers de validação. |
+| `ffi/modules_tests.sl` | Testes unitários dos wrappers FFI de módulos e da cópia de strings por comprimento. |
 
 Todo bloco `unsafe` documenta seu invariante: não nulo, dono vivo, inicializado
 e argumentos corretos para a ABI.
@@ -87,12 +90,13 @@ e argumentos corretos para a ABI.
 
 | Módulo | Itens públicos |
 |--------|----------------|
-| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity` e `Type`. |
+| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type` e `Module`. |
 | `error` | `ErrorKind` com `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage` e `AllocationFailed`; `Error` com `new`, `with_message`, `kind`, `message` e `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version` e `require_supported_version`. |
 | `targets` | `initialize`, retornando `Result<(), Error>`. |
 | `context` | `Context` com `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics` e `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` com `severity` e `message`; `DiagnosticSeverity`. |
 | `types` | `Type` com `context`, `is_same` e `print_to_string`; construtores em `Context`: `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `float_type`, `double_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type` e `vector_type`. |
+| `modules` | `Module` com `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout` e `set_data_layout`. |
 
 `ErrorKind` implementa `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>` e
 `Format<Developer>`. `Error` implementa `Format<Human>`, `Format<Developer>` e
@@ -104,7 +108,8 @@ e argumentos corretos para a ABI.
 implementa `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>` e
 `Format<Developer>`; `Diagnostic` implementa `Format<Human>` e
 `Format<Developer>`. `Type<'ctx>` é um handle emprestado `Copy` e `Clone`
-ligado à região do seu contexto.
+ligado à região do seu contexto. `Module<'ctx>` é dono do seu módulo do LLVM,
+empresta o contexto e implementa `Drop`.
 
 Todas as declarações FFI sensíveis à versão são controladas pela feature
 padrão `llvm_23_1`.
@@ -211,6 +216,35 @@ retornam `ErrorKind::WrongOwner` com
 `ErrorKind::InvalidArgument` ou `ErrorKind::NulInString` com a mensagem
 documentada em vez de chegar a uma asserção do LLVM.
 
+## Módulos
+
+`Module<'ctx>` é dono de um `LLVMModuleRef` e o libera exatamente uma vez com
+`LLVMDisposeModule` no `Drop`. O wrapper público guarda a referência ao
+contexto e o handle raw privado; nenhum tipo FFI aparece em campo, assinatura
+ou alias público. `Module::new(&context, name)` cria um módulo cujo
+identificador e cujo nome de arquivo fonte começam como `name` (comportamento
+do construtor do LLVM).
+
+- `context()` retorna o contexto dono.
+- `identifier`/`set_identifier`, `source_filename`/`set_source_filename`,
+  `target_triple`/`set_target_triple` e `data_layout`/`set_data_layout` leem e
+  escrevem os metadados do módulo. Getters retornam cópias `String` com dono;
+  setters exigem módulo mutável e rejeitam bytes NUL internos.
+- Os getters de identificador e nome de arquivo fonte usam o parâmetro de
+  comprimento do LLVM e copiam a faixa exata de bytes; UTF-8 inválido vira
+  `InvalidUtf8`.
+- `set_data_layout` valida pelo parser de IR do LLVM em um contexto temporário
+  isolado antes de chamar `LLVMSetDataLayout`, porque o setter C aborta o
+  processo com layouts malformados. Aspas, barras invertidas e ASCII não
+  imprimível são rejeitados antes do parsing. Falhas de parsing retornam
+  `InvalidArgument` com o erro copiado do LLVM e mantêm o layout anterior.
+- O contexto temporário, o módulo temporário, o buffer de memória e a mensagem
+  de erro são liberados em sucesso e em todos os caminhos de erro.
+
+A referência ao contexto em `Module<'ctx>` impede descartar ou emprestar o
+contexto mutavelmente enquanto um módulo está vivo. Depois que o módulo é
+descartado, o contexto volta a ser utilizável.
+
 ## Versão, link e inicialização de targets do LLVM
 
 A linha de base suportada é o LLVM 23.1 (`SUPPORTED_LLVM_MAJOR = 23`,
@@ -242,8 +276,8 @@ sllvm não mantém estado global mutável próprio.
 - Assinaturas, campos e aliases de tipo públicos não contêm ponteiros raw,
   tipos escalares C, handles opacos do LLVM nem `unsafe`.
 - O snapshot da API pública expõe `root`, `error`, `support`, `targets`,
-  `context` e `types`; `ffi` aparece nos metadados como não exposto e não tem
-  itens públicos.
+  `context`, `types` e `modules`; `ffi` aparece nos metadados como não exposto
+  e não tem itens públicos.
 - `LlvmVersion` é um tipo de valor `Copy`; `Error` é dono da cópia da mensagem.
 - Mensagens e buffers de memória com dono do LLVM são possuídos e liberados por
   wrappers privados, nunca pelos chamadores.
@@ -253,6 +287,9 @@ sllvm não mantém estado global mutável próprio.
   antes da conversão para C e UTF-8 inválido vira um erro tipado.
 - `Type<'ctx>` é um handle emprestado `Copy` ligado à região do contexto;
   todo construtor verifica a posse do contexto antes de chamar o LLVM.
+- `Module<'ctx>` é um wrapper com dono e `Drop`; o empréstimo de contexto
+  impede uso depois que o contexto é descartado, e a camada FFI valida data
+  layouts antes de chamar o setter C fatal do LLVM.
 - Wrappers futuros do LLVM preservarão estas regras: wrappers com dono usam
   `Drop`, handles emprestados são `Copy` e regiões do Seal impedem uso depois
   que o dono é liberado.

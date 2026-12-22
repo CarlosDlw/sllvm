@@ -15,6 +15,7 @@ use std::ffi::CString;
 use std::ffi::CStringError;
 use std::result::Result;
 use std::str::Utf8Error;
+use std::str::from_utf8_checked;
 use std::string::String;
 
 /// The LLVM disposer that owns a returned C message.
@@ -64,6 +65,37 @@ internal func copy_c_string(pointer: *raw c_char) -> Result<String, Error> {
   }
   let c_string = unsafe { CStr::from_ptr(pointer as *raw u8) };
   match c_string.to_str() {
+    Result::Ok(text) => match String::from_str(text) {
+      Result::Ok(copy) => Result::Ok(copy),
+      Result::Err(_) => Result::Err(Error::new(ErrorKind::AllocationFailed)),
+    },
+    Result::Err(error) => Result::Err(utf8_error(error)),
+  }
+}
+
+/// Copies `length` bytes of a C string into a Seal `String`.
+///
+/// The C string is borrowed: this function does not dispose `pointer`. The
+/// exact byte length is honored, so the copied string may contain embedded
+/// NUL bytes. A null pointer is rejected with `NullHandle`; invalid UTF-8
+/// returns `InvalidUtf8` with the first invalid byte position.
+///
+/// # Safety
+///
+/// `pointer` must be a readable buffer of `length` initialized bytes for the
+/// duration of the call.
+internal func copy_c_string_length(
+  pointer: *raw c_char,
+  length: size_t,
+) -> Result<String, Error> {
+  if pointer.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  let count = length as usize;
+  // The pointer covers exactly `count` readable bytes and stays live for the
+  // duration of this call.
+  let bytes: *[u8] = unsafe { raw_view((pointer as *raw u8).with_len(count)) };
+  match from_utf8_checked(bytes) {
     Result::Ok(text) => match String::from_str(text) {
       Result::Ok(copy) => Result::Ok(copy),
       Result::Err(_) => Result::Err(Error::new(ErrorKind::AllocationFailed)),

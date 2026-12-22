@@ -37,6 +37,36 @@ extern "c" {
     info: LLVMDiagnosticInfoRef,
   ) -> LLVMDiagnosticSeverity;
 
+  // llvm-c/Core.h — modules
+  func LLVMModuleCreateWithNameInContext(
+    module_id: *raw c_char,
+    context: LLVMContextRef,
+  ) -> LLVMModuleRef;
+  func LLVMDisposeModule(module: LLVMModuleRef);
+  func LLVMGetModuleContext(module: LLVMModuleRef) -> LLVMContextRef;
+  func LLVMGetModuleIdentifier(
+    module: LLVMModuleRef,
+    length: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMSetModuleIdentifier(
+    module: LLVMModuleRef,
+    identifier: *raw c_char,
+    length: size_t,
+  );
+  func LLVMGetSourceFileName(
+    module: LLVMModuleRef,
+    length: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMSetSourceFileName(
+    module: LLVMModuleRef,
+    name: *raw c_char,
+    length: size_t,
+  );
+  func LLVMGetTarget(module: LLVMModuleRef) -> *raw c_char;
+  func LLVMSetTarget(module: LLVMModuleRef, triple: *raw c_char);
+  func LLVMGetDataLayoutStr(module: LLVMModuleRef) -> *raw c_char;
+  func LLVMSetDataLayout(module: LLVMModuleRef, layout: *raw c_char);
+
   // llvm-c/Core.h — types
   func LLVMVoidTypeInContext(context: LLVMContextRef) -> LLVMTypeRef;
   func LLVMIntTypeInContext(
@@ -93,6 +123,14 @@ extern "c" {
     length: size_t,
     buffer_name: *raw c_char,
   ) -> LLVMMemoryBufferRef;
+
+  // llvm-c/IRReader.h
+  func LLVMParseIRInContext2(
+    context: LLVMContextRef,
+    buffer: LLVMMemoryBufferRef,
+    out_module: *raw mut LLVMModuleRef,
+    out_message: *raw mut *raw mut c_char,
+  ) -> LLVMBool;
 
   // llvm-c/Error.h
   func LLVMGetErrorMessage(error: LLVMErrorRef) -> *raw mut c_char;

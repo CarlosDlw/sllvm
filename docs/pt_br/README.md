@@ -7,8 +7,8 @@ puro e seguro.
 
 ## Estado
 
-A fundação da Fase 0 e as fatias `Context` e tipos básicos da Fase 1 estão
-implementadas e verificadas. O sllvm fornece atualmente:
+A fundação da Fase 0 e as fatias `Context`, tipos básicos e `Module` da
+Fase 1 estão implementadas e verificadas. O sllvm fornece atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
@@ -25,14 +25,17 @@ implementadas e verificadas. O sllvm fornece atualmente:
   espaços de endereço, tipos de função com varargs, structs literais/compactos/
   vazios e opacos nomeados, arrays e vetores de largura fixa, com impressão e
   checagens de posse do contexto;
+- `Module` para posse de um módulo do LLVM, consulta do contexto e leitura ou
+  escrita de identificador, nome do arquivo fonte, triple de destino e data
+  layout validado;
 - a feature padrão `llvm_23_1`, que seleciona as declarações da API C do
   LLVM 23.1.
 
 Os módulos públicos são `sllvm`, `sllvm::error`, `sllvm::support`,
-`sllvm::targets`, `sllvm::context` e `sllvm::types`. A camada interna `ffi` não
-é exposta. APIs de módulo, builder, funções, máquina de destino, passes e
-debug ainda não estão implementadas; [architecture.md](architecture.md) explica
-a camada e o modelo de segurança sobre os quais elas serão construídas.
+`sllvm::targets`, `sllvm::context`, `sllvm::types` e `sllvm::modules`. A camada
+interna `ffi` não é exposta. APIs de builder, funções, máquina de destino,
+passes e debug ainda não estão implementadas; [architecture.md](architecture.md)
+explica a camada e o modelo de segurança sobre os quais elas serão construídas.
 
 ## Requisitos
 
@@ -61,10 +64,12 @@ $ seal doc --project . --format json
 | `src/targets.sl` | Inicialização do registro de targets. |
 | `src/context.sl` | Posse de `Context`, opções e captura de diagnósticos. |
 | `src/types.sl` | Handles emprestados `Type` e os construtores básicos de tipos em `Context`. |
-| `src/ffi/` | Declarações FFI privadas, tipos de handle, conversões, buffers com dono, wrappers de contexto/tipos e testes unitários do FFI. |
+| `src/modules.sl` | `Module` com dono, empréstimo de contexto e métodos de metadados. |
+| `src/ffi/` | Declarações FFI privadas, tipos de handle, conversões, buffers com dono, wrappers de contexto/tipos/módulos e testes unitários do FFI. |
 | `tests/foundation.sl` | Testes de integração de consumidor para link, versão, erros e inicialização de targets. |
 | `tests/context.sl` | Testes de integração de consumidor para criação de contexto, opções, controles de diagnóstico e segurança no drop. |
 | `tests/types.sl` | Testes de integração de consumidor para construtores de tipos, impressão, identidade e erros de validação. |
+| `tests/modules.sl` | Testes de integração de consumidor para posse de módulo, metadados, validação e segurança no drop. |
 | `docs/en/` | Documentação do usuário em inglês. |
 | `docs/pt_br/` | Documentação do usuário em português do Brasil. |
 
@@ -72,7 +77,8 @@ $ seal doc --project . --format json
 posse de memória, o portão de versão e a fundação atual. [context.md](context.md)
 documenta a criação de contexto, opções e captura de diagnósticos.
 [types.md](types.md) documenta os handles de tipo emprestados e os construtores.
-A camada FFI privada nunca faz parte da API pública.
+[modules.md](modules.md) documenta a posse de módulos, metadados e validação de
+data layout. A camada FFI privada nunca faz parte da API pública.
 
 ## Política de documentação
 

@@ -27,6 +27,10 @@ internal type LLVMDiagnosticInfoRef = *raw mut LLVMOpaqueDiagnosticInfo;
 extern type LLVMOpaqueType;
 internal type LLVMTypeRef = *raw mut LLVMOpaqueType;
 
+/// C `struct LLVMOpaqueModule *`, the owned module handle.
+extern type LLVMOpaqueModule;
+internal type LLVMModuleRef = *raw mut LLVMOpaqueModule;
+
 /// C `LLVMTypeKind`, an enum whose values fit in 32 bits.
 internal type LLVMTypeKind = c_uint;
 
