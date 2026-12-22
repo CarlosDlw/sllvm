@@ -77,7 +77,9 @@ Its files are:
 | `ffi/memory_buffer.sl` | Owning `RawMemoryBuffer` wrapper with `Drop`. |
 | `ffi/context.sl` | Context creation, configuration, diagnostic callback, and owned diagnostic sink. |
 | `ffi/types.sl` | Raw type constructors, type-kind validation, owner checks, and type printing. |
-| `ffi/type_queries.sl` | Raw type-category queries for bit widths, address spaces, element types, array and vector lengths, and function return types. |
+| `ffi/type_queries.sl` | Raw type-category queries for bit widths, address spaces, element types, array and vector lengths, function return types, and contained-type traversal for recursion checks. |
+| `ffi/special_types.sl` | Raw scalable-vector creation and target-extension creation, parameter validation, and queries. |
+| `ffi/structs.sl` | Raw named-type lookup, struct queries, and validated body updates for identified structs. |
 | `ffi/modules.sl` | Raw module creation, disposal, metadata access, verification, printing, and data layout validation. |
 | `ffi/functions.sl` | Raw function creation, lookup, naming, value types, and parameter access. |
 | `ffi/blocks.sl` | Raw basic-block append, iteration, naming, and lookup. |
@@ -87,6 +89,8 @@ Its files are:
 | `ffi/context_tests.sl` | Unit tests for context FFI and the diagnostic sink. |
 | `ffi/types_tests.sl` | Unit tests for type FFI wrappers and validation helpers. |
 | `ffi/type_queries_tests.sl` | Unit tests for type-query FFI wrappers, byte bounds, and wrong-kind errors. |
+| `ffi/special_types_tests.sl` | Unit tests for scalable-vector and target-extension FFI wrappers, parameter-count rules, and wrong-kind errors. |
+| `ffi/structs_tests.sl` | Unit tests for named lookup, struct queries, body validation, recursion rejection, and packed transitions. |
 | `ffi/modules_tests.sl` | Unit tests for module FFI wrappers and length-based string copying. |
 | `ffi/functions_tests.sl` | Unit tests for function and parameter FFI wrappers. |
 | `ffi/blocks_tests.sl` | Unit tests for basic-block FFI wrappers. |
@@ -105,7 +109,7 @@ and ABI-correct arguments.
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
 | `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
-| `types` | `Type` with `context`, `is_same`, `print_to_string`, `kind`, classification predicates, and detailed queries; `TypeKind` with `name`, `label`, and formatted output; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, and `vector_type`. |
+| `types` | `Type` with `context`, `is_same`, `print_to_string`, `kind`, classification predicates, detailed queries, `set_struct_body`, struct queries, and target-extension queries; `TypeKind` with `name`, `label`, and formatted output; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, `vector_type`, `scalable_vector_type`, and `target_ext_type`, plus `named_type` lookup. |
 | `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, and `print_to_string`. |
 | `functions` | `Function` with `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count`, and `param`; `Parameter` with `name`, `set_name`, `param_type`, and `is_same`; `Module` methods `add_function`, `function_count`, `function_at`, and `named_function`. |
 | `blocks` | `BasicBlock` with `name`, `set_name`, and `is_same`; `Function` methods `basic_block_count`, `append_basic_block`, `entry_block`, `basic_block_at`, and `named_basic_block`. |
@@ -226,24 +230,34 @@ Constructors live on `Context` and return `Result<Type<'ctx>, Error>`:
 `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`,
 `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`,
 `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`,
-`function_type`, `struct_type`, `opaque_struct_type`, `array_type`, and
-`vector_type`. The implementation is split into `types/scalars.sl`,
-`types/special.sl`, `types/compound.sl`, `types/kind.sl`, and
-`types/queries.sl`.
+`function_type`, `struct_type`, `opaque_struct_type`, `array_type`,
+`vector_type`, `scalable_vector_type`, and `target_ext_type`;
+`Context::named_type(name)` looks up a registered named type. The
+implementation is split into `types/scalars.sl`, `types/special.sl`,
+`types/compound.sl`, `types/structs.sl`, `types/target_ext.sl`,
+`types/kind.sl`, and `types/queries.sl`.
 
 Classification predicates query the type kind or LLVM's sizedness without
 failure. Detailed queries validate the type category first: integer and byte
 bit widths, pointer address space, array and vector element type, array and
-vector length, and function return type, parameter count, parameter types,
-and vararg flag. Wrong categories return `ErrorKind::InvalidArgument` with the
-documented `type is not ... type` message before LLVM is called.
+vector length, function return type, parameter count, parameter types, and
+vararg flag, struct name, field count, field types, indexed field type and
+packed/opaque/literal flags, and target-extension name, type parameters, and
+integer parameters. Wrong categories return `ErrorKind::InvalidArgument` with
+the documented `type is not ... type` message before LLVM is called.
 
 Public validation runs before LLVM calls: integer and byte widths must be in
 `1..=8388608`; function return and parameter types, struct fields, array
 elements, and vector elements are checked against LLVM's kind and sizedness
 rules; vector counts must be non-zero; opaque struct names reject interior
-NUL bytes. Types passed from another context return `ErrorKind::WrongOwner`
-with `type belongs to a different LLVM context`. Invalid input returns
+NUL bytes. Identified struct bodies reject literal structs, invalid or
+foreign fields, direct or indirect recursion through contained types, and
+packed-to-unpacked transitions before calling `LLVMStructSetBody`. Target
+extension construction enforces the exact LLVM parameter counts for
+`aarch64.svcount`, `riscv.vector.tuple`, `amdgcn.named.barrier`, and
+`amdgpu.stridemark` before calling `LLVMTargetExtTypeInContext`. Types passed
+from another context return `ErrorKind::WrongOwner` with
+`type belongs to a different LLVM context`. Invalid input returns
 `ErrorKind::InvalidArgument` or `ErrorKind::NulInString` with the documented
 message instead of reaching an LLVM assertion.
 
@@ -384,7 +398,10 @@ its own.
 - Null handles are rejected before dereference, NUL bytes are rejected before
   C conversion, and invalid UTF-8 is converted into a typed error.
 - `Type<'ctx>` is a borrowed `Copy` handle tied to its context region; every
-  constructor checks context ownership before calling LLVM.
+  constructor checks context ownership before calling LLVM. Identified struct
+  body updates validate kind, ownership, field validity, recursion, and packed
+  transitions before LLVM; target extension construction validates recognized
+  parameter-count rules before LLVM.
 - `Module<'ctx>` is an owning wrapper with `Drop`; its context borrow prevents
   use after the context is dropped, and its FFI layer validates data layouts
   before calling LLVM's fatal C setter.

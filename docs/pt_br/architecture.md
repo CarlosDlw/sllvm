@@ -78,7 +78,9 @@ Seus arquivos são:
 | `ffi/memory_buffer.sl` | Wrapper `RawMemoryBuffer` com dono e `Drop`. |
 | `ffi/context.sl` | Criação e configuração de contexto, callback de diagnóstico e sink de diagnóstico com dono. |
 | `ffi/types.sl` | Construtores raw de tipos, validação de tipo, checagens de dono e impressão de tipos. |
-| `ffi/type_queries.sl` | Consultas raw de categoria de tipo para larguras em bits, espaços de endereço, tipos de elemento, comprimentos de array e vetor e tipos de retorno de função. |
+| `ffi/type_queries.sl` | Consultas raw de categoria de tipo para larguras em bits, espaços de endereço, tipos de elemento, comprimentos de array e vetor, tipos de retorno de função e travessia de tipos contidos para checagens de recursão. |
+| `ffi/special_types.sl` | Criação raw de vetores escaláveis e target extensions, validação de parâmetros e consultas. |
+| `ffi/structs.sl` | Busca raw de tipos nomeados, consultas de struct e atualizações validadas de corpo de structs identificados. |
 | `ffi/modules.sl` | Criação e descarte raw de módulos, acesso a metadados, verificação, impressão e validação de data layout. |
 | `ffi/functions.sl` | Criação, busca, nomeação, tipos de valor e acesso a parâmetros de funções raw. |
 | `ffi/blocks.sl` | Anexar, iterar, nomear e buscar blocos básicos raw. |
@@ -88,6 +90,8 @@ Seus arquivos são:
 | `ffi/context_tests.sl` | Testes unitários do FFI de contexto e do sink de diagnóstico. |
 | `ffi/types_tests.sl` | Testes unitários dos wrappers FFI de tipos e helpers de validação. |
 | `ffi/type_queries_tests.sl` | Testes unitários dos wrappers FFI de consulta de tipos, limites de byte e erros de categoria errada. |
+| `ffi/special_types_tests.sl` | Testes unitários dos wrappers FFI de vetores escaláveis e target extensions, regras de contagem de parâmetros e erros de categoria errada. |
+| `ffi/structs_tests.sl` | Testes unitários de busca nomeada, consultas de struct, validação de corpo, rejeição de recursão e transições de packed. |
 | `ffi/modules_tests.sl` | Testes unitários dos wrappers FFI de módulos e da cópia de strings por comprimento. |
 | `ffi/functions_tests.sl` | Testes unitários dos wrappers FFI de funções e parâmetros. |
 | `ffi/blocks_tests.sl` | Testes unitários dos wrappers FFI de blocos básicos. |
@@ -106,7 +110,7 @@ e argumentos corretos para a ABI.
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version` e `require_supported_version`. |
 | `targets` | `initialize`, retornando `Result<(), Error>`. |
 | `context` | `Context` com `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics` e `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` com `severity` e `message`; `DiagnosticSeverity`. |
-| `types` | `Type` com `context`, `is_same`, `print_to_string`, `kind`, predicados de classificação e consultas detalhadas; `TypeKind` com `name`, `label` e saída formatada; construtores em `Context`: `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type` e `vector_type`. |
+| `types` | `Type` com `context`, `is_same`, `print_to_string`, `kind`, predicados de classificação, consultas detalhadas, `set_struct_body`, consultas de struct e consultas de target extension; `TypeKind` com `name`, `label` e saída formatada; construtores em `Context`: `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, `vector_type`, `scalable_vector_type` e `target_ext_type`, além da busca `named_type`. |
 | `modules` | `Module` com `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify` e `print_to_string`. |
 | `functions` | `Function` com `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count` e `param`; `Parameter` com `name`, `set_name`, `param_type` e `is_same`; métodos em `Module`: `add_function`, `function_count`, `function_at` e `named_function`. |
 | `blocks` | `BasicBlock` com `name`, `set_name` e `is_same`; métodos em `Function`: `basic_block_count`, `append_basic_block`, `entry_block`, `basic_block_at` e `named_basic_block`. |
@@ -229,28 +233,38 @@ Os construtores ficam em `Context` e retornam `Result<Type<'ctx>, Error>`:
 `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`,
 `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`,
 `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`,
-`function_type`, `struct_type`, `opaque_struct_type`, `array_type` e
-`vector_type`. A implementação é dividida em `types/scalars.sl`,
-`types/special.sl`, `types/compound.sl`, `types/kind.sl` e
+`function_type`, `struct_type`, `opaque_struct_type`, `array_type`,
+`vector_type`, `scalable_vector_type` e `target_ext_type`;
+`Context::named_type(name)` busca um tipo nomeado registrado. A implementação
+é dividida em `types/scalars.sl`, `types/special.sl`, `types/compound.sl`,
+`types/structs.sl`, `types/target_ext.sl`, `types/kind.sl` e
 `types/queries.sl`.
 
 Predicados de classificação consultam o kind ou a sizedness do LLVM sem modo
 de falha. Consultas detalhadas validam a categoria primeiro: largura de
 inteiro e byte, espaço de endereço de ponteiro, tipo de elemento de array e
-vetor, comprimento de array e vetor e tipo de retorno, contagem de parâmetros,
-tipos de parâmetros e flag vararg de função. Categorias erradas retornam
-`ErrorKind::InvalidArgument` com a mensagem documentada `type is not ... type`
-antes de chamar o LLVM.
+vetor, comprimento de array e vetor, tipo de retorno, contagem de parâmetros,
+tipos de parâmetros e flag vararg de função, nome de struct, contagem de
+campos, tipos de campo, tipo de campo por índice e flags packed/opaque/literal,
+e nome de target extension, parâmetros de tipo e parâmetros inteiros.
+Categorias erradas retornam `ErrorKind::InvalidArgument` com a mensagem
+documentada `type is not ... type` antes de chamar o LLVM.
 
 A validação pública roda antes das chamadas ao LLVM: larguras de inteiro e
 byte devem estar em `1..=8388608`; tipos de retorno e parâmetro de função,
 campos de struct, elementos de array e elementos de vetor são checados contra
 as regras de categoria e sizedness do LLVM; contagens de vetor devem ser não
-zero; nomes de struct opaca rejeitam bytes NUL internos. Tipos passados de
-outro contexto retornam `ErrorKind::WrongOwner` com
-`type belongs to a different LLVM context`. Entrada inválida retorna
-`ErrorKind::InvalidArgument` ou `ErrorKind::NulInString` com a mensagem
-documentada em vez de chegar a uma asserção do LLVM.
+zero; nomes de struct opaca rejeitam bytes NUL internos. Corpos de struct
+identificado rejeitam struct literal, campos inválidos ou estrangeiros,
+recursão direta ou indireta por tipos contidos e transição packed para não
+packed antes de chamar `LLVMStructSetBody`. A construção de target extension
+impõe as contagens exatas de parâmetros do LLVM para `aarch64.svcount`,
+`riscv.vector.tuple`, `amdgcn.named.barrier` e `amdgpu.stridemark` antes de
+chamar `LLVMTargetExtTypeInContext`. Tipos passados de outro contexto retornam
+`ErrorKind::WrongOwner` com `type belongs to a different LLVM context`.
+Entrada inválida retorna `ErrorKind::InvalidArgument` ou
+`ErrorKind::NulInString` com a mensagem documentada em vez de chegar a uma
+asserção do LLVM.
 
 ## Módulos
 
@@ -392,6 +406,10 @@ sllvm não mantém estado global mutável próprio.
   antes da conversão para C e UTF-8 inválido vira um erro tipado.
 - `Type<'ctx>` é um handle emprestado `Copy` ligado à região do contexto;
   todo construtor verifica a posse do contexto antes de chamar o LLVM.
+  Atualizações de corpo de struct identificado validam kind, posse,
+  validade dos campos, recursão e transições de packed antes do LLVM; a
+  construção de target extension valida as regras de contagem de parâmetros
+  reconhecidas antes do LLVM.
 - `Module<'ctx>` é um wrapper com dono e `Drop`; o empréstimo de contexto
   impede uso depois que o contexto é descartado, e a camada FFI valida data
   layouts antes de chamar o setter C fatal do LLVM.

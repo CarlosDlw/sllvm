@@ -130,6 +130,16 @@ documentada em vez de chegar a uma asserção do LLVM.
 | `function_param_count()` | `Result<usize, Error>` | `type is not a function type` |
 | `function_param_types()` | `Result<Vec<Type<'ctx>>, Error>` | `type is not a function type` |
 | `function_is_vararg()` | `Result<bool, Error>` | `type is not a function type` |
+| `struct_name()` | `Result<Option<String>, Error>` | `type is not a struct type` |
+| `struct_element_count()` | `Result<usize, Error>` | `type is not a struct type` |
+| `struct_element_types()` | `Result<Vec<Type<'ctx>>, Error>` | `type is not a struct type` |
+| `struct_element_type(index)` | `Result<Type<'ctx>, Error>` | `type is not a struct type` |
+| `struct_is_packed()` | `Result<bool, Error>` | `type is not a struct type` |
+| `struct_is_opaque()` | `Result<bool, Error>` | `type is not a struct type` |
+| `struct_is_literal()` | `Result<bool, Error>` | `type is not a struct type` |
+| `target_ext_name()` | `Result<String, Error>` | `type is not a target extension type` |
+| `target_ext_type_params()` | `Result<Vec<Type<'ctx>>, Error>` | `type is not a target extension type` |
+| `target_ext_int_params()` | `Result<Vec<u32>, Error>` | `type is not a target extension type` |
 
 `element_type()` funciona para arrays, vetores fixos e vetores escaláveis.
 Ponteiros opacos não têm tipo de elemento. `array_length()` retorna o
@@ -137,7 +147,11 @@ comprimento `u64` completo. `vector_length()` retorna a contagem de elementos
 do LLVM; para um vetor escalável é a contagem mínima. `function_param_types()`
 mantém a ordem dos parâmetros e retorna `ErrorKind::AllocationFailed` se o vetor
 de saída não puder ser alocado. Para tipos que não são função, toda consulta de
-função usa a mensagem `type is not a function type`.
+função usa a mensagem `type is not a function type`. `struct_element_type(index)`
+retorna `InvalidArgument` com `struct element index N is out of bounds` quando
+`index` é igual ou maior que a contagem de campos. `struct_name()` retorna
+`None` para structs literais e para um struct identificado criado com nome
+vazio.
 
 ## Tipos de função
 
@@ -169,10 +183,42 @@ grafia compacta `<{ ... }>`; uma fatia vazia cria `{}`.
 `opaque_struct_type(name)` cria um struct opaco nomeado. Cada chamada cria um
 novo struct identificado; o LLVM acrescenta um sufixo numérico quando o nome
 colide com um tipo nomeado existente. Um byte zero interno em `name` retorna
-`ErrorKind::NulInString` com a posição do byte. Nome vazio é aceito pelo LLVM.
+`ErrorKind::NulInString` com a posição do byte. Nome vazio é aceito pelo LLVM;
+`struct_name()` retorna `None` para esse struct.
 
-Grafias LLVM: `{ i32, double }`, `<{ i32, double }>`, `{}` e
-`%Node = type opaque`.
+`set_struct_body(field_types, packed)` em `Type` define ou substitui o corpo de
+um struct identificado. Definir um corpo em um struct opaco o torna não opaco;
+definir novamente substitui o corpo anterior. Uma fatia vazia cria o corpo de
+struct vazio. Os tipos de campo devem pertencer ao mesmo contexto e ser
+elementos válidos de struct; um campo inválido retorna
+`ErrorKind::InvalidArgument` com `struct element type at index N is invalid`.
+
+- Um corpo que conteria o próprio struct, direta ou indiretamente por outro
+  tipo (arrays, vetores, structs aninhados, assinaturas de função ou parâmetros
+  de target extension), retorna `ErrorKind::InvalidArgument` com
+  `struct body would be recursive` antes de chamar o LLVM. Um ponteiro para o
+  struct é permitido porque ponteiros opacos não têm tipos contidos.
+- Structs literais rejeitam mudanças de corpo com
+  `struct body can only be set on an identified struct`; outro tipo retorna
+  `type is not a struct type`.
+- O LLVM não consegue tornar um struct packed novamente não packed, então
+  passar `packed = false` para um struct já packed retorna
+  `ErrorKind::InvalidArgument` com `packed struct cannot become unpacked` e
+  mantém o corpo inalterado.
+
+`Context::named_type(name)` busca um tipo nomeado registrado no contexto.
+Retorna `Ok(Some(type))` quando o nome existe e `Ok(None)` quando não existe,
+inclusive o nome vazio; um byte zero interno retorna `ErrorKind::NulInString`.
+
+As consultas de struct informam nome (`None` para structs literais ou sem nome),
+contagem de campos, tipos de campo em ordem, tipo de campo por índice e flags
+packed, opaque e literal. Structs opacos e vazios têm zero campos, e structs
+opacos não são packed. Consultar outro kind de tipo retorna
+`type is not a struct type`.
+
+Grafias LLVM: `{ i32, double }`, `<{ i32, double }>`, `{}`,
+`%Node = type opaque`, `%Node = type { i32, double }` e
+`%Node = type <{ ptr }>`.
 
 ## Tipos de array e vetor
 
@@ -187,8 +233,51 @@ ou byte. Entrada inválida retorna `ErrorKind::InvalidArgument` com
 `vector element count must be greater than zero` ou
 `vector element type must be an integer, floating-point, pointer, or byte type`.
 
+`scalable_vector_type(element_type, count)` cria um vetor escalável com as
+mesmas regras de contagem não zero e tipo de elemento. O LLVM o imprime como
+`<vscale x count x element_type>`. `vector_length()` retorna a contagem mínima
+de elementos por vscale, `element_type()` retorna o tipo do elemento e
+`is_scalable_vector()` é verdadeiro. Vetores escaláveis são sized quando o tipo
+do elemento é válido e podem ser usados em arrays, campos de struct e tipos de
+função.
+
 Grafias LLVM: `[4 x i32]`, `[0 x i32]`, `<4 x i32>`, `<2 x float>`,
-`<1 x ptr>`, `<4 x b16>` e `[3 x b16]`.
+`<1 x ptr>`, `<4 x b16>`, `[3 x b16]`, `<vscale x 4 x i32>` e
+`<vscale x 2 x b16>`.
+
+## Tipos de extensão de target
+
+`target_ext_type(name, type_params, int_params)` cria um tipo de extensão de
+target a partir de um nome, uma fatia de parâmetros de tipo e uma fatia de
+parâmetros inteiros `u32`. Todo parâmetro de tipo deve pertencer ao contexto;
+um tipo estrangeiro retorna `ErrorKind::WrongOwner`. Um byte zero interno em
+`name` retorna `ErrorKind::NulInString`; nome vazio é aceito e imprime como
+`target("")`.
+
+O LLVM exige contagens exatas de parâmetros para quatro nomes reconhecidos. O
+construtor checa essas regras antes de chamar o LLVM e retorna
+`ErrorKind::InvalidArgument` quando há divergência:
+
+- `aarch64.svcount`: `target extension type aarch64.svcount must have no parameters`
+  (nenhum parâmetro de tipo e nenhum parâmetro inteiro).
+- `riscv.vector.tuple`: `target extension type riscv.vector.tuple must have one type parameter and one integer parameter`.
+- `amdgcn.named.barrier`: `target extension type amdgcn.named.barrier must have no type parameters and one integer parameter`.
+- `amdgpu.stridemark`: `target extension type amdgpu.stridemark must have no type parameters and at most one integer parameter`.
+
+Outros nomes aceitam quaisquer parâmetros de tipo e inteiros. Os valores dos
+parâmetros ainda devem seguir a semântica de IR da própria extensão de target.
+Mais de `4_294_967_295` parâmetros de tipo retorna
+`too many target extension type parameters`; mais de `4_294_967_295`
+parâmetros inteiros retorna `too many target extension integer parameters`.
+
+`target_ext_name()` retorna o nome como `String` com dono;
+`target_ext_type_params()` retorna os parâmetros de tipo em ordem; e
+`target_ext_int_params()` retorna os parâmetros inteiros em ordem. Consultas em
+outro kind de tipo retornam `ErrorKind::InvalidArgument` com
+`type is not a target extension type`.
+
+Grafias LLVM: `target("unknown.ext", i32, i64, 7, 9)`, `target("")` e
+`target("wrapper.ext", target("nested.outer"))`.
 
 ## Checagens de posse do contexto
 

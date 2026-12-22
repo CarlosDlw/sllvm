@@ -15,8 +15,10 @@
 //!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;
 //! - [`Type`], [`TypeKind`], and context type constructors for integers,
 //!   bytes, all LLVM floating formats, label/metadata/token/x86_amx, pointers,
-//!   functions, structs, arrays, and fixed vectors, plus classification and
-//!   structure queries with typed errors for wrong type categories;
+//!   functions, literal and identified structs with named lookup and body
+//!   updates, arrays, fixed and scalable vectors, and target extension types,
+//!   plus classification, struct, and target-extension queries with typed
+//!   errors for wrong type categories;
 //! - [`Module`] for owning an LLVM module, querying its context, reading or
 //!   writing its identifier, source filename, target triple, and data layout,
 //!   verifying its IR, and printing LLVM IR text;

@@ -7,8 +7,9 @@
 //!
 //! Type constructors are grouped by concern: scalars in `types/scalars.sl`,
 //! special target and metadata types in `types/special.sl`, compound types in
-//! `types/compound.sl`, classification in `types/kind.sl`, and queries in
-//! `types/queries.sl`.
+//! `types/compound.sl`, named lookups and struct bodies in `types/structs.sl`,
+//! target extension types in `types/target_ext.sl`, classification in
+//! `types/kind.sl`, and queries in `types/queries.sl`.
 
 module types;
 

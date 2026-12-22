@@ -12,6 +12,32 @@ use error::ErrorKind;
 use std::result::Result;
 use std::vec::Vec;
 
+func validate_vector_operands(
+  context: ffi::LLVMContextRef,
+  element_type: ffi::LLVMTypeRef,
+  count: u32,
+) -> Result<(), Error> {
+  match ffi::require_type_context(element_type, context) {
+    Result::Ok(_) => {}
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  }
+  if count == 0u32 {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "vector element count must be greater than zero",
+    ));
+  }
+  if !ffi::type_is_valid_vector_element(element_type) {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "vector element type must be an integer, floating-point, pointer, or byte type",
+    ));
+  }
+  Result::Ok(())
+}
+
 impl Context {
   /// Returns the opaque pointer type in address space zero.
   public func pointer_type<'ctx>(self: *'ctx Context) -> Result<Type<'ctx>, Error> {
@@ -239,26 +265,51 @@ impl Context {
     element_type: Type<'ctx>,
     count: u32,
   ) -> Result<Type<'ctx>, Error> {
-    let context = self.raw_handle();
-    match ffi::require_type_context(element_type.raw, context) {
+    match validate_vector_operands(
+      self.raw_handle(),
+      element_type.raw,
+      count,
+    ) {
       Result::Ok(_) => {}
       Result::Err(error) => {
         return Result::Err(error);
       }
     }
-    if count == 0u32 {
-      return Result::Err(Error::with_message(
-        ErrorKind::InvalidArgument,
-        "vector element count must be greater than zero",
-      ));
-    }
-    if !ffi::type_is_valid_vector_element(element_type.raw) {
-      return Result::Err(Error::with_message(
-        ErrorKind::InvalidArgument,
-        "vector element type must be an integer, floating-point, pointer, or byte type",
-      ));
-    }
     let raw = match ffi::raw_vector_type(element_type.raw, count) {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    Result::Ok(Type {
+      raw: raw,
+      owner: self,
+    })
+  }
+
+  /// Returns a scalable vector type with `count` elements per vscale.
+  ///
+  /// `element_type` must belong to this context and must be an integer,
+  /// floating-point, pointer, or byte type. A zero count returns
+  /// `ErrorKind::InvalidArgument` before LLVM is called. LLVM prints the type
+  /// as `<vscale x count x element_type>`; `vector_length` returns the
+  /// scalable minimum count and `element_type` returns the element type.
+  public func scalable_vector_type<'ctx>(
+    self: *'ctx Context,
+    element_type: Type<'ctx>,
+    count: u32,
+  ) -> Result<Type<'ctx>, Error> {
+    match validate_vector_operands(
+      self.raw_handle(),
+      element_type.raw,
+      count,
+    ) {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    let raw = match ffi::raw_scalable_vector_type(element_type.raw, count) {
       Result::Ok(value) => value,
       Result::Err(error) => {
         return Result::Err(error);

@@ -34,9 +34,10 @@ const KIND_METADATA: u32 = 14u32;
 const KIND_TOKEN: u32 = 16u32;
 const KIND_SCALABLE_VECTOR: u32 = 17u32;
 const KIND_BFLOAT: u32 = 18u32;
+const KIND_TARGET_EXT: u32 = 20u32;
 const KIND_BYTE: u32 = 21u32;
 
-func ensure_type(raw: LLVMTypeRef) -> Result<LLVMTypeRef, Error> {
+internal func ensure_type(raw: LLVMTypeRef) -> Result<LLVMTypeRef, Error> {
   if raw.is_null() {
     return Result::Err(Error::new(ErrorKind::AllocationFailed));
   }
@@ -429,6 +430,14 @@ internal func type_is_pointer(ty: LLVMTypeRef) -> bool {
     return false;
   }
   type_kind(ty) == KIND_POINTER
+}
+
+/// Reports whether `ty` is a target extension type.
+internal func type_is_target_ext(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  type_kind(ty) == KIND_TARGET_EXT
 }
 
 /// Reports whether `ty` is a byte type.

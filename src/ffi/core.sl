@@ -158,6 +158,29 @@ extern "c" {
     context: LLVMContextRef,
     name: *raw c_char,
   ) -> LLVMTypeRef;
+  func LLVMStructSetBody(
+    struct_ty: LLVMTypeRef,
+    element_types: *raw mut LLVMTypeRef,
+    element_count: c_uint,
+    packed: LLVMBool,
+  );
+  func LLVMGetStructName(ty: LLVMTypeRef) -> *raw c_char;
+  func LLVMCountStructElementTypes(ty: LLVMTypeRef) -> c_uint;
+  func LLVMGetStructElementTypes(
+    ty: LLVMTypeRef,
+    destinations: *raw mut LLVMTypeRef,
+  );
+  func LLVMStructGetTypeAtIndex(
+    ty: LLVMTypeRef,
+    index: c_uint,
+  ) -> LLVMTypeRef;
+  func LLVMIsPackedStruct(ty: LLVMTypeRef) -> LLVMBool;
+  func LLVMIsOpaqueStruct(ty: LLVMTypeRef) -> LLVMBool;
+  func LLVMIsLiteralStruct(ty: LLVMTypeRef) -> LLVMBool;
+  func LLVMGetTypeByName2(
+    context: LLVMContextRef,
+    name: *raw c_char,
+  ) -> LLVMTypeRef;
   func LLVMArrayType2(
     element_type: LLVMTypeRef,
     element_count: u64,
@@ -166,11 +189,36 @@ extern "c" {
     element_type: LLVMTypeRef,
     element_count: c_uint,
   ) -> LLVMTypeRef;
+  func LLVMScalableVectorType(
+    element_type: LLVMTypeRef,
+    element_count: c_uint,
+  ) -> LLVMTypeRef;
+  func LLVMTargetExtTypeInContext(
+    context: LLVMContextRef,
+    name: *raw c_char,
+    type_params: *raw mut LLVMTypeRef,
+    type_param_count: c_uint,
+    int_params: *raw mut c_uint,
+    int_param_count: c_uint,
+  ) -> LLVMTypeRef;
+  func LLVMGetTargetExtTypeName(ty: LLVMTypeRef) -> *raw c_char;
+  func LLVMGetTargetExtTypeNumTypeParams(ty: LLVMTypeRef) -> c_uint;
+  func LLVMGetTargetExtTypeTypeParam(
+    ty: LLVMTypeRef,
+    index: c_uint,
+  ) -> LLVMTypeRef;
+  func LLVMGetTargetExtTypeNumIntParams(ty: LLVMTypeRef) -> c_uint;
+  func LLVMGetTargetExtTypeIntParam(
+    ty: LLVMTypeRef,
+    index: c_uint,
+  ) -> c_uint;
   func LLVMGetTypeKind(ty: LLVMTypeRef) -> LLVMTypeKind;
   func LLVMGetIntTypeWidth(ty: LLVMTypeRef) -> c_uint;
   func LLVMTypeIsSized(ty: LLVMTypeRef) -> LLVMBool;
   func LLVMGetTypeContext(ty: LLVMTypeRef) -> LLVMContextRef;
   func LLVMGetElementType(ty: LLVMTypeRef) -> LLVMTypeRef;
+  func LLVMGetSubtypes(ty: LLVMTypeRef, destinations: *raw mut LLVMTypeRef);
+  func LLVMGetNumContainedTypes(ty: LLVMTypeRef) -> c_uint;
   func LLVMGetArrayLength2(ty: LLVMTypeRef) -> u64;
   func LLVMGetPointerAddressSpace(ty: LLVMTypeRef) -> c_uint;
   func LLVMGetVectorSize(ty: LLVMTypeRef) -> c_uint;
