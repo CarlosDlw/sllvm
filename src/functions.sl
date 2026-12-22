@@ -65,6 +65,11 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     (*self).context.raw_handle()
   }
 
+  /// Returns the context owner pointer for internal module-bound values.
+  internal func raw_context_owner(self: *Function<'m, 'ctx>) -> *'ctx Context {
+    (*self).context
+  }
+
   /// Returns the function name as an owned `String`.
   ///
   /// An unnamed function returns an empty string.

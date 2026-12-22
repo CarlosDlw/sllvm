@@ -14,8 +14,9 @@ mutable global state.
 
 ## Status
 
-The phase 0 foundation, the core IR slice of phase 1, and the first two phase 2
-type slices are implemented and tested. Current public capabilities:
+The phase 0 foundation, the core IR slice of phase 1, and phase 2 (types,
+constants, constant expressions, inline assembly, block addresses, and
+metadata values) are implemented and tested. Current public capabilities:
 
 - `Error` and `ErrorKind` for typed, fallible operations with LLVM messages;
 - LLVM version checks and idempotent target-registry initialization;
@@ -30,13 +31,19 @@ type slices are implemented and tested. Current public capabilities:
 - `Function`, `Parameter`, and `BasicBlock` declarations, lookups, naming, and
   basic-block creation;
 - `IntValue`, `FunctionValue`, and `InstructionValue` typed value handles;
+- `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, and `RealConstant`
+  for scalar, string, aggregate, data-array, vector, pointer-auth, size, and
+  constant-expression constructors, queries, and printing;
+- `InlineAsmValue` and `InlineAsmDialect` for inline assembly;
+- `BlockAddressValue` for module-owned block addresses;
+- `Metadata` and `MetadataValue` for metadata strings, nodes, and
+  metadata-as-value handles;
 - `Builder` for insertion positions, integer constants, integer arithmetic,
   direct and vararg calls, branches, returns, and unreachable terminators.
 
-Not yet implemented: globals, the complete constant families, comparisons,
-casts, memory instructions, aggregate operations, optimization passes, target
-machines and code generation, metadata and debug information, IR parsing and
-bitcode, module linking, and JIT execution.
+Not yet implemented: globals, the remaining builder instruction families,
+optimization passes, target machines and code generation, full metadata and
+debug information, IR parsing and bitcode, module linking, and JIT execution.
 
 ## Example
 
@@ -71,8 +78,8 @@ returns `i32 42`.
 - [English documentation](docs/en/README.md)
 - [Documentação em português do Brasil](docs/pt_br/README.md)
 
-Guides cover the context, types, modules, functions, basic blocks, typed
-values, and builder in both languages.
+Guides cover the context, types, constants and constant expressions, modules,
+functions, basic blocks, typed values, and builder in both languages.
 
 ## Project layout
 

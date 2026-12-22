@@ -39,7 +39,7 @@ específicos de C não vazam para esta camada.
 Os módulos públicos atuais são `sllvm` (fachada raiz e reexports),
 `sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::context`,
 `sllvm::types`, `sllvm::modules`, `sllvm::functions`, `sllvm::blocks`,
-`sllvm::values` e `sllvm::builder`.
+`sllvm::values`, `sllvm::builder` e `sllvm::metadata`.
 
 ### Helpers internos seguros
 
@@ -84,7 +84,15 @@ Seus arquivos são:
 | `ffi/modules.sl` | Criação e descarte raw de módulos, acesso a metadados, verificação, impressão e validação de data layout. |
 | `ffi/functions.sl` | Criação, busca, nomeação, tipos de valor e acesso a parâmetros de funções raw. |
 | `ffi/blocks.sl` | Anexar, iterar, nomear e buscar blocos básicos raw. |
-| `ffi/values.sl` | Constantes inteiras raw, checagens de tipo de valor e suporte a nomeação. |
+| `ffi/values.sl` | Tipo de valor, posse de contexto, checagens de constante, nomeação e impressão raw. |
+| `ffi/constant_support.sl` | Validação compartilhada, helpers de tipo e cópia de bytes de constantes. |
+| `ffi/constant_scalars.sl` | Construtores e consultas de constantes escalares, string, data array e tamanho. |
+| `ffi/constant_composites.sl` | Constantes struct, array, vetor, pointer auth e endereço de bloco. |
+| `ffi/constant_arithmetic.sl` | Expressões constantes de aritmética inteira. |
+| `ffi/constant_casts.sl` | Expressões constantes de conversão e validação de larguras. |
+| `ffi/constant_gep.sl` | Validação de GEP e expressões constantes de elemento e shuffle. |
+| `ffi/inline_asm.sl` | Construção e consultas de assembly inline. |
+| `ffi/metadata.sl` | Construção de strings/nós de metadados e consultas de valor de metadados. |
 | `ffi/builder.sl` | Ciclo de vida, posições, constantes, aritmética, chamadas e terminadores raw do builder. |
 | `ffi/tests.sl` | Testes unitários da camada FFI privada. |
 | `ffi/context_tests.sl` | Testes unitários do FFI de contexto e do sink de diagnóstico. |
@@ -105,7 +113,7 @@ e argumentos corretos para a ABI.
 
 | Módulo | Itens públicos |
 |--------|----------------|
-| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue` e `Builder`. |
+| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataValue` e `Builder`. |
 | `error` | `ErrorKind` com `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage` e `AllocationFailed`; `Error` com `new`, `with_message`, `kind`, `message` e `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version` e `require_supported_version`. |
 | `targets` | `initialize`, retornando `Result<(), Error>`. |
@@ -114,7 +122,8 @@ e argumentos corretos para a ABI.
 | `modules` | `Module` com `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify` e `print_to_string`. |
 | `functions` | `Function` com `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count` e `param`; `Parameter` com `name`, `set_name`, `param_type` e `is_same`; métodos em `Module`: `add_function`, `function_count`, `function_at` e `named_function`. |
 | `blocks` | `BasicBlock` com `name`, `set_name` e `is_same`; métodos em `Function`: `basic_block_count`, `append_basic_block`, `entry_block`, `basic_block_at` e `named_basic_block`. |
-| `values` | `IntValue` com `value_type`, `name`, `set_name` e `is_same`; `FunctionValue` com `name`, `set_name`, `function_type` e `is_same`; `InstructionValue` com `value_type`, `name`, `set_name`, `as_int_value` e `is_same`; `Function::as_value`; `Parameter::as_int_value`. |
+| `values` | Handles `IntValue`, `FunctionValue` e `InstructionValue`; `ConstantValue`, `InlineAsmValue`, `BlockAddressValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant` e `InlineAsmDialect`; construtores de constantes em `Context` e `Function::block_address`. |
+| `metadata` | Handles `Metadata` e `MetadataValue`; `Context::md_string`, `md_node` e `metadata_as_value`. |
 | `builder` | `Builder` com `new`, `context`, `insertion_block`, `position_at_end`, `position_before`, `clear_insertion_point`, `int_constant`, `build_add`, `build_sub`, `build_mul`, `build_sdiv`, `build_udiv`, `build_srem`, `build_urem`, `build_ret`, `build_ret_void`, `build_br`, `build_condbr`, `build_unreachable` e `build_call`. |
 
 `ErrorKind` implementa `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>` e
@@ -363,6 +372,16 @@ Métodos de posição usam empréstimo mutável do builder.
 As camadas privadas `ffi/builder.sl`, `ffi/values.sl` e `ffi/functions.sl`
 validam handles, contextos e tipos de valor antes do LLVM e não liberam nada
 exceto o builder com dono. Veja [builder.md](builder.md) e [values.md](values.md).
+
+## Constantes e metadados
+
+Constantes são handles `Copy` com dono do contexto via `ConstantValue`;
+assembly inline tem dono do contexto via `InlineAsmValue`; endereços de bloco
+têm dono do módulo via `BlockAddressValue`; strings, nós e metadados-como-valor
+usam `Metadata` e `MetadataValue`. Os wrappers FFI validam posse de contexto,
+catálogo de tipos, gramática de literais, formas vetoriais, regras de
+conversão, travessia de índices GEP e posse de metadados antes de chamar o
+LLVM. Veja [constants.md](constants.md).
 
 ## Versão, link e inicialização de targets do LLVM
 

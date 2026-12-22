@@ -38,7 +38,7 @@ functions do not leak into this layer.
 The current public modules are `sllvm` (root facade and re-exports),
 `sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::context`,
 `sllvm::types`, `sllvm::modules`, `sllvm::functions`, `sllvm::blocks`,
-`sllvm::values`, and `sllvm::builder`.
+`sllvm::values`, `sllvm::builder`, and `sllvm::metadata`.
 
 ### Internal safe helpers
 
@@ -83,7 +83,15 @@ Its files are:
 | `ffi/modules.sl` | Raw module creation, disposal, metadata access, verification, printing, and data layout validation. |
 | `ffi/functions.sl` | Raw function creation, lookup, naming, value types, and parameter access. |
 | `ffi/blocks.sl` | Raw basic-block append, iteration, naming, and lookup. |
-| `ffi/values.sl` | Raw integer constants, value-kind checks, and naming support checks. |
+| `ffi/values.sl` | Raw value-kind, context ownership, constant checks, naming support, and printing. |
+| `ffi/constant_support.sl` | Shared constant validation, type helpers, and byte copying. |
+| `ffi/constant_scalars.sl` | Scalar, string, data-array, and size constant constructors and queries. |
+| `ffi/constant_composites.sl` | Struct, array, vector, pointer-auth, and block-address constants. |
+| `ffi/constant_arithmetic.sl` | Integer arithmetic constant expressions. |
+| `ffi/constant_casts.sl` | Cast constant expressions and bit-width validation. |
+| `ffi/constant_gep.sl` | GEP validation and element/shuffle constant expressions. |
+| `ffi/inline_asm.sl` | Inline-assembly construction and queries. |
+| `ffi/metadata.sl` | Metadata string/node construction and metadata-value queries. |
 | `ffi/builder.sl` | Raw builder lifecycle, positions, constants, arithmetic, calls, and terminators. |
 | `ffi/tests.sl` | Unit tests for the private FFI layer. |
 | `ffi/context_tests.sl` | Unit tests for context FFI and the diagnostic sink. |
@@ -104,7 +112,7 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, and `Builder`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataValue`, and `Builder`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
@@ -113,7 +121,8 @@ and ABI-correct arguments.
 | `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, and `print_to_string`. |
 | `functions` | `Function` with `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count`, and `param`; `Parameter` with `name`, `set_name`, `param_type`, and `is_same`; `Module` methods `add_function`, `function_count`, `function_at`, and `named_function`. |
 | `blocks` | `BasicBlock` with `name`, `set_name`, and `is_same`; `Function` methods `basic_block_count`, `append_basic_block`, `entry_block`, `basic_block_at`, and `named_basic_block`. |
-| `values` | `IntValue` with `value_type`, `name`, `set_name`, and `is_same`; `FunctionValue` with `name`, `set_name`, `function_type`, and `is_same`; `InstructionValue` with `value_type`, `name`, `set_name`, `as_int_value`, and `is_same`; `Function::as_value`; `Parameter::as_int_value`. |
+| `values` | `IntValue`, `FunctionValue`, and `InstructionValue` handles; `ConstantValue`, `InlineAsmValue`, `BlockAddressValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, and `InlineAsmDialect`; `Context` constant constructors and `Function::block_address`. |
+| `metadata` | `Metadata` and `MetadataValue` handles; `Context::md_string`, `md_node`, and `metadata_as_value`. |
 | `builder` | `Builder` with `new`, `context`, `insertion_block`, `position_at_end`, `position_before`, `clear_insertion_point`, `int_constant`, `build_add`, `build_sub`, `build_mul`, `build_sdiv`, `build_udiv`, `build_srem`, `build_urem`, `build_ret`, `build_ret_void`, `build_br`, `build_condbr`, `build_unreachable`, and `build_call`. |
 
 `ErrorKind` implements `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>`, and
@@ -357,6 +366,16 @@ The private `ffi/builder.sl`, `ffi/values.sl`, and `ffi/functions.sl` layers
 validate handles, contexts, and value kinds before LLVM and release nothing
 except the owned builder. See [builder.md](builder.md) and
 [values.md](values.md).
+
+## Constants and metadata
+
+Constants are context-owned `Copy` handles through `ConstantValue`; inline
+assembly is context-owned through `InlineAsmValue`; block addresses are
+module-owned through `BlockAddressValue`; metadata strings, nodes, and
+metadata-as-values use `Metadata` and `MetadataValue`. The FFI wrappers validate
+context ownership, type categories, literal grammar, vector shapes, cast
+rules, GEP index traversal, and metadata ownership before calling LLVM. See
+[constants.md](constants.md).
 
 ## LLVM version, linking, and target initialization
 

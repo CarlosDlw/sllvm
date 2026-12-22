@@ -6,12 +6,11 @@ The library is written in Seal, and its public API is pure, safe Seal.
 
 ## Status
 
-The Phase 0 foundation and the Phase 1 `Context`, basic type, `Module`,
-`Function`/`BasicBlock`, and `Builder`/typed value slices are implemented and
-verified. The first two Phase 2 slices add the remaining scalar and special
-type constructors, `TypeKind`, classification and structure queries, scalable
-vectors, target extension types, named struct bodies, and named type lookup.
-sllvm currently provides:
+The Phase 0 foundation, the Phase 1 `Context`, basic type, `Module`,
+`Function`/`BasicBlock`, and `Builder`/typed value slices, and Phase 2 are
+implemented and verified. Phase 2 adds the complete type constructors and
+queries, constants, constant expressions, inline assembly, block addresses,
+and metadata values. sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -42,6 +41,14 @@ sllvm currently provides:
   declaration/definition state;
 - `IntValue`, `FunctionValue`, and `InstructionValue` for typed, module-owned
   value handles with type, name, identity, and integer-view queries;
+- `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, and `RealConstant`
+  for scalar, byte, floating-point, string, data-array, struct, array, vector,
+  pointer-auth, size, and constant-expression constructors, queries, and
+  printing;
+- `InlineAsmValue` and `InlineAsmDialect` for inline assembly;
+- `BlockAddressValue` for module-owned block addresses;
+- `Metadata` and `MetadataValue` for metadata strings, nodes, and
+  metadata-as-value handles;
 - `Builder` for owning an LLVM instruction builder, setting insertion
   positions, creating integer constants, building integer arithmetic, calls,
   and terminators, and validating ownership, operand types, and terminator
@@ -51,11 +58,11 @@ sllvm currently provides:
 
 Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
 `sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
-`sllvm::blocks`, `sllvm::values`, and `sllvm::builder`. The internal `ffi`
-layer is not exposed. Remaining Phase 2 work (the complete constant families)
-and the later global, target-machine, pass, and debug APIs are not implemented
-yet; [architecture.md](architecture.md) explains the layer and safety model
-they build on.
+`sllvm::blocks`, `sllvm::values`, `sllvm::builder`, and `sllvm::metadata`. The
+internal `ffi` layer is not exposed. Later global, target-machine, pass, full
+debug, and remaining builder APIs are not implemented yet;
+[architecture.md](architecture.md) explains the layer and safety model they
+build on.
 
 ## Requirements
 
@@ -86,7 +93,8 @@ $ seal doc --project . --format json
 | `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing. |
 | `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, lookups, and parameter access. |
 | `src/blocks.sl` | Borrowed `BasicBlock` handles and block append, lookup, and naming methods. |
-| `src/values.sl` | Borrowed typed value handles `IntValue` and `FunctionValue`; `src/values/instruction.sl` adds `InstructionValue`. |
+| `src/values.sl` | Borrowed typed value handles `IntValue` and `FunctionValue`; `src/values/instruction.sl` adds `InstructionValue`; `src/values/kind.sl`, `opcode.sl`, `constant_types.sl`, `constant.sl`, `constants.sl`, `constant_expressions.sl`, `inline_asm.sl`, and `block_address.sl` add constants, expressions, inline assembly, and block addresses. |
+| `src/metadata.sl` | `Metadata` and `MetadataValue` handles, strings, nodes, and ownership checks. |
 | `src/builder.sl` | Owning `Builder` positions and lifecycle; `src/builder/instructions.sl` adds constants, calls, and terminators; `src/builder/arithmetic.sl` adds integer arithmetic. |
 | `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/block/value/builder wrappers, and FFI unit tests. |
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
@@ -102,6 +110,11 @@ $ seal doc --project . --format json
 | `tests/values.sl` | Consumer integration tests for typed value handles, names, types, integer views, and validation errors. |
 | `tests/builder.sl` | Consumer integration tests for builder positions, constants, arithmetic, branches, loops, calls, terminators, and lifecycle loops. |
 | `tests/builder_errors.sl` | Consumer integration tests for builder validation, terminator rules, type mismatches, and cross-module/cross-context misuse. |
+| `tests/constants.sl` | Consumer integration tests for scalar, byte, real, string, data, struct, array, vector, pointer-auth, size, and alignment constants, queries, and error paths. |
+| `tests/constant_expressions.sl` | Consumer integration tests for integer arithmetic, casts, GEP validation, vector expressions, flags, and error paths. |
+| `tests/inline_asm.sl` | Consumer integration tests for inline-assembly construction, dialect, flags, and error paths. |
+| `tests/block_address.sl` | Consumer integration tests for module-owned block addresses, queries, and membership errors. |
+| `tests/metadata.sl` | Consumer integration tests for metadata strings, nodes, metadata values, and context ownership. |
 | `docs/en/` | User documentation in English. |
 | `docs/pt_br/` | User documentation in Brazilian Portuguese. |
 
@@ -116,7 +129,9 @@ function declarations, parameters, and naming. [blocks.md](blocks.md) documents
 basic blocks and declaration/definition transitions. [values.md](values.md)
 documents typed value handles and their naming rules. [builder.md](builder.md)
 documents builder positions, constants, integer arithmetic, calls,
-terminators, and validation errors. The private FFI layer is never part of the
+terminators, and validation errors. [constants.md](constants.md) documents
+constants, constant expressions, inline assembly, block addresses, metadata
+values, and their validation rules. The private FFI layer is never part of the
 public API.
 
 ## Documentation policy

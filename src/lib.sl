@@ -27,12 +27,20 @@
 //!   basic blocks;
 //! - [`IntValue`], [`FunctionValue`], and [`InstructionValue`] for typed,
 //!   module-owned value handles;
+//! - [`ConstantValue`], [`ValueKind`], [`Opcode`], [`GEPNoWrapFlags`], and
+//!   [`RealConstant`] for scalar, string, aggregate, data-array, vector,
+//!   pointer-auth, size, and constant-expression constructors, queries, and
+//!   printing;
+//! - [`InlineAsmValue`], [`InlineAsmDialect`], and [`BlockAddressValue`] for
+//!   inline assembly and block addresses;
+//! - [`Metadata`] and [`MetadataValue`] for metadata strings, nodes, and
+//!   metadata-as-value handles;
 //! - [`Builder`] for constants, integer arithmetic, calls, branches, returns,
 //!   unreachable terminators, and insertion-point control.
 //!
 //! The package exposes the modules `error`, `support`, `targets`, `context`,
-//! `types`, `modules`, `functions`, `blocks`, `values`, and `builder`, and
-//! re-exports their principal items here.
+//! `types`, `modules`, `functions`, `blocks`, `values`, `builder`, and
+//! `metadata`, and re-exports their principal items here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -47,6 +55,16 @@ public use blocks::BasicBlock;
 public use values::IntValue;
 public use values::FunctionValue;
 public use values::InstructionValue;
+public use values::ConstantValue;
+public use values::ValueKind;
+public use values::Opcode;
+public use values::GEPNoWrapFlags;
+public use values::RealConstant;
+public use values::InlineAsmValue;
+public use values::InlineAsmDialect;
+public use values::BlockAddressValue;
+public use metadata::Metadata;
+public use metadata::MetadataValue;
 public use builder::Builder;
 public use error::Error;
 public use error::ErrorKind;

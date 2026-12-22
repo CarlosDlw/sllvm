@@ -7,13 +7,11 @@ puro e seguro.
 
 ## Estado
 
-A fundação da Fase 0 e as fatias `Context`, tipos básicos, `Module`,
-`Function`/`BasicBlock` e `Builder`/valores tipados da Fase 1 estão
-implementadas e verificadas. As duas primeiras fatias da Fase 2 adicionam os
-construtores escalares e especiais restantes, `TypeKind`, consultas de
-classificação e estrutura, vetores escaláveis, tipos de extensão de target,
-corpos de structs nomeadas e busca de tipos nomeados. O sllvm fornece
-atualmente:
+A fundação da Fase 0, as fatias `Context`, tipos básicos, `Module`,
+`Function`/`BasicBlock` e `Builder`/valores tipados da Fase 1, e a Fase 2
+estão implementadas e verificadas. A Fase 2 adiciona os construtores e
+consultas completos de tipos, constantes, expressões constantes, assembly
+inline, endereços de bloco e valores de metadados. O sllvm fornece atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
@@ -45,6 +43,14 @@ atualmente:
   declaração/definição;
 - `IntValue`, `FunctionValue` e `InstructionValue` para handles tipados de
   valor com consultas de tipo, nome, identidade e visão inteira;
+- `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags` e `RealConstant`
+  para construtores, consultas e impressão de constantes escalares, byte,
+  ponto flutuante, string, data array, struct, array, vetor, pointer auth,
+  tamanho e expressões constantes;
+- `InlineAsmValue` e `InlineAsmDialect` para assembly inline;
+- `BlockAddressValue` para endereços de bloco com dono do módulo;
+- `Metadata` e `MetadataValue` para strings, nós e handles de
+  metadados-como-valor;
 - `Builder` para possuir um construtor de instruções do LLVM, definir posições
   de inserção, criar constantes inteiras, construir aritmética inteira,
   chamadas e terminadores, e validar posse, tipos de operandos e regras de
@@ -54,12 +60,12 @@ atualmente:
 
 Os módulos públicos são `sllvm`, `sllvm::error`, `sllvm::support`,
 `sllvm::targets`, `sllvm::context`, `sllvm::types`, `sllvm::modules`,
-`sllvm::functions`, `sllvm::blocks`, `sllvm::values` e `sllvm::builder`. A camada
-interna `ffi` não é exposta. O trabalho restante da Fase 2 (as famílias
-completas de constantes) e as APIs posteriores de globais, máquina de
-destino, passes e debug ainda não estão implementadas;
-[architecture.md](architecture.md) explica a camada e o modelo de segurança
-sobre os quais elas serão construídas.
+`sllvm::functions`, `sllvm::blocks`, `sllvm::values`, `sllvm::builder` e
+`sllvm::metadata`. A camada interna `ffi` não é exposta. APIs posteriores de
+globais, máquina de destino, passes, debug completo e instruções restantes do
+builder ainda não estão implementadas; [architecture.md](architecture.md)
+explica a camada e o modelo de segurança sobre os quais elas serão
+construídas.
 
 ## Requisitos
 
@@ -91,7 +97,8 @@ $ seal doc --project . --format json
 | `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação e impressão. |
 | `src/functions.sl` | Handles emprestados `Function` e `Parameter`, criação de funções, buscas e acesso a parâmetros. |
 | `src/blocks.sl` | Handles emprestados `BasicBlock` e métodos de anexar, buscar e nomear blocos. |
-| `src/values.sl` | Handles tipados emprestados `IntValue` e `FunctionValue`; `src/values/instruction.sl` adiciona `InstructionValue`. |
+| `src/values.sl` | Handles tipados emprestados `IntValue` e `FunctionValue`; `src/values/instruction.sl` adiciona `InstructionValue`; `src/values/kind.sl`, `opcode.sl`, `constant_types.sl`, `constant.sl`, `constants.sl`, `constant_expressions.sl`, `inline_asm.sl` e `block_address.sl` adicionam constantes, expressões, assembly inline e endereços de bloco. |
+| `src/metadata.sl` | Handles `Metadata` e `MetadataValue`, strings, nós e checagens de posse. |
 | `src/builder.sl` | Posições e ciclo de vida do `Builder` com dono; `src/builder/instructions.sl` adiciona constantes, chamadas e terminadores; `src/builder/arithmetic.sl` adiciona aritmética inteira. |
 | `src/ffi/` | Declarações FFI privadas, tipos de handle, conversões, buffers com dono, wrappers de contexto/tipos/módulos/funções/blocos/valores/builder e testes unitários do FFI. |
 | `tests/foundation.sl` | Testes de integração de consumidor para link, versão, erros e inicialização de targets. |
@@ -107,6 +114,11 @@ $ seal doc --project . --format json
 | `tests/values.sl` | Testes de integração de consumidor para handles tipados de valor, nomes, tipos, visões inteiras e erros de validação. |
 | `tests/builder.sl` | Testes de integração de consumidor para posições, constantes, aritmética, branches, laços, chamadas, terminadores e ciclos de vida do builder. |
 | `tests/builder_errors.sl` | Testes de integração de consumidor para validação do builder, regras de terminador, incompatibilidades de tipo e uso entre módulos/contextos. |
+| `tests/constants.sl` | Testes de integração de consumidor para constantes escalares, byte, reais, strings, dados, structs, arrays, vetores, pointer auth, tamanho e alinhamento, consultas e erros. |
+| `tests/constant_expressions.sl` | Testes de integração de consumidor para aritmética inteira, conversões, validação de GEP, expressões vetoriais, flags e erros. |
+| `tests/inline_asm.sl` | Testes de integração de consumidor para construção de assembly inline, dialeto, flags e erros. |
+| `tests/block_address.sl` | Testes de integração de consumidor para endereços de bloco com dono do módulo, consultas e erros de pertencimento. |
+| `tests/metadata.sl` | Testes de integração de consumidor para strings, nós e valores de metadados e posse de contexto. |
 | `docs/en/` | Documentação do usuário em inglês. |
 | `docs/pt_br/` | Documentação do usuário em português do Brasil. |
 
@@ -121,8 +133,10 @@ declarações de funções, parâmetros e nomes. [blocks.md](blocks.md) document
 blocos básicos e as transições entre declaração e definição.
 [values.md](values.md) documenta handles tipados de valor e suas regras de
 nomeação. [builder.md](builder.md) documenta posições do builder, constantes,
-aritmética inteira, chamadas, terminadores e erros de validação. A camada FFI
-privada nunca faz parte da API pública.
+aritmética inteira, chamadas, terminadores e erros de validação.
+[constants.md](constants.md) documenta constantes, expressões constantes,
+assembly inline, endereços de bloco, valores de metadados e suas regras de
+validação. A camada FFI privada nunca faz parte da API pública.
 
 ## Política de documentação
 

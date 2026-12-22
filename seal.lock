@@ -6,7 +6,7 @@ targets = ["x86_64-unknown-linux"]
 name = "sllvm"
 version = "0.1.0"
 source = "path+."
-checksum = "sha256:c2099561a2d84f27d22e85e963c081802b8875633a79460e398a906ef088a9b3"
+checksum = "sha256:875513c6d2cc53d3b7cdb905b9c2e35485160a919cb28c0bdfebd6f6eb6b87d2"
 features = [
     "default",
     "llvm_23_1",

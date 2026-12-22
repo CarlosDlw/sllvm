@@ -240,12 +240,278 @@ extern "c" {
     buffer_name: *raw c_char,
   ) -> LLVMMemoryBufferRef;
 
-  // llvm-c/Core.h — constants and builder
+  // llvm-c/Core.h — constants and constant expressions
+  func LLVMConstNull(ty: LLVMTypeRef) -> LLVMValueRef;
+  func LLVMConstAllOnes(ty: LLVMTypeRef) -> LLVMValueRef;
+  func LLVMGetUndef(ty: LLVMTypeRef) -> LLVMValueRef;
+  func LLVMGetPoison(ty: LLVMTypeRef) -> LLVMValueRef;
+  func LLVMConstPointerNull(ty: LLVMTypeRef) -> LLVMValueRef;
   func LLVMConstInt(
     integer_type: LLVMTypeRef,
     value: u64,
     sign_extend: LLVMBool,
   ) -> LLVMValueRef;
+  func LLVMConstIntOfArbitraryPrecision(
+    integer_type: LLVMTypeRef,
+    num_words: c_uint,
+    words: *raw u64,
+  ) -> LLVMValueRef;
+  func LLVMConstIntOfStringAndSize(
+    integer_type: LLVMTypeRef,
+    text: *raw c_char,
+    length: c_uint,
+    radix: u8,
+  ) -> LLVMValueRef;
+  func LLVMConstByte(byte_type: LLVMTypeRef, value: u64) -> LLVMValueRef;
+  func LLVMConstByteOfArbitraryPrecision(
+    byte_type: LLVMTypeRef,
+    num_words: c_uint,
+    words: *raw u64,
+  ) -> LLVMValueRef;
+  func LLVMConstByteOfStringAndSize(
+    byte_type: LLVMTypeRef,
+    text: *raw c_char,
+    length: size_t,
+    radix: u8,
+  ) -> LLVMValueRef;
+  func LLVMConstReal(real_type: LLVMTypeRef, value: f64) -> LLVMValueRef;
+  func LLVMConstRealOfStringAndSize(
+    real_type: LLVMTypeRef,
+    text: *raw c_char,
+    length: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMConstFPFromBits(ty: LLVMTypeRef, words: *raw u64) -> LLVMValueRef;
+  func LLVMConstStringInContext2(
+    context: LLVMContextRef,
+    text: *raw c_char,
+    length: size_t,
+    dont_null_terminate: LLVMBool,
+  ) -> LLVMValueRef;
+  func LLVMConstStructInContext(
+    context: LLVMContextRef,
+    values: *raw mut LLVMValueRef,
+    count: c_uint,
+    packed: LLVMBool,
+  ) -> LLVMValueRef;
+  func LLVMConstNamedStruct(
+    struct_type: LLVMTypeRef,
+    values: *raw mut LLVMValueRef,
+    count: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMConstArray2(
+    element_type: LLVMTypeRef,
+    values: *raw mut LLVMValueRef,
+    length: u64,
+  ) -> LLVMValueRef;
+  func LLVMConstDataArray(
+    element_type: LLVMTypeRef,
+    data: *raw c_char,
+    size_in_bytes: size_t,
+  ) -> LLVMValueRef;
+  func LLVMConstVector(
+    values: *raw mut LLVMValueRef,
+    size: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMConstantPtrAuth(
+    ptr: LLVMValueRef,
+    key: LLVMValueRef,
+    disc: LLVMValueRef,
+    addr_disc: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMGetAggregateElement(
+    constant: LLVMValueRef,
+    index: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMIsConstantString(constant: LLVMValueRef) -> LLVMBool;
+  func LLVMGetAsString(
+    constant: LLVMValueRef,
+    length: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMGetRawDataValues(
+    constant: LLVMValueRef,
+    size_in_bytes: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMIsConstant(value: LLVMValueRef) -> LLVMBool;
+  func LLVMIsNull(value: LLVMValueRef) -> LLVMBool;
+  func LLVMIsUndef(value: LLVMValueRef) -> LLVMBool;
+  func LLVMIsPoison(value: LLVMValueRef) -> LLVMBool;
+  func LLVMGetValueContext(value: LLVMValueRef) -> LLVMContextRef;
+  func LLVMPrintValueToString(value: LLVMValueRef) -> *raw mut c_char;
+  func LLVMConstIntGetZExtValue(constant: LLVMValueRef) -> u64;
+  func LLVMConstIntGetSExtValue(constant: LLVMValueRef) -> i64;
+  func LLVMConstByteGetZExtValue(constant: LLVMValueRef) -> u64;
+  func LLVMConstByteGetSExtValue(constant: LLVMValueRef) -> i64;
+  func LLVMConstRealGetDouble(
+    constant: LLVMValueRef,
+    loses_info: *raw mut LLVMBool,
+  ) -> f64;
+  func LLVMGetConstOpcode(constant: LLVMValueRef) -> LLVMOpcode;
+  func LLVMAlignOf(ty: LLVMTypeRef) -> LLVMValueRef;
+  func LLVMSizeOf(ty: LLVMTypeRef) -> LLVMValueRef;
+  func LLVMConstNeg(constant: LLVMValueRef) -> LLVMValueRef;
+  func LLVMConstNSWNeg(constant: LLVMValueRef) -> LLVMValueRef;
+  func LLVMConstNot(constant: LLVMValueRef) -> LLVMValueRef;
+  func LLVMConstAdd(
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMConstNSWAdd(
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMConstNUWAdd(
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMConstSub(
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMConstNSWSub(
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMConstNUWSub(
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMConstXor(
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMConstGEP2(
+    source_type: LLVMTypeRef,
+    constant: LLVMValueRef,
+    indices: *raw mut LLVMValueRef,
+    num_indices: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMConstInBoundsGEP2(
+    source_type: LLVMTypeRef,
+    constant: LLVMValueRef,
+    indices: *raw mut LLVMValueRef,
+    num_indices: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMConstGEPWithNoWrapFlags(
+    source_type: LLVMTypeRef,
+    constant: LLVMValueRef,
+    indices: *raw mut LLVMValueRef,
+    num_indices: c_uint,
+    no_wrap_flags: LLVMGEPNoWrapFlags,
+  ) -> LLVMValueRef;
+  func LLVMConstTrunc(
+    constant: LLVMValueRef,
+    to_type: LLVMTypeRef,
+  ) -> LLVMValueRef;
+  func LLVMConstPtrToInt(
+    constant: LLVMValueRef,
+    to_type: LLVMTypeRef,
+  ) -> LLVMValueRef;
+  func LLVMConstIntToPtr(
+    constant: LLVMValueRef,
+    to_type: LLVMTypeRef,
+  ) -> LLVMValueRef;
+  func LLVMConstBitCast(
+    constant: LLVMValueRef,
+    to_type: LLVMTypeRef,
+  ) -> LLVMValueRef;
+  func LLVMConstAddrSpaceCast(
+    constant: LLVMValueRef,
+    to_type: LLVMTypeRef,
+  ) -> LLVMValueRef;
+  func LLVMConstTruncOrBitCast(
+    constant: LLVMValueRef,
+    to_type: LLVMTypeRef,
+  ) -> LLVMValueRef;
+  func LLVMConstPointerCast(
+    constant: LLVMValueRef,
+    to_type: LLVMTypeRef,
+  ) -> LLVMValueRef;
+  func LLVMConstExtractElement(
+    vector: LLVMValueRef,
+    index: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMConstInsertElement(
+    vector: LLVMValueRef,
+    element: LLVMValueRef,
+    index: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMConstShuffleVector(
+    vector_a: LLVMValueRef,
+    vector_b: LLVMValueRef,
+    mask: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMBlockAddress(
+    function: LLVMValueRef,
+    block: LLVMBasicBlockRef,
+  ) -> LLVMValueRef;
+  func LLVMGetBlockAddressFunction(
+    block_address: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMGetBlockAddressBasicBlock(
+    block_address: LLVMValueRef,
+  ) -> LLVMBasicBlockRef;
+  func LLVMGetInlineAsm(
+    function_type: LLVMTypeRef,
+    asm_string: *raw c_char,
+    asm_string_size: size_t,
+    constraints: *raw c_char,
+    constraints_size: size_t,
+    has_side_effects: LLVMBool,
+    is_align_stack: LLVMBool,
+    dialect: LLVMInlineAsmDialect,
+    can_throw: LLVMBool,
+  ) -> LLVMValueRef;
+  func LLVMGetInlineAsmAsmString(
+    inline_asm: LLVMValueRef,
+    length: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMGetInlineAsmConstraintString(
+    inline_asm: LLVMValueRef,
+    length: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMGetInlineAsmDialect(
+    inline_asm: LLVMValueRef,
+  ) -> LLVMInlineAsmDialect;
+  func LLVMGetInlineAsmFunctionType(
+    inline_asm: LLVMValueRef,
+  ) -> LLVMTypeRef;
+  func LLVMGetInlineAsmHasSideEffects(
+    inline_asm: LLVMValueRef,
+  ) -> LLVMBool;
+  func LLVMGetInlineAsmNeedsAlignedStack(
+    inline_asm: LLVMValueRef,
+  ) -> LLVMBool;
+  func LLVMGetInlineAsmCanUnwind(
+    inline_asm: LLVMValueRef,
+  ) -> LLVMBool;
+  func LLVMMDStringInContext2(
+    context: LLVMContextRef,
+    text: *raw c_char,
+    length: size_t,
+  ) -> LLVMMetadataRef;
+  func LLVMMDNodeInContext2(
+    context: LLVMContextRef,
+    operands: *raw mut LLVMMetadataRef,
+    count: size_t,
+  ) -> LLVMMetadataRef;
+  func LLVMMetadataAsValue(
+    context: LLVMContextRef,
+    metadata: LLVMMetadataRef,
+  ) -> LLVMValueRef;
+  func LLVMValueAsMetadata(value: LLVMValueRef) -> LLVMMetadataRef;
+  func LLVMIsAMDNode(value: LLVMValueRef) -> LLVMValueRef;
+  func LLVMIsAMDString(value: LLVMValueRef) -> LLVMValueRef;
+  func LLVMGetMDString(
+    value: LLVMValueRef,
+    length: *raw mut c_uint,
+  ) -> *raw c_char;
+  func LLVMGetMDNodeNumOperands(value: LLVMValueRef) -> c_uint;
+  func LLVMGetMDNodeOperands(
+    value: LLVMValueRef,
+    dest: *raw mut LLVMValueRef,
+  ) -> ();
+
+  // llvm-c/Core.h — builder
   func LLVMCreateBuilderInContext(context: LLVMContextRef) -> LLVMBuilderRef;
   func LLVMDisposeBuilder(builder: LLVMBuilderRef);
   func LLVMPositionBuilderAtEnd(builder: LLVMBuilderRef, block: LLVMBasicBlockRef);

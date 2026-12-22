@@ -43,11 +43,24 @@ internal type LLVMBasicBlockRef = *raw mut LLVMOpaqueBasicBlock;
 extern type LLVMOpaqueBuilder;
 internal type LLVMBuilderRef = *raw mut LLVMOpaqueBuilder;
 
+/// C `struct LLVMOpaqueMetadata *`, a context-owned metadata handle.
+extern type LLVMOpaqueMetadata;
+internal type LLVMMetadataRef = *raw mut LLVMOpaqueMetadata;
+
 /// C `LLVMTypeKind`, an enum whose values fit in 32 bits.
 internal type LLVMTypeKind = c_uint;
 
 /// C `LLVMValueKind`, an enum whose values fit in 32 bits.
 internal type LLVMValueKind = c_uint;
+
+/// C `LLVMOpcode`, an enum whose values fit in 32 bits.
+internal type LLVMOpcode = c_uint;
+
+/// C `LLVMInlineAsmDialect`, an enum whose values fit in 32 bits.
+internal type LLVMInlineAsmDialect = c_uint;
+
+/// C `LLVMGEPNoWrapFlags`, an unsigned bit mask.
+internal type LLVMGEPNoWrapFlags = c_uint;
 
 /// C `LLVMVerifierFailureAction`, an enum whose values fit in 32 bits.
 internal type LLVMVerifierFailureAction = c_uint;
