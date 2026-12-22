@@ -39,7 +39,8 @@ específicos de C não vazam para esta camada.
 Os módulos públicos atuais são `sllvm` (fachada raiz e reexports),
 `sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::context`,
 `sllvm::types`, `sllvm::modules`, `sllvm::functions`, `sllvm::blocks`,
-`sllvm::values`, `sllvm::builder` e `sllvm::metadata`.
+`sllvm::values`, `sllvm::builder`, `sllvm::metadata`, `sllvm::enums` e
+`sllvm::globals`.
 
 ### Helpers internos seguros
 
@@ -83,8 +84,14 @@ Seus arquivos são:
 | `ffi/structs.sl` | Busca raw de tipos nomeados, consultas de struct e atualizações validadas de corpo de structs identificados. |
 | `ffi/modules.sl` | Criação e descarte raw de módulos, acesso a metadados, verificação, impressão e validação de data layout. |
 | `ffi/functions.sl` | Criação, busca, nomeação, tipos de valor e acesso a parâmetros de funções raw. |
-| `ffi/blocks.sl` | Anexar, iterar, nomear e buscar blocos básicos raw. |
-| `ffi/values.sl` | Tipo de valor, posse de contexto, checagens de constante, nomeação e impressão raw. |
+| `ffi/core_globals.sl` | Declarações C do LLVM 23.1 para valores globais, globais, aliases, IFuncs, comdats e consultas temporais/de uso. |
+| `ffi/core_blocks.sl` | Declarações C do LLVM 23.1 para propriedades de função, edição de blocos, iteração de instruções e sucessores de terminador. |
+| `ffi/epochs.sl` | Epochs por módulo para exclusão de valores globais, blocos e instruções, e pins de endereço de bloco. |
+| `ffi/global_values.sl` | Wrappers raw de propriedades de valor global, checagens de uso, posse de operando de módulo e comdats. |
+| `ffi/globals.sl` | Criação, busca, iteração, inicializador, exclusão e validação de alvo raw de variáveis globais, aliases e IFuncs. |
+| `ffi/function_properties.sl` | Wrappers raw de convenção de chamada, nome de GC e personalidade de função. |
+| `ffi/blocks.sl` | Anexar, iterar, nomear, buscar, inserir, mover, excluir, consultar instruções, sucessores e usos externos raw de blocos básicos. |
+| `ffi/values.sl` | Tipo de valor, posse de contexto, checagens de constante, nomeação, suporte de tipos globais e impressão raw. |
 | `ffi/constant_support.sl` | Validação compartilhada, helpers de tipo e cópia de bytes de constantes. |
 | `ffi/constant_scalars.sl` | Construtores e consultas de constantes escalares, string, data array e tamanho. |
 | `ffi/constant_composites.sl` | Constantes struct, array, vetor, pointer auth e endereço de bloco. |
@@ -103,6 +110,10 @@ Seus arquivos são:
 | `ffi/modules_tests.sl` | Testes unitários dos wrappers FFI de módulos e da cópia de strings por comprimento. |
 | `ffi/functions_tests.sl` | Testes unitários dos wrappers FFI de funções e parâmetros. |
 | `ffi/blocks_tests.sl` | Testes unitários dos wrappers FFI de blocos básicos. |
+| `ffi/block_editing_tests.sl` | Testes unitários de edição de blocos, usos externos, iteração de instruções e sucessores de terminador. |
+| `ffi/epochs_tests.sl` | Testes unitários dos epochs do módulo e do rastreamento de pins de bloco. |
+| `ffi/globals_tests.sl` | Testes unitários de propriedades globais, usos, aliases, IFuncs, comdats e validação de índice. |
+| `ffi/function_properties_tests.sl` | Testes unitários dos wrappers de convenção de chamada, nome de GC e personalidade. |
 | `ffi/values_tests.sl` | Testes unitários dos wrappers FFI de tipo de valor e constantes inteiras. |
 | `ffi/builder_tests.sl` | Testes unitários dos wrappers FFI de builder, assinatura e bloco pai. |
 
@@ -113,16 +124,18 @@ e argumentos corretos para a ABI.
 
 | Módulo | Itens públicos |
 |--------|----------------|
-| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataValue` e `Builder`. |
+| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataValue`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat` e `Builder`. |
 | `error` | `ErrorKind` com `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage` e `AllocationFailed`; `Error` com `new`, `with_message`, `kind`, `message` e `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version` e `require_supported_version`. |
 | `targets` | `initialize`, retornando `Result<(), Error>`. |
 | `context` | `Context` com `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics` e `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` com `severity` e `message`; `DiagnosticSeverity`. |
 | `types` | `Type` com `context`, `is_same`, `print_to_string`, `kind`, predicados de classificação, consultas detalhadas, `set_struct_body`, consultas de struct e consultas de target extension; `TypeKind` com `name`, `label` e saída formatada; construtores em `Context`: `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, `vector_type`, `scalable_vector_type` e `target_ext_type`, além da busca `named_type`. |
 | `modules` | `Module` com `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify` e `print_to_string`. |
-| `functions` | `Function` com `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count` e `param`; `Parameter` com `name`, `set_name`, `param_type` e `is_same`; métodos em `Module`: `add_function`, `function_count`, `function_at` e `named_function`. |
-| `blocks` | `BasicBlock` com `name`, `set_name` e `is_same`; métodos em `Function`: `basic_block_count`, `append_basic_block`, `entry_block`, `basic_block_at` e `named_basic_block`. |
-| `values` | Handles `IntValue`, `FunctionValue` e `InstructionValue`; `ConstantValue`, `InlineAsmValue`, `BlockAddressValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant` e `InlineAsmDialect`; construtores de constantes em `Context` e `Function::block_address`. |
+| `functions` | `Function` com `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count`, `param`, `to_value`, propriedades de linkage/visibility/DLL/unnamed/alinhamento/seção/convenção de chamada/GC/personalidade/comdat e acesso a propriedades via `Value`; `Parameter` com `name`, `set_name`, `param_type`, `is_same` e `to_value`; métodos em `Module`: `add_function`, `function_count`, `function_at` e `named_function`. |
+| `enums` | `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode` e `ComdatSelectionKind` com `code`, `name`, igualdade incluindo `Unknown(u32)` e `Format`. |
+| `globals` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc` e `Comdat`; criação, busca, iteração por contagem/índice, espaços de endereço, propriedades, inicializadores, estado thread-local/inicialização externa, acesso a aliasee/resolver, exclusão validada e conversões para `Value`. |
+| `blocks` | `BasicBlock` com `name`, `set_name`, `is_same`, `to_value`, `function`, `next_block`, `previous_block`, `terminator`, `instruction_count`, `first_instruction`, `last_instruction`, `instruction_at`, `predecessor_count` e `predecessor_at`; métodos em `Function`: `basic_block_count`, `append_basic_block`, `insert_basic_block_before`, `insert_basic_block_after`, `last_basic_block`, `move_basic_block_before`, `move_basic_block_after`, `delete_basic_block`, `entry_block`, `basic_block_at` e `named_basic_block`. |
+| `values` | Handles `IntValue`, `FunctionValue`, `InstructionValue` e `Value` universal; `ConstantValue`, `InlineAsmValue`, `BlockAddressValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant` e `InlineAsmDialect`; construtores de constantes em `Context` e `Function::block_address`; `Module::value_of_constant`. |
 | `metadata` | Handles `Metadata` e `MetadataValue`; `Context::md_string`, `md_node` e `metadata_as_value`. |
 | `builder` | `Builder` com `new`, `context`, `insertion_block`, `position_at_end`, `position_before`, `clear_insertion_point`, `int_constant`, `build_add`, `build_sub`, `build_mul`, `build_sdiv`, `build_udiv`, `build_srem`, `build_urem`, `build_ret`, `build_ret_void`, `build_br`, `build_condbr`, `build_unreachable` e `build_call`. |
 
@@ -140,10 +153,12 @@ ligado à região do seu contexto. `Module<'ctx>` é dono do seu módulo do LLVM
 empresta o contexto e implementa `Drop`. `Function<'m, 'ctx>`,
 `Parameter<'m, 'ctx>` e `BasicBlock<'m, 'ctx>` são handles emprestados `Copy`
 e `Clone` ligados às regiões do módulo e do contexto. `IntValue<'m, 'ctx>`,
-`FunctionValue<'m, 'ctx>` e `InstructionValue<'m, 'ctx>` são handles
-emprestados `Copy` e `Clone` ligados às regiões do módulo e do contexto.
-`Builder<'m, 'ctx>` é dono do seu builder do LLVM, empresta o módulo e
-implementa `Drop`.
+`FunctionValue<'m, 'ctx>`, `InstructionValue<'m, 'ctx>`, `Value<'m, 'ctx>`,
+`GlobalVariable<'m, 'ctx>`, `GlobalAlias<'m, 'ctx>`,
+`GlobalIFunc<'m, 'ctx>` e `Comdat<'m, 'ctx>` são handles emprestados `Copy` e
+`Clone` ligados às regiões do módulo e do contexto. Enums de propriedades são
+valores `Copy` com `PartialEq` e `Eq`. `Builder<'m, 'ctx>` é dono do seu
+builder do LLVM, empresta o módulo e implementa `Drop`.
 
 Todas as declarações FFI sensíveis à versão são controladas pela feature
 padrão `llvm_23_1`.
@@ -331,18 +346,71 @@ continuam `*mut Module` e conflitam com handles vivos por design.
   com `parameter index N is out of bounds` antes de chamar o LLVM.
 - `Function::append_basic_block` cria blocos; o primeiro bloco transforma uma
   declaração em definição e vira `entry_block()`. `basic_block_count`,
-  `entry_block`, `basic_block_at` e `named_basic_block` cobrem travessia e busca
-  por nome exato. Nomes aceitam Unicode e string vazia; bytes NUL internos são
-  rejeitados sem mudar o estado.
+  `entry_block`, `last_basic_block`, `basic_block_at` e `named_basic_block`
+  cobrem travessia e busca por nome exato. Nomes aceitam Unicode e string
+  vazia; bytes NUL internos são rejeitados sem mudar o estado.
+- `insert_basic_block_before`, `insert_basic_block_after`,
+  `move_basic_block_before` e `move_basic_block_after` validam pertencimento à
+  função e ao módulo antes do LLVM. Consultas de `BasicBlock` expõem `function`,
+  vizinhos, terminador, contagem/primeira/última/por índice de instruções e
+  contagem/índice de predecessores caminhando pelos sucessores vivos dos
+  terminadores.
+- `delete_basic_block` é atômico: rejeita blocos com usos externos de bloco ou
+  de instrução (`basic block is still used`) e blocos fixados por constante de
+  endereço de bloco (`basic block has a block address`) antes de o LLVM liberar.
+  Excluir o único bloco deixa uma declaração.
 - `Function`, `Parameter` e `BasicBlock` comparam identidade com `is_same`;
   nomes são lidos como cópias `String` com dono pelo helper FFI de comprimento
-  exato. Nenhuma assinatura pública expõe ponteiro raw, handle C ou `unsafe`.
+  exato. Propriedades de função cobrem linkage, visibility, DLL storage,
+  unnamed address, alinhamento, seção, convenção de chamada, nome de GC,
+  personalidade e comdat com enums tipados e valores validados.
+- Nenhuma assinatura pública expõe ponteiro raw, handle C ou `unsafe`.
 
 As structs `Function` e `Parameter` mantêm privados o handle raw, o módulo dono
 e a referência ao contexto; `BasicBlock` mantém privados o handle raw e o módulo
-dono. As camadas privadas `ffi/functions.sl` e `ffi/blocks.sl` validam handles
-nulos, contexto dono e bytes NUL e não liberam nada porque o LLVM é dono dessas
+dono. As camadas privadas `ffi/functions.sl`, `ffi/function_properties.sl` e
+`ffi/blocks.sl` validam handles nulos, contexto dono, tipos de valor,
+terminadores e bytes NUL e não liberam nada porque o LLVM é dono dessas
 entidades.
+
+## Enums, globais e epochs de exclusão
+
+`Module` é dono de variáveis globais, aliases, IFuncs, comdats e do estado
+privado de epochs/pins. `GlobalVariable`, `GlobalAlias` e `GlobalIFunc` são
+handles emprestados `Copy`; `Comdat` é um handle emprestado compartilhado por
+funções e variáveis globais. A criação valida categorias de tipo de valor,
+posse de contexto, ponteiro/alvo e espaço de endereço de alias, função/retorno
+ponteiro de resolver de IFunc e nomes com NUL. Busca e iteração no módulo
+fornecem `named_*`, `*_count` e `*_at` para cada categoria, e `Module::comdat`
+busca ou insere por nome.
+
+Variáveis globais expõem propriedades, flags de constante/thread-local/
+incialização externa, get/set/clear de inicializador, anexar/consultar/limpar
+comdat e exclusão validada. `set_initializer` valida contexto, módulo,
+constância e tipo exato antes do LLVM. Aliases expõem get/set de alvo e
+propriedades comuns; o LLVM 23.1 não tem API de exclusão de alias, então nenhuma
+é exposta. IFuncs expõem get/set de resolver e exclusão validada. A exclusão
+rejeita globais e IFuncs usados com `global variable is still used` ou
+`global ifunc is still used` porque o LLVM abortaria ao excluir usado.
+
+O estado privado `ffi/epochs.sl` mantém contadores monotônicos `global_epoch`,
+`block_epoch` e `instruction_epoch` e uma lista de pins de endereço de bloco.
+Cada handle público captura o epoch de sua categoria ou o pin de bloco na
+criação; as operações checam o epoch antes de desreferenciar o LLVM. Excluir um
+global ou IFunc avança o epoch global e invalida todos os handles de valor
+global de forma conservadora; excluir um bloco avança os epochs de bloco e de
+instrução e invalida handles de bloco, instrução e posição do builder.
+Constantes de endereço de bloco fixam o bloco porque o LLVM não as registra na
+lista de usos do bloco. `Module` libera o estado e a lista de pins uma vez no
+`Drop`.
+
+O handle universal `Value<'m, 'ctx>` envolve qualquer valor do módulo e grava
+seu escopo de epoch (`NONE`, `GLOBAL`, `BLOCK` ou `INSTRUCTION`). Expõe tipo,
+classificação, nome/set_name, consulta de constante, impressão, identidade e
+conversões para `IntValue`, `FunctionValue`, `InstructionValue`, handles
+globais ou `BlockAddressValue`; `Module::value_of_constant` checa posse de
+contexto. Valores obsoletos retornam `value is no longer valid` (ou a mensagem
+mais específica de global, bloco ou instrução em handles tipados) antes do LLVM.
 
 ## Builder e valores tipados
 
@@ -354,16 +422,21 @@ independente, então handles retornados ficam ligados à região do módulo, nã
 empréstimo do builder; mudanças de posição não encerram valores já construídos.
 Métodos de posição usam empréstimo mutável do builder.
 
-- Posições validam identidade de módulo e estado de terminador antes do LLVM:
-  `position_at_end` rejeita blocos terminados, `position_before` insere antes de
-  uma instrução existente e pedidos que falham preservam a posição anterior.
+- Posições validam identidade de módulo, epochs de bloco/instrução e estado de
+  terminador antes do LLVM: `position_at_end` rejeita blocos terminados ou
+  obsoletos, `position_before` insere antes de uma instrução atual e pedidos que
+  falham preservam a posição anterior. `insertion_block()` retorna erro de
+  posição obsoleta (`builder insertion position is no longer valid`) em vez de
+  devolver um bloco pendente; `clear_insertion_point()` limpa a posição com
+  segurança.
 - `int_constant` valida tipo inteiro e posse do contexto. Aritmética inteira
   valida que os dois operandos pertencem ao módulo do builder e têm o mesmo
   tipo. Todo argumento de nome rejeita bytes NUL internos antes da conversão C.
 - Chamadas validam posse de módulo para destino e argumentos, quantidade
   fixa/vararg e tipos dos parâmetros fixos, e a regra de nome vazio para
   destinos que retornam void. Terminadores validam compatibilidade de tipo de
-  retorno, condições `i1` e destinos de branch na mesma função.
+  retorno, condições `i1`, destinos atuais de branch na mesma função e rejeitam
+  handles de bloco obsoletos antes do LLVM.
 - `IntValue`, `FunctionValue` e `InstructionValue` são handles emprestados
   `Copy` ligados ao módulo. `set_name` rejeita constantes inteiras e nomes não
   vazios em instruções void antes de chamar o LLVM; `raw_set_value_name` ainda
@@ -414,8 +487,9 @@ sllvm não mantém estado global mutável próprio.
 - Assinaturas, campos e aliases de tipo públicos não contêm ponteiros raw,
   tipos escalares C, handles opacos do LLVM nem `unsafe`.
 - O snapshot da API pública expõe `root`, `error`, `support`, `targets`,
-  `context`, `types`, `modules`, `functions`, `blocks`, `values` e `builder`;
-  `ffi` aparece nos metadados como não exposto e não tem itens públicos.
+  `context`, `types`, `modules`, `functions`, `blocks`, `values`, `builder`,
+  `metadata`, `enums` e `globals`; `ffi` aparece nos metadados como não exposto e
+  não tem itens públicos.
 - `LlvmVersion` é um tipo de valor `Copy`; `Error` é dono da cópia da mensagem.
 - Mensagens e buffers de memória com dono do LLVM são possuídos e liberados por
   wrappers privados, nunca pelos chamadores.
@@ -436,13 +510,17 @@ sllvm não mantém estado global mutável próprio.
   handles emprestados ligados à região do módulo; o módulo é dono do
   armazenamento no LLVM e a camada FFI rejeita handles nulos, tipos de contexto
   estrangeiro e nomes com NUL antes de chamar o LLVM.
-- `IntValue<'m, 'ctx>`, `FunctionValue<'m, 'ctx>` e
-  `InstructionValue<'m, 'ctx>` são handles emprestados ligados à região do
-  módulo. `Builder<'m, 'ctx>` é dono e libera seu builder do LLVM; seu
-  empréstimo do módulo impede descartar ou emprestar mutavelmente o módulo
-  enquanto ele está vivo. Toda operação do builder valida posições, posse,
-  tipos de operandos e branches, regras de terminador e precondições de
-  nomeação antes de chamar o LLVM.
+- `IntValue<'m, 'ctx>`, `FunctionValue<'m, 'ctx>`, `InstructionValue<'m, 'ctx>`,
+  `Value<'m, 'ctx>`, handles globais, `BasicBlock` e posições do `Builder`
+  validam epochs de exclusão antes de desreferenciar o LLVM; handles e posições
+  obsoletos retornam erros `InvalidArgument` tipados. Categorias de tipo global,
+  alvos de alias, resolvers de IFunc, precondições de exclusão e pins de
+  endereço de bloco são checados antes de o LLVM chegar a uma asserção.
+- `Builder<'m, 'ctx>` é dono e libera seu builder do LLVM; seu empréstimo do
+  módulo impede descartar ou emprestar mutavelmente o módulo enquanto ele está
+  vivo. Toda operação do builder valida posições, posse, tipos de operandos e
+  branches, regras de terminador e precondições de nomeação antes de chamar o
+  LLVM.
 - Wrappers futuros do LLVM preservarão estas regras: wrappers com dono usam
   `Drop`, handles emprestados são `Copy` e regiões do Seal impedem uso depois
   que o dono é liberado.

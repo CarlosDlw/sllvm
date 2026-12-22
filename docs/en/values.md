@@ -81,6 +81,39 @@ IR. Passing an empty string clears the name. An interior zero byte returns
 `value is not an integer` for void calls, terminators, and any other
 non-integer result.
 
+## Value
+
+`Value<'m, 'ctx>` is the universal borrowed handle for any module value:
+arguments, basic blocks, functions, instructions, globals, aliases, IFuncs,
+block addresses, and constants. `IntValue`, `FunctionValue`,
+`InstructionValue`, `BlockAddressValue`, `GlobalVariable`, `GlobalAlias`, and
+`GlobalIFunc` provide `to_value()`; `Module::value_of_constant(constant)` wraps
+a context-owned constant after checking that it belongs to the module's
+context.
+
+| Method | Result | Meaning |
+|--------|--------|---------|
+| `value.kind()` | `Result<ValueKind, Error>` | Classified LLVM value kind. |
+| `value.value_type()` | `Result<Type<'ctx>, Error>` | Type in the owning context. |
+| `value.name()` / `set_name(name)` | `Result<String, Error>` / `Result<(), Error>` | Value name; constants and other unnameable kinds return `value does not support naming`. |
+| `value.is_constant()` | `Result<bool, Error>` | LLVM constant query. |
+| `value.print_to_string()` | `Result<String, Error>` | LLVM printed value text. |
+| `value.is_same(other)` | `bool` | Compares underlying LLVM values. |
+| `value.to_int_value()` | `Result<IntValue, Error>` | Integer view or `value is not an integer`. |
+| `value.to_function_value()` | `Result<FunctionValue, Error>` | Function view or `value is not a function`. |
+| `value.to_instruction_value()` | `Result<InstructionValue, Error>` | Instruction view or `value is not an instruction`. |
+| `value.to_global_variable()` | `Result<GlobalVariable, Error>` | Global variable view or `value is not a global variable`. |
+| `value.to_global_alias()` | `Result<GlobalAlias, Error>` | Alias view or `value is not a global alias`. |
+| `value.to_global_ifunc()` | `Result<GlobalIFunc, Error>` | IFunc view or `value is not a global ifunc`. |
+| `value.to_block_address()` | `Result<BlockAddressValue, Error>` | Block-address view or `value is not a block address`. |
+
+`value_of_constant` returns `ErrorKind::WrongOwner` with `value belongs to a
+different LLVM context` for a foreign constant. Handle deletion epochs are
+checked before LLVM: a stale global value, block, instruction, or generic value
+returns `ErrorKind::InvalidArgument` with `global value is no longer valid`,
+`basic block is no longer valid`, `instruction is no longer valid`, or
+`value is no longer valid`.
+
 ## Example
 
 ```seal

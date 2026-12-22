@@ -16,7 +16,7 @@ func validate_binary_operands<'m, 'ctx>(
   lhs: IntValue<'m, 'ctx>,
   rhs: IntValue<'m, 'ctx>,
 ) -> Result<(), Error> {
-  match ensure_insertable(builder.raw_handle(), builder.positioned_at_end()) {
+  match builder.ensure_insertable() {
     Result::Ok(_) => {}
     Result::Err(error) => {
       return Result::Err(error);

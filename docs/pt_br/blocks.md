@@ -56,6 +56,55 @@ mesma função já tem aquele nome.
 Renomear um bloco atualiza `named_basic_block`: o nome antigo deixa de
 resolver e o novo nome armazenado resolve para o mesmo bloco.
 
+## Editando e movendo blocos
+
+`Function` expõe métodos de edição de blocos. Todos validam que as referências
+pertencem à mesma função e módulo e estão atuais antes de chamar o LLVM.
+
+| Método | Resultado | Significado |
+|--------|-----------|-------------|
+| `function.insert_basic_block_before(before, name)` | `Result<BasicBlock, Error>` | Insere bloco imediatamente antes de `before`. |
+| `function.insert_basic_block_after(after, name)` | `Result<BasicBlock, Error>` | Insere bloco imediatamente depois de `after`; depois do último bloco anexa. |
+| `function.last_basic_block()` | `Option<BasicBlock>` | Último bloco, ou `None` para declaração. |
+| `function.move_basic_block_before(block, position)` | `Result<(), Error>` | Move `block` antes de `position`; mover um bloco antes de si é no-op. |
+| `function.move_basic_block_after(block, position)` | `Result<(), Error>` | Move `block` depois de `position`; mover um bloco depois de si é no-op. |
+| `function.delete_basic_block(block)` | `Result<(), Error>` | Exclusão atômica validada de `block` e suas instruções. |
+
+Um bloco de outro módulo retorna `ErrorKind::WrongOwner` com
+`basic block belongs to a different LLVM module`; um bloco de outra função
+retorna `ErrorKind::InvalidArgument` com `basic block does not belong to
+function`; um bloco obsoleto retorna `ErrorKind::InvalidArgument` com
+`basic block is no longer valid`.
+
+Excluir um bloco rejeita um valor de bloco ou de instrução usado fora do bloco
+com `basic block is still used`, e rejeita um bloco referenciado por constante
+de endereço de bloco com `basic block has a block address`. As duas verificações
+rodam antes do LLVM, então uma exclusão rejeitada deixa a função inalterada.
+Excluir o único bloco deixa uma declaração de função. O LLVM 23.1 não tem
+exclusão segura de bloco destacado, então a exclusão é atômica.
+
+## Consultas de blocos e instruções
+
+| Método | Resultado | Significado |
+|--------|-----------|-------------|
+| `block.function()` | `Result<Function, Error>` | Função dona do bloco. |
+| `block.next_block()` / `block.previous_block()` | `Result<Option<BasicBlock>, Error>` | Bloco vizinho na ordem do módulo. |
+| `block.terminator()` | `Result<Option<InstructionValue>, Error>` | Instrução terminadora, se houver. |
+| `block.instruction_count()` | `Result<usize, Error>` | Número de instruções no bloco. |
+| `block.first_instruction()` / `block.last_instruction()` | `Result<Option<InstructionValue>, Error>` | Primeira ou última instrução, ou `None`. |
+| `block.instruction_at(index)` | `Result<Option<InstructionValue>, Error>` | Instrução em `index`, ou `None` fora da faixa. |
+| `block.predecessor_count()` | `Result<usize, Error>` | Arestas de predecessão de fluxo de controle na função. |
+| `block.predecessor_at(index)` | `Result<Option<BasicBlock>, Error>` | Aresta de predecessão `index`, ou `None` fora da faixa. |
+
+Excluir qualquer bloco avança os epochs de blocos e instruções do módulo. Todo
+`BasicBlock`, `InstructionValue`, `Value` de bloco e `IntValue` de escopo de
+bloco ou instrução anterior à exclusão retorna `ErrorKind::InvalidArgument`
+com `basic block is no longer valid`, `instruction is no longer valid` ou
+`value is no longer valid`. Um builder posicionado em bloco excluído ou antes de
+instrução excluída retorna `builder insertion position is no longer valid` até
+reposicionar ou limpar o ponto de inserção. Buscas novas retornam handles
+atuais.
+
 ## Verificação e impressão
 
 `module.verify()` verifica a IR com o verificador do LLVM. Um módulo só com

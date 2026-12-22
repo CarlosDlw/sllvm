@@ -23,6 +23,7 @@ public struct InstructionValue<'m, 'ctx> {
   raw: ffi::LLVMValueRef,
   owner: *'m Module<'ctx>,
   context: *'ctx Context,
+  epoch: u64,
 }
 
 impl<'m, 'ctx> Copy for InstructionValue<'m, 'ctx> {}
@@ -55,7 +56,21 @@ impl<'m, 'ctx> InstructionValue<'m, 'ctx> {
       raw: raw,
       owner: owner,
       context: context,
+      epoch: owner.instruction_epoch(),
     })
+  }
+
+  /// Rejects a handle whose backing instruction was deleted.
+  internal func ensure_current(
+    self: *InstructionValue<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    if (*self).epoch != (*self).owner.instruction_epoch() {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "instruction is no longer valid",
+      ));
+    }
+    Result::Ok(())
   }
 
   /// Returns the private LLVM value handle for internal builder operations.
@@ -72,12 +87,38 @@ impl<'m, 'ctx> InstructionValue<'m, 'ctx> {
     (*self).owner
   }
 
+  /// Returns the context owner pointer of this instruction.
+  internal func raw_context_owner(
+    self: *InstructionValue<'m, 'ctx>,
+  ) -> *'ctx Context {
+    (*self).context
+  }
+
+  /// Returns this instruction as a generic [`Value`] handle.
+  public func to_value(
+    self: *InstructionValue<'m, 'ctx>,
+  ) -> Result<Value<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    Value::from_raw((*self).raw, (*self).owner, (*self).context)
+  }
+
   /// Returns the result type of this instruction in the owning context.
   ///
   /// Terminators such as `ret` have the `void` type.
   public func value_type(
     self: *InstructionValue<'m, 'ctx>,
   ) -> Result<Type<'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw_type = match ffi::raw_value_type((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -91,6 +132,12 @@ impl<'m, 'ctx> InstructionValue<'m, 'ctx> {
   public func name(
     self: *InstructionValue<'m, 'ctx>,
   ) -> Result<String, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_get_value_name((*self).raw)
   }
 
@@ -105,6 +152,12 @@ impl<'m, 'ctx> InstructionValue<'m, 'ctx> {
     self: *InstructionValue<'m, 'ctx>,
     name: *str,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     if name.len() != 0usize {
       let raw_type = match ffi::raw_value_type((*self).raw) {
         Result::Ok(value) => value,
@@ -129,6 +182,12 @@ impl<'m, 'ctx> InstructionValue<'m, 'ctx> {
   public func as_int_value(
     self: *InstructionValue<'m, 'ctx>,
   ) -> Result<IntValue<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     IntValue::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 

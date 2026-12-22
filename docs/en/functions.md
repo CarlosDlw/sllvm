@@ -88,6 +88,36 @@ An out-of-range index returns `ErrorKind::InvalidArgument` with
 Parameters are named initially with an empty string. `set_name("")` clears a
 name; valid Unicode names are preserved by LLVM.
 
+## Function properties
+
+Each function exposes typed global-value properties and function-specific
+properties. Enum setters reject unknown codes before calling LLVM.
+
+| Method | Result | Meaning |
+|--------|--------|---------|
+| `linkage()` / `set_linkage(value)` | `Result<Linkage, Error>` / `Result<(), Error>` | Function linkage. |
+| `visibility()` / `set_visibility(value)` | `Result<Visibility, Error>` / `Result<(), Error>` | Symbol visibility. |
+| `dll_storage_class()` / `set_dll_storage_class(value)` | `Result<DLLStorageClass, Error>` / `Result<(), Error>` | DLL storage class. |
+| `unnamed_address()` / `set_unnamed_address(value)` | `Result<UnnamedAddr, Error>` / `Result<(), Error>` | Unnamed-address mode. |
+| `alignment()` / `set_alignment(bytes)` | `Result<u32, Error>` / `Result<(), Error>` | Alignment in bytes; zero clears, non-zero must be a power of two. |
+| `section()` / `set_section(name)` | `Result<String, Error>` / `Result<(), Error>` | Section name; empty clears. |
+| `calling_convention()` / `set_calling_convention(value)` | `Result<CallingConv, Error>` / `Result<(), Error>` | Calling convention. |
+| `gc_name()` / `set_gc_name(name)` | `Result<String, Error>` / `Result<(), Error>` | GC strategy name; empty clears. |
+| `personality()` / `set_personality(function)` / `clear_personality()` | `Result<Option<FunctionValue>, Error>` / `Result<(), Error>` | Personality function. |
+| `comdat()` / `set_comdat(comdat)` / `clear_comdat()` | `Result<Option<Comdat>, Error>` / `Result<(), Error>` | Attached comdat. |
+| `to_value()` | `Result<Value, Error>` | Generic value view. |
+
+A declaration cannot receive a personality: `set_personality` returns
+`ErrorKind::InvalidArgument` with
+`function declaration cannot have a personality`. A personality function from
+another module returns `ErrorKind::WrongOwner` with
+`personality function belongs to a different LLVM module`; a comdat from
+another module returns `ErrorKind::WrongOwner` with
+`comdat belongs to a different LLVM module`. Invalid alignments return
+`ErrorKind::InvalidArgument` with `alignment must be a power of two or zero`;
+NUL bytes in names or sections return `ErrorKind::NulInString`.
+`Parameter::to_value()` returns the generic argument value handle.
+
 ## Lifetimes and safety
 
 A `Function<'m, 'ctx>` or `Parameter<'m, 'ctx>` carries both the module borrow

@@ -14,4 +14,4 @@ default = ["llvm_23_1"]
 llvm_23_1 = []
 
 [package.api]
-expose = ["root", "error", "support", "targets", "context", "types", "modules", "functions", "blocks", "values", "builder", "metadata"]
+expose = ["root", "error", "support", "targets", "context", "types", "modules", "functions", "blocks", "values", "builder", "metadata", "enums", "globals"]

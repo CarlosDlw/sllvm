@@ -55,6 +55,56 @@ another block in the same function already has that name.
 Renaming a block updates `named_basic_block`: the old name stops resolving and
 the stored new name resolves to the same block.
 
+## Editing and moving blocks
+
+`Function` exposes block editing methods. All of them validate that the
+references belong to the same function and module and are current before
+calling LLVM.
+
+| Method | Result | Meaning |
+|--------|--------|---------|
+| `function.insert_basic_block_before(before, name)` | `Result<BasicBlock, Error>` | Inserts a block immediately before `before`. |
+| `function.insert_basic_block_after(after, name)` | `Result<BasicBlock, Error>` | Inserts a block immediately after `after`; after the last block appends. |
+| `function.last_basic_block()` | `Option<BasicBlock>` | Last block, or `None` for a declaration. |
+| `function.move_basic_block_before(block, position)` | `Result<(), Error>` | Moves `block` before `position`; moving a block before itself is a no-op. |
+| `function.move_basic_block_after(block, position)` | `Result<(), Error>` | Moves `block` after `position`; moving a block after itself is a no-op. |
+| `function.delete_basic_block(block)` | `Result<(), Error>` | Validated atomic deletion of `block` and its instructions. |
+
+A block from another module returns `ErrorKind::WrongOwner` with
+`basic block belongs to a different LLVM module`; a block in another function
+returns `ErrorKind::InvalidArgument` with `basic block does not belong to
+function`; a stale block returns `ErrorKind::InvalidArgument` with
+`basic block is no longer valid`.
+
+Deleting a block rejects a block value or instruction value used outside the
+block with `basic block is still used`, and rejects a block referenced by a
+block-address constant with `basic block has a block address`. Both checks run
+before LLVM, so a rejected deletion leaves the function unchanged. Deleting the
+sole block leaves a function declaration. LLVM 23.1 has no safe detached-block
+delete, so deletion is atomic.
+
+## Block and instruction queries
+
+| Method | Result | Meaning |
+|--------|--------|---------|
+| `block.function()` | `Result<Function, Error>` | Function that owns the block. |
+| `block.next_block()` / `block.previous_block()` | `Result<Option<BasicBlock>, Error>` | Neighbor block in module order. |
+| `block.terminator()` | `Result<Option<InstructionValue>, Error>` | Terminator instruction, if present. |
+| `block.instruction_count()` | `Result<usize, Error>` | Number of instructions in the block. |
+| `block.first_instruction()` / `block.last_instruction()` | `Result<Option<InstructionValue>, Error>` | First or last instruction, or `None`. |
+| `block.instruction_at(index)` | `Result<Option<InstructionValue>, Error>` | Instruction at `index`, or `None` when out of range. |
+| `block.predecessor_count()` | `Result<usize, Error>` | Control-flow predecessor edges from the function. |
+| `block.predecessor_at(index)` | `Result<Option<BasicBlock>, Error>` | Predecessor edge `index`, or `None` when out of range. |
+
+Deleting any block advances the module block and instruction epochs. Every
+`BasicBlock`, `InstructionValue`, block `Value`, and block-scoped or
+instruction-scoped `IntValue` from before the deletion then returns
+`ErrorKind::InvalidArgument` with `basic block is no longer valid`,
+`instruction is no longer valid`, or `value is no longer valid`. A builder
+positioned in a deleted block or before a deleted instruction returns
+`builder insertion position is no longer valid` until its insertion point is
+repositioned or cleared. Fresh lookups return current handles.
+
 ## Verification and printing
 
 `module.verify()` checks the IR with LLVM's verifier. A module with only

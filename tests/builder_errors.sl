@@ -150,8 +150,9 @@ func builder_rejects_unpositioned_and_terminated_operations() {
     "builder has no insertion position",
   );
   match builder.insertion_block() {
-    Option::None => {}
-    Option::Some(_) => panic("a new builder must stay unpositioned"),
+    Result::Ok(Option::None) => {}
+    Result::Ok(Option::Some(_)) => panic("a new builder must stay unpositioned"),
+    Result::Err(_) => panic("a new builder must report no position"),
   }
   expect_ok(builder.position_at_end(entry));
   expect_instruction(builder.build_ret(x));
@@ -181,13 +182,15 @@ func builder_rejects_unpositioned_and_terminated_operations() {
     "basic block already has a terminator",
   );
   match builder.insertion_block() {
-    Option::Some(block) => assert(block.is_same(entry)),
-    Option::None => panic("a failed position request must preserve the old position"),
+    Result::Ok(Option::Some(block)) => assert(block.is_same(entry)),
+    Result::Ok(Option::None) => panic("a failed position request must preserve the old position"),
+    Result::Err(_) => panic("a failed position request must preserve a valid position"),
   }
   expect_ok(builder.clear_insertion_point());
   match builder.insertion_block() {
-    Option::None => {}
-    Option::Some(_) => panic("clear_insertion_point must clear the position"),
+    Result::Ok(Option::None) => {}
+    Result::Ok(Option::Some(_)) => panic("clear_insertion_point must clear the position"),
+    Result::Err(_) => panic("clear_insertion_point must clear the position"),
   }
   assert_error(
     expect_error(builder.build_ret(x)),
@@ -360,8 +363,9 @@ func builder_rejects_cross_module_blocks_values_instructions_and_calls() {
     "basic block belongs to a different LLVM module",
   );
   match builder.insertion_block() {
-    Option::Some(block) => assert(block.is_same(entry)),
-    Option::None => panic("a failed cross-module position must preserve the old position"),
+    Result::Ok(Option::Some(block)) => assert(block.is_same(entry)),
+    Result::Ok(Option::None) => panic("a failed cross-module position must preserve the old position"),
+    Result::Err(_) => panic("a failed cross-module position must preserve a valid position"),
   }
   assert_error(
     expect_error(builder.position_before(foreign_ret)),
@@ -369,8 +373,9 @@ func builder_rejects_cross_module_blocks_values_instructions_and_calls() {
     "instruction belongs to a different LLVM module",
   );
   match builder.insertion_block() {
-    Option::Some(block) => assert(block.is_same(entry)),
-    Option::None => panic("a failed cross-module position_before must preserve the old position"),
+    Result::Ok(Option::Some(block)) => assert(block.is_same(entry)),
+    Result::Ok(Option::None) => panic("a failed cross-module position_before must preserve the old position"),
+    Result::Err(_) => panic("a failed cross-module position_before must preserve a valid position"),
   }
   assert_error(
     expect_error(builder.build_add(x, foreign_value, "cross_add")),

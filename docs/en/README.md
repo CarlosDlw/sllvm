@@ -6,11 +6,11 @@ The library is written in Seal, and its public API is pure, safe Seal.
 
 ## Status
 
-The Phase 0 foundation, the Phase 1 `Context`, basic type, `Module`,
-`Function`/`BasicBlock`, and `Builder`/typed value slices, and Phase 2 are
-implemented and verified. Phase 2 adds the complete type constructors and
-queries, constants, constant expressions, inline assembly, block addresses,
-and metadata values. sllvm currently provides:
+The Phase 0 foundation, Phase 1, Phase 2, and Phase 3 slice 3a are implemented
+and verified. Slice 3a adds property enums, function properties, global
+variables, aliases, IFuncs, comdats, complete basic-block editing and queries,
+module deletion epochs, and the universal `Value` handle. sllvm currently
+provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -37,8 +37,19 @@ and metadata values. sllvm currently provides:
   its identifier, source filename, target triple, and validated data layout,
   verifying its IR, and printing LLVM IR text;
 - `Function`, `Parameter`, and `BasicBlock` for declaring functions, inspecting
-  parameters, appending, naming, and looking up basic blocks, and checking the
-  declaration/definition state;
+  parameters, appending, inserting, moving, deleting, naming, and looking up
+  basic blocks, checking declaration/definition state, and reading function
+  properties (linkage, visibility, DLL storage, unnamed address, alignment,
+  section, calling convention, GC name, personality, and comdat);
+- `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`,
+  `ThreadLocalMode`, and `ComdatSelectionKind` as typed enums with unknown-code
+  preservation;
+- `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat` with creation,
+  exact-name lookup, iteration, address spaces, properties, initializers,
+  thread-local and externally-initialized state, resolver and aliasee access,
+  validated deletion, and stale-handle rejection after deletion;
+- `Value` as a universal module-owned value handle with kind, type, name,
+  printing, constant checks, typed conversions, and `Module::value_of_constant`;
 - `IntValue`, `FunctionValue`, and `InstructionValue` for typed, module-owned
   value handles with type, name, identity, and integer-view queries;
 - `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, and `RealConstant`
@@ -58,11 +69,11 @@ and metadata values. sllvm currently provides:
 
 Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
 `sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
-`sllvm::blocks`, `sllvm::values`, `sllvm::builder`, and `sllvm::metadata`. The
-internal `ffi` layer is not exposed. Later global, target-machine, pass, full
-debug, and remaining builder APIs are not implemented yet;
-[architecture.md](architecture.md) explains the layer and safety model they
-build on.
+`sllvm::blocks`, `sllvm::values`, `sllvm::builder`, `sllvm::metadata`,
+`sllvm::enums`, and `sllvm::globals`. The internal `ffi` layer is not exposed.
+Later attribute, target-machine, pass, full debug, and remaining builder APIs
+are not implemented yet; [architecture.md](architecture.md) explains the layer
+and safety model they build on.
 
 ## Requirements
 
@@ -91,12 +102,14 @@ $ seal doc --project . --format json
 | `src/context.sl` | `Context` ownership, options, and diagnostic capture. |
 | `src/types.sl` | `Type` borrowed handles; `src/types/scalars.sl`, `src/types/special.sl`, and `src/types/compound.sl` hold the `Context` constructors; `src/types/structs.sl` holds named lookup, struct queries, and body updates; `src/types/target_ext.sl` holds target-extension construction and queries; `src/types/kind.sl` holds `TypeKind`; `src/types/queries.sl` holds classification and structure queries. |
 | `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing. |
-| `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, lookups, and parameter access. |
-| `src/blocks.sl` | Borrowed `BasicBlock` handles and block append, lookup, and naming methods. |
-| `src/values.sl` | Borrowed typed value handles `IntValue` and `FunctionValue`; `src/values/instruction.sl` adds `InstructionValue`; `src/values/kind.sl`, `opcode.sl`, `constant_types.sl`, `constant.sl`, `constants.sl`, `constant_expressions.sl`, `inline_asm.sl`, and `block_address.sl` add constants, expressions, inline assembly, and block addresses. |
+| `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, lookups, parameter access; `src/functions/properties.sl` adds function properties. |
+| `src/enums.sl` | Property enums (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`) with code/name helpers and unknown-code preservation. |
+| `src/globals.sl` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat`; `src/globals/` holds creation, lookup, properties, initializers, deletion, and conversions. |
+| `src/blocks.sl` | Borrowed `BasicBlock` handles and queries; `src/blocks/editing.sl` adds insertion, movement, and validated deletion; `src/blocks/queries.sl` adds neighbors, terminators, predecessors, and instruction iteration. |
+| `src/values.sl` | Borrowed typed value handles `IntValue` and `FunctionValue`; `src/values/value.sl` adds universal `Value`; `src/values/instruction.sl` adds `InstructionValue`; `src/values/kind.sl`, `opcode.sl`, `constant_types.sl`, `constant.sl`, `constants.sl`, `constant_expressions.sl`, `inline_asm.sl`, and `block_address.sl` add constants, expressions, inline assembly, and block addresses. |
 | `src/metadata.sl` | `Metadata` and `MetadataValue` handles, strings, nodes, and ownership checks. |
-| `src/builder.sl` | Owning `Builder` positions and lifecycle; `src/builder/instructions.sl` adds constants, calls, and terminators; `src/builder/arithmetic.sl` adds integer arithmetic. |
-| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/block/value/builder wrappers, and FFI unit tests. |
+| `src/builder.sl` | Owning `Builder` positions, epoch-validated positions, and lifecycle; `src/builder/instructions.sl` adds constants, calls, and terminators; `src/builder/arithmetic.sl` adds integer arithmetic. |
+| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/global/enum/block/value/builder wrappers, epochs, and FFI unit tests. |
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
 | `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
 | `tests/types.sl` | Consumer integration tests for type constructors, printing, identity, and validation errors. |
@@ -115,6 +128,11 @@ $ seal doc --project . --format json
 | `tests/inline_asm.sl` | Consumer integration tests for inline-assembly construction, dialect, flags, and error paths. |
 | `tests/block_address.sl` | Consumer integration tests for module-owned block addresses, queries, and membership errors. |
 | `tests/metadata.sl` | Consumer integration tests for metadata strings, nodes, metadata values, and context ownership. |
+| `tests/enums.sl` | Consumer integration tests for property enum codes, names, equality, and unknown-code rejection. |
+| `tests/function_properties.sl` | Consumer integration tests for function properties, IR spelling, alignment, personality, and validation errors. |
+| `tests/globals.sl` | Consumer integration tests for globals, aliases, IFuncs, comdats, initializers, deletion rules, stale handles, and IR printing. |
+| `tests/block_editing.sl` | Consumer integration tests for block insertion, movement, deletion rules, stale handles, terminators, predecessors, and instruction iteration. |
+| `tests/generic_value.sl` | Consumer integration tests for universal `Value` queries, conversions, and stale-global checks. |
 | `docs/en/` | User documentation in English. |
 | `docs/pt_br/` | User documentation in Brazilian Portuguese. |
 
@@ -125,14 +143,16 @@ documents context creation, options, and diagnostic capture.
 `TypeKind`, classification, and queries.
 [modules.md](modules.md) documents module ownership, metadata, data layout
 validation, verification, and printing. [functions.md](functions.md) documents
-function declarations, parameters, and naming. [blocks.md](blocks.md) documents
-basic blocks and declaration/definition transitions. [values.md](values.md)
-documents typed value handles and their naming rules. [builder.md](builder.md)
-documents builder positions, constants, integer arithmetic, calls,
-terminators, and validation errors. [constants.md](constants.md) documents
-constants, constant expressions, inline assembly, block addresses, metadata
-values, and their validation rules. The private FFI layer is never part of the
-public API.
+function declarations, parameters, properties, and naming. [blocks.md](blocks.md)
+documents basic blocks, editing, queries, deletion epochs, and
+declaration/definition transitions. [values.md](values.md) documents typed
+value handles, universal `Value`, and naming rules. [globals.md](globals.md)
+documents property enums, globals, aliases, IFuncs, comdats, and stale-handle
+rules. [builder.md](builder.md) documents builder positions, constants, integer
+arithmetic, calls, terminators, and validation errors. [constants.md](constants.md)
+documents constants, constant expressions, inline assembly, block addresses,
+metadata values, and their validation rules. The private FFI layer is never part
+of the public API.
 
 ## Documentation policy
 

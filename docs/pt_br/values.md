@@ -82,6 +82,39 @@ válida. Passar string vazia limpa o nome. Um byte zero interno retorna
 `value is not an integer` para chamadas void, terminadores e qualquer outro
 resultado não inteiro.
 
+## Value
+
+`Value<'m, 'ctx>` é o handle emprestado universal para qualquer valor do
+módulo: argumentos, blocos básicos, funções, instruções, globais, aliases,
+IFuncs, endereços de bloco e constantes. `IntValue`, `FunctionValue`,
+`InstructionValue`, `BlockAddressValue`, `GlobalVariable`, `GlobalAlias` e
+`GlobalIFunc` fornecem `to_value()`; `Module::value_of_constant(constant)`
+envolve uma constante com dono no contexto depois de verificar que ela pertence
+ao contexto do módulo.
+
+| Método | Resultado | Significado |
+|--------|-----------|-------------|
+| `value.kind()` | `Result<ValueKind, Error>` | Tipo classificado do valor LLVM. |
+| `value.value_type()` | `Result<Type<'ctx>, Error>` | Tipo no contexto dono. |
+| `value.name()` / `set_name(name)` | `Result<String, Error>` / `Result<(), Error>` | Nome do valor; constantes e outros tipos sem nome retornam `value does not support naming`. |
+| `value.is_constant()` | `Result<bool, Error>` | Consulta de constante do LLVM. |
+| `value.print_to_string()` | `Result<String, Error>` | Texto impresso pelo LLVM. |
+| `value.is_same(other)` | `bool` | Compara os valores LLVM subjacentes. |
+| `value.to_int_value()` | `Result<IntValue, Error>` | Visão de inteiro ou `value is not an integer`. |
+| `value.to_function_value()` | `Result<FunctionValue, Error>` | Visão de função ou `value is not a function`. |
+| `value.to_instruction_value()` | `Result<InstructionValue, Error>` | Visão de instrução ou `value is not an instruction`. |
+| `value.to_global_variable()` | `Result<GlobalVariable, Error>` | Visão de variável global ou `value is not a global variable`. |
+| `value.to_global_alias()` | `Result<GlobalAlias, Error>` | Visão de alias ou `value is not a global alias`. |
+| `value.to_global_ifunc()` | `Result<GlobalIFunc, Error>` | Visão de IFunc ou `value is not a global ifunc`. |
+| `value.to_block_address()` | `Result<BlockAddressValue, Error>` | Visão de endereço de bloco ou `value is not a block address`. |
+
+`value_of_constant` retorna `ErrorKind::WrongOwner` com `value belongs to a
+different LLVM context` para constante estrangeira. Epochs de exclusão são
+verificados antes do LLVM: valor global, bloco, instrução ou valor genérico
+obsoleto retorna `ErrorKind::InvalidArgument` com `global value is no longer
+valid`, `basic block is no longer valid`, `instruction is no longer valid` ou
+`value is no longer valid`.
+
 ## Exemplo
 
 ```seal

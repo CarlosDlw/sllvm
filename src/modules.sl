@@ -25,6 +25,7 @@ public struct Module<'ctx> {
   // Internal access lets borrowed Function/Parameter handles copy the context
   // owner directly without exposing an FFI handle or widening the API.
   internal owner: *'ctx Context,
+  state: *raw mut ffi::RawModuleState,
 }
 
 impl<'ctx> Module<'ctx> {
@@ -38,6 +39,62 @@ impl<'ctx> Module<'ctx> {
     (*self).owner.raw_handle()
   }
 
+  /// Returns the context owner pointer for internal module-bound values.
+  internal func raw_context_owner(self: *Module<'ctx>) -> *'ctx Context {
+    (*self).owner
+  }
+
+  /// Returns the private epoch state pointer for internal handle checks.
+  internal func state_ptr(self: *Module<'ctx>) -> *raw mut ffi::RawModuleState {
+    (*self).state
+  }
+
+  /// Returns the current global-value epoch of this module.
+  internal func global_epoch(self: *Module<'ctx>) -> u64 {
+    ffi::raw_state_global_epoch((*self).state)
+  }
+
+  /// Returns the current basic-block epoch of this module.
+  internal func block_epoch(self: *Module<'ctx>) -> u64 {
+    ffi::raw_state_block_epoch((*self).state)
+  }
+
+  /// Returns the current instruction epoch of this module.
+  internal func instruction_epoch(self: *Module<'ctx>) -> u64 {
+    ffi::raw_state_instruction_epoch((*self).state)
+  }
+
+  /// Advances the global-value epoch after a deletion.
+  internal func bump_global_epoch(self: *Module<'ctx>) {
+    ffi::raw_state_bump_global((*self).state)
+  }
+
+  /// Advances the basic-block epoch after a deletion.
+  internal func bump_block_epoch(self: *Module<'ctx>) {
+    ffi::raw_state_bump_block((*self).state)
+  }
+
+  /// Advances the instruction epoch after a deletion.
+  internal func bump_instruction_epoch(self: *Module<'ctx>) {
+    ffi::raw_state_bump_instruction((*self).state)
+  }
+
+  /// Pins a basic block that owns a block-address constant.
+  internal func pin_block(
+    self: *Module<'ctx>,
+    block: ffi::LLVMBasicBlockRef,
+  ) -> Result<(), Error> {
+    ffi::raw_state_pin_block((*self).state, block)
+  }
+
+  /// Reports whether a basic block has a block-address pin.
+  internal func block_is_pinned(
+    self: *Module<'ctx>,
+    block: ffi::LLVMBasicBlockRef,
+  ) -> bool {
+    ffi::raw_state_block_is_pinned((*self).state, block)
+  }
+
   /// Creates an empty module named `name` in `context`.
   ///
   /// LLVM initializes both the module identifier and the source filename to
@@ -48,15 +105,23 @@ impl<'ctx> Module<'ctx> {
     context: *'ctx Context,
     name: *str,
   ) -> Result<Module<'ctx>, Error> {
+    let state = match ffi::raw_state_new() {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
     let raw = match ffi::raw_create_module(context.raw_handle(), name) {
       Result::Ok(value) => value,
       Result::Err(error) => {
+        ffi::raw_state_free(state);
         return Result::Err(error);
       }
     };
     Result::Ok(Module {
       raw: raw,
       owner: context,
+      state: state,
     })
   }
 
@@ -166,5 +231,7 @@ impl<'ctx> Drop for Module<'ctx> {
     }
     ffi::raw_dispose_module((*self).raw);
     (*self).raw = 0usize as ffi::LLVMModuleRef;
+    ffi::raw_state_free((*self).state);
+    (*self).state = 0usize as *raw mut ffi::RawModuleState;
   }
 }

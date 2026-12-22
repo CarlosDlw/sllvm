@@ -9,8 +9,10 @@ module blocks;
 use functions::Function;
 use modules::Module;
 use error::Error;
+use error::ErrorKind;
 use std::result::Result;
 use std::string::String;
+use values::Value;
 
 /// A borrowed handle to a basic block in a function.
 ///
@@ -19,6 +21,7 @@ use std::string::String;
 public struct BasicBlock<'m, 'ctx> {
   raw: ffi::LLVMBasicBlockRef,
   owner: *'m Module<'ctx>,
+  epoch: u64,
 }
 
 impl<'m, 'ctx> Copy for BasicBlock<'m, 'ctx> {}
@@ -38,7 +41,21 @@ impl<'m, 'ctx> BasicBlock<'m, 'ctx> {
     BasicBlock {
       raw: raw,
       owner: owner,
+      epoch: owner.block_epoch(),
     }
+  }
+
+  /// Rejects a handle whose backing block was deleted.
+  internal func ensure_current(
+    self: *BasicBlock<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    if (*self).epoch != (*self).owner.block_epoch() {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "basic block is no longer valid",
+      ));
+    }
+    Result::Ok(())
   }
 
   /// Returns the private LLVM basic-block handle for internal operations.
@@ -53,10 +70,35 @@ impl<'m, 'ctx> BasicBlock<'m, 'ctx> {
     (*self).owner
   }
 
+  /// Returns this block as a generic [`Value`] handle.
+  public func to_value(
+    self: *BasicBlock<'m, 'ctx>,
+  ) -> Result<Value<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    let raw = match ffi::raw_block_value((*self).raw) {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    Value::from_raw(raw, (*self).owner, (*self).owner.raw_context_owner())
+  }
+
   /// Returns the block name as an owned `String`.
   ///
   /// An unnamed block returns an empty string.
   public func name(self: *BasicBlock<'m, 'ctx>) -> Result<String, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_basic_block_name((*self).raw)
   }
 
@@ -69,6 +111,12 @@ impl<'m, 'ctx> BasicBlock<'m, 'ctx> {
     self: *BasicBlock<'m, 'ctx>,
     name: *str,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_set_basic_block_name((*self).raw, name)
   }
 
@@ -109,10 +157,7 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
         return Result::Err(error);
       }
     };
-    Result::Ok(BasicBlock {
-      raw: raw,
-      owner: (*self).raw_module(),
-    })
+    Result::Ok(BasicBlock::from_raw(raw, (*self).raw_module()))
   }
 
   /// Returns the entry basic block, or `Option::None` when this function is a
@@ -124,10 +169,19 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     if raw.is_null() {
       return Option::None;
     }
-    Option::Some(BasicBlock {
-      raw: raw,
-      owner: (*self).raw_module(),
-    })
+    Option::Some(BasicBlock::from_raw(raw, (*self).raw_module()))
+  }
+
+  /// Returns the last basic block, or `Option::None` when this function is a
+  /// declaration.
+  public func last_basic_block(
+    self: *Function<'m, 'ctx>,
+  ) -> Option<BasicBlock<'m, 'ctx>> {
+    let raw = ffi::raw_last_basic_block((*self).raw_handle());
+    if raw.is_null() {
+      return Option::None;
+    }
+    Option::Some(BasicBlock::from_raw(raw, (*self).raw_module()))
   }
 
   /// Returns the basic block at `index`, or `Option::None` when out of range.
@@ -139,10 +193,7 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     if raw.is_null() {
       return Option::None;
     }
-    Option::Some(BasicBlock {
-      raw: raw,
-      owner: (*self).raw_module(),
-    })
+    Option::Some(BasicBlock::from_raw(raw, (*self).raw_module()))
   }
 
   /// Looks up a basic block by exact name in this function.
@@ -155,10 +206,7 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   ) -> Result<Option<BasicBlock<'m, 'ctx>>, Error> {
     match ffi::raw_find_basic_block((*self).raw_handle(), name) {
       Result::Ok(Option::Some(raw)) => {
-        Result::Ok(Option::Some(BasicBlock {
-          raw: raw,
-          owner: (*self).raw_module(),
-        }))
+        Result::Ok(Option::Some(BasicBlock::from_raw(raw, (*self).raw_module())))
       }
       Result::Ok(Option::None) => Result::Ok(Option::None),
       Result::Err(error) => Result::Err(error),

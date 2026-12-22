@@ -16,6 +16,7 @@ use std::string::String;
 use types::Type;
 use values::FunctionValue;
 use values::IntValue;
+use values::Value;
 
 /// A borrowed handle to a function in a module.
 ///
@@ -105,6 +106,13 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
   ) -> FunctionValue<'m, 'ctx> {
     FunctionValue::from_raw((*self).raw, (*self).owner, (*self).context)
+  }
+
+  /// Returns this function as a generic [`Value`] handle.
+  public func to_value(
+    self: *Function<'m, 'ctx>,
+  ) -> Result<Value<'m, 'ctx>, Error> {
+    self.as_value().to_value()
   }
 
   /// Reports whether this function is a declaration (has no basic blocks).
@@ -204,6 +212,13 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
     self: *Parameter<'m, 'ctx>,
   ) -> Result<IntValue<'m, 'ctx>, Error> {
     IntValue::from_raw((*self).raw, (*self).owner, (*self).context)
+  }
+
+  /// Returns this parameter as a generic [`Value`] handle.
+  public func to_value(
+    self: *Parameter<'m, 'ctx>,
+  ) -> Result<Value<'m, 'ctx>, Error> {
+    Value::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
   /// Returns the parameter type as a [`Type`] in the owning context.

@@ -23,6 +23,9 @@ public struct IntValue<'m, 'ctx> {
   raw: ffi::LLVMValueRef,
   owner: *'m Module<'ctx>,
   context: *'ctx Context,
+  // Only instruction results can become stale when a block is deleted.
+  instruction_scoped: bool,
+  epoch: u64,
 }
 
 impl<'m, 'ctx> Copy for IntValue<'m, 'ctx> {}
@@ -55,11 +58,36 @@ impl<'m, 'ctx> IntValue<'m, 'ctx> {
         "value is not an integer",
       ));
     }
+    let code = match ffi::raw_value_kind(raw) {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    let scoped = code == 25u32;
+    let epoch: u64 = if scoped { owner.instruction_epoch() } else { 0u64 };
     Result::Ok(IntValue {
       raw: raw,
       owner: owner,
       context: context,
+      instruction_scoped: scoped,
+      epoch: epoch,
     })
+  }
+
+  /// Rejects a handle whose backing instruction was deleted.
+  internal func ensure_current(
+    self: *IntValue<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    if (*self).instruction_scoped
+      && (*self).epoch != (*self).owner.instruction_epoch()
+    {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "value is no longer valid",
+      ));
+    }
+    Result::Ok(())
   }
 
   /// Returns the private LLVM value handle for internal builder operations.
@@ -74,8 +102,27 @@ impl<'m, 'ctx> IntValue<'m, 'ctx> {
     (*self).owner
   }
 
+  /// Returns this value as a generic [`Value`] handle.
+  public func to_value(
+    self: *IntValue<'m, 'ctx>,
+  ) -> Result<Value<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    Value::from_raw((*self).raw, (*self).owner, (*self).context)
+  }
+
   /// Returns the integer type of this value in the owning context.
   public func value_type(self: *IntValue<'m, 'ctx>) -> Result<Type<'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw_type = match ffi::raw_value_type((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -89,6 +136,12 @@ impl<'m, 'ctx> IntValue<'m, 'ctx> {
   ///
   /// Constants and unnamed instructions return an empty string.
   public func name(self: *IntValue<'m, 'ctx>) -> Result<String, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_get_value_name((*self).raw)
   }
 
@@ -104,6 +157,12 @@ impl<'m, 'ctx> IntValue<'m, 'ctx> {
     self: *IntValue<'m, 'ctx>,
     name: *str,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     if !ffi::raw_value_is_instruction((*self).raw)
       && !ffi::raw_value_is_argument((*self).raw)
     {
@@ -187,6 +246,13 @@ impl<'m, 'ctx> FunctionValue<'m, 'ctx> {
     name: *str,
   ) -> Result<(), Error> {
     ffi::raw_set_value_name((*self).raw, name)
+  }
+
+  /// Returns this function value as a generic [`Value`] handle.
+  public func to_value(
+    self: *FunctionValue<'m, 'ctx>,
+  ) -> Result<Value<'m, 'ctx>, Error> {
+    Value::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
   /// Returns the function signature as a [`Type`] in the owning context.

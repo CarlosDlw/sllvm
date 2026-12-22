@@ -76,6 +76,13 @@ impl<'m, 'ctx> BlockAddressValue<'m, 'ctx> {
     (*self).raw
   }
 
+  /// Returns this block address as a generic [`Value`] handle.
+  public func to_value(
+    self: *BlockAddressValue<'m, 'ctx>,
+  ) -> Result<Value<'m, 'ctx>, Error> {
+    Value::from_raw((*self).raw, (*self).owner, (*self).context)
+  }
+
   /// Returns the context that owns this block address.
   public func context(
     self: *BlockAddressValue<'m, 'ctx>,
@@ -155,6 +162,30 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     block: BasicBlock<'m, 'ctx>,
   ) -> Result<BlockAddressValue<'m, 'ctx>, Error> {
+    let owner = self.raw_module();
+    if block.raw_owner_module().raw_handle() as usize
+      != owner.raw_handle() as usize
+    {
+      return Result::Err(Error::with_message(
+        ErrorKind::WrongOwner,
+        "basic block belongs to a different LLVM module",
+      ));
+    }
+    match block.ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    // Pin the block before asking LLVM for the block address: LLVM does not
+    // track blockaddress uses on the block, so deletion must be rejected from
+    // the moment the constant exists.
+    match owner.pin_block(block.raw_handle()) {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw = match ffi::raw_block_address_constant(
       self.raw_handle(),
       block.raw_handle(),
@@ -164,8 +195,26 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
         return Result::Err(error);
       }
     };
-    let owner = self.raw_module();
     let context = self.raw_context_owner();
     BlockAddressValue::from_raw(raw, owner, context)
+  }
+}
+
+impl<'m, 'ctx> Value<'m, 'ctx> {
+  /// Converts this value to a [`BlockAddressValue`] when it is a block address.
+  public func to_block_address(
+    self: *Value<'m, 'ctx>,
+  ) -> Result<BlockAddressValue<'m, 'ctx>, Error> {
+    let raw = match (*self).raw_handle() {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    BlockAddressValue::from_raw(
+      raw,
+      self.raw_owner_module(),
+      self.raw_context_owner(),
+    )
   }
 }

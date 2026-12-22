@@ -127,11 +127,16 @@ func builder_builds_verified_function_returning_42() {
   let function = expect_function(module.add_function("answer", function_type));
   let entry = expect_block(function.append_basic_block("entry"));
   let mut builder = expect_builder(Builder::new(&module));
-  assert(builder.insertion_block().is_none());
+  match builder.insertion_block() {
+    Result::Ok(Option::None) => {}
+    Result::Ok(Option::Some(_)) => panic("a new builder must stay unpositioned"),
+    Result::Err(_) => panic("a new builder must report no position"),
+  }
   expect_ok(builder.position_at_end(entry));
   match builder.insertion_block() {
-    Option::Some(block) => assert(block.is_same(entry)),
-    Option::None => panic("positioned builder must expose its insertion block"),
+    Result::Ok(Option::Some(block)) => assert(block.is_same(entry)),
+    Result::Ok(Option::None) => panic("positioned builder must expose its insertion block"),
+    Result::Err(_) => panic("positioned builder must keep a valid position"),
   }
   let forty_two = expect_int_value(builder.int_constant(i32_type, 42));
   let ret = expect_instruction(builder.build_ret(forty_two));
@@ -372,8 +377,9 @@ func builder_position_before_clear_unreachable_and_lifecycle_work() {
   let ret = expect_instruction(builder.build_ret(x));
   expect_ok(builder.position_before(ret));
   match builder.insertion_block() {
-    Option::Some(block) => assert(block.is_same(entry)),
-    Option::None => panic("position_before must keep a live insertion block"),
+    Result::Ok(Option::Some(block)) => assert(block.is_same(entry)),
+    Result::Ok(Option::None) => panic("position_before must keep a live insertion block"),
+    Result::Err(_) => panic("position_before must keep a valid position"),
   }
   let offset = expect_int_value(builder.build_add(x, one, "offset"));
   assert_eq!(expect_string(offset.name()).as_str(), "offset");
@@ -397,7 +403,11 @@ func builder_position_before_clear_unreachable_and_lifecycle_work() {
   assert(second_add < ret_position);
 
   expect_ok(builder.clear_insertion_point());
-  assert(builder.insertion_block().is_none());
+  match builder.insertion_block() {
+    Result::Ok(Option::None) => {}
+    Result::Ok(Option::Some(_)) => panic("cleared builder must report no position"),
+    Result::Err(_) => panic("cleared builder must report no position"),
+  }
 
   let void_type = expect_type(context.void_type());
   let no_params: [Type; 0] = [];

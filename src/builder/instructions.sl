@@ -78,7 +78,7 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
   public func build_ret_void<'b>(
     self: *'b Builder<'m, 'ctx>,
   ) -> Result<InstructionValue<'m, 'ctx>, Error> {
-    let block = match ensure_terminator_position(self.raw_handle()) {
+    let block = match self.ensure_terminator_position() {
       Result::Ok(value) => value,
       Result::Err(error) => {
         return Result::Err(error);
@@ -116,7 +116,7 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
     self: *'b Builder<'m, 'ctx>,
     value: IntValue<'m, 'ctx>,
   ) -> Result<InstructionValue<'m, 'ctx>, Error> {
-    let block = match ensure_terminator_position(self.raw_handle()) {
+    let block = match self.ensure_terminator_position() {
       Result::Ok(value) => value,
       Result::Err(error) => {
         return Result::Err(error);
@@ -171,7 +171,7 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
   public func build_unreachable<'b>(
     self: *'b Builder<'m, 'ctx>,
   ) -> Result<InstructionValue<'m, 'ctx>, Error> {
-    match ensure_terminator_position(self.raw_handle()) {
+    match self.ensure_terminator_position() {
       Result::Ok(_) => {}
       Result::Err(error) => {
         return Result::Err(error);
@@ -195,7 +195,7 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
     self: *'b Builder<'m, 'ctx>,
     destination: BasicBlock<'m, 'ctx>,
   ) -> Result<InstructionValue<'m, 'ctx>, Error> {
-    let block = match ensure_terminator_position(self.raw_handle()) {
+    let block = match self.ensure_terminator_position() {
       Result::Ok(value) => value,
       Result::Err(error) => {
         return Result::Err(error);
@@ -209,6 +209,12 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
         ErrorKind::WrongOwner,
         "basic block belongs to a different LLVM module",
       ));
+    }
+    match destination.ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
     }
     let current_function = match ffi::raw_block_parent_function(block) {
       Result::Ok(value) => value,
@@ -249,7 +255,7 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
     then_block: BasicBlock<'m, 'ctx>,
     else_block: BasicBlock<'m, 'ctx>,
   ) -> Result<InstructionValue<'m, 'ctx>, Error> {
-    let block = match ensure_terminator_position(self.raw_handle()) {
+    let block = match self.ensure_terminator_position() {
       Result::Ok(value) => value,
       Result::Err(error) => {
         return Result::Err(error);
@@ -287,6 +293,18 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
         ErrorKind::WrongOwner,
         "basic block belongs to a different LLVM module",
       ));
+    }
+    match then_block.ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    match else_block.ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
     }
     let current_function = match ffi::raw_block_parent_function(block) {
       Result::Ok(value) => value,
@@ -347,7 +365,7 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
     arguments: *[IntValue<'m, 'ctx>],
     name: *str,
   ) -> Result<InstructionValue<'m, 'ctx>, Error> {
-    match ensure_insertable(self.raw_handle(), self.positioned_at_end()) {
+    match self.ensure_insertable() {
       Result::Ok(_) => {}
       Result::Err(error) => {
         return Result::Err(error);

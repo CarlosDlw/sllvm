@@ -16,6 +16,12 @@ const VALUE_KIND_ARGUMENT: LLVMValueKind = 0u32;
 const VALUE_KIND_BASIC_BLOCK: LLVMValueKind = 1u32;
 /// C `LLVMFunctionValueKind`, a function in a module.
 const VALUE_KIND_FUNCTION: LLVMValueKind = 5u32;
+/// C `LLVMGlobalAliasValueKind`, a global alias in a module.
+const VALUE_KIND_GLOBAL_ALIAS: LLVMValueKind = 6u32;
+/// C `LLVMGlobalIFuncValueKind`, a global IFunc in a module.
+const VALUE_KIND_GLOBAL_IFUNC: LLVMValueKind = 7u32;
+/// C `LLVMGlobalVariableValueKind`, a global variable in a module.
+const VALUE_KIND_GLOBAL_VARIABLE: LLVMValueKind = 8u32;
 /// C `LLVMInstructionValueKind`, an instruction result.
 const VALUE_KIND_INSTRUCTION: LLVMValueKind = 25u32;
 /// C `LLVMBlockAddressValueKind`, a basic-block address constant.
@@ -167,9 +173,9 @@ internal func raw_value_is_argument(value: LLVMValueRef) -> bool {
 
 /// Reports whether `value` can carry an LLVM value name.
 ///
-/// Parameters, basic blocks, functions, and instructions can be named.
-/// Constants and other value kinds are rejected so LLVM never receives a
-/// name operation outside its precondition.
+/// Parameters, basic blocks, functions, global values, and instructions can
+/// be named. Constants and other value kinds are rejected so LLVM never
+/// receives a name operation outside its precondition.
 internal func raw_value_supports_name(
   value: LLVMValueRef,
 ) -> Result<bool, Error> {
@@ -182,6 +188,9 @@ internal func raw_value_supports_name(
     kind == VALUE_KIND_ARGUMENT
       || kind == VALUE_KIND_BASIC_BLOCK
       || kind == VALUE_KIND_FUNCTION
+      || kind == VALUE_KIND_GLOBAL_ALIAS
+      || kind == VALUE_KIND_GLOBAL_IFUNC
+      || kind == VALUE_KIND_GLOBAL_VARIABLE
       || kind == VALUE_KIND_INSTRUCTION,
   )
 }

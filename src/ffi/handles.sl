@@ -81,3 +81,29 @@ internal type LLVMMemoryBufferRef = *raw mut LLVMOpaqueMemoryBuffer;
 /// C `struct LLVMTarget *`, a borrowed target descriptor.
 extern type LLVMOpaqueTarget;
 internal type LLVMTargetRef = *raw mut LLVMOpaqueTarget;
+
+/// C `struct LLVMUse *`, a borrowed use-list node.
+extern type LLVMOpaqueUse;
+internal type LLVMUseRef = *raw mut LLVMOpaqueUse;
+
+/// C `struct LLVMComdat *`, a module-owned comdat handle.
+extern type LLVMComdat;
+internal type LLVMComdatRef = *raw mut LLVMComdat;
+
+/// C `LLVMLinkage`, an enum whose values fit in 32 bits.
+internal type LLVMLinkage = c_uint;
+
+/// C `LLVMVisibility`, an enum whose values fit in 32 bits.
+internal type LLVMVisibility = c_uint;
+
+/// C `LLVMDLLStorageClass`, an enum whose values fit in 32 bits.
+internal type LLVMDLLStorageClass = c_uint;
+
+/// C `LLVMUnnamedAddr`, an enum whose values fit in 32 bits.
+internal type LLVMUnnamedAddr = c_uint;
+
+/// C `LLVMThreadLocalMode`, an enum whose values fit in 32 bits.
+internal type LLVMThreadLocalMode = c_uint;
+
+/// C `LLVMComdatSelectionKind`, an enum whose values fit in 32 bits.
+internal type LLVMComdatSelectionKind = c_uint;

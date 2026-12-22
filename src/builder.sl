@@ -26,6 +26,8 @@ public struct Builder<'m, 'ctx> {
   owner: *'m Module<'ctx>,
   context: *'ctx Context,
   at_end: bool,
+  positioned: bool,
+  position_epoch: u64,
 }
 
 impl<'m, 'ctx> Builder<'m, 'ctx> {
@@ -48,6 +50,8 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
       owner: module,
       context: (*module).owner,
       at_end: false,
+      positioned: false,
+      position_epoch: 0u64,
     })
   }
 
@@ -70,25 +74,57 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
     (*self).context.raw_handle()
   }
 
-  /// Reports whether the last position request was `position_at_end`.
-  internal func positioned_at_end(self: *Builder<'m, 'ctx>) -> bool {
-    (*self).at_end
-  }
-
   /// Returns the owning context.
   public func context<'b>(self: *'b Builder<'m, 'ctx>) -> *'ctx Context {
     (*self).context
   }
 
+  /// Rejects a builder whose insertion position was invalidated by deletion.
+  internal func validate_position(
+    self: *Builder<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    if !(*self).positioned {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "builder has no insertion position",
+      ));
+    }
+    let current: u64 = if (*self).at_end {
+      (*self).owner.block_epoch()
+    } else {
+      (*self).owner.instruction_epoch()
+    };
+    if current != (*self).position_epoch {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "builder insertion position is no longer valid",
+      ));
+    }
+    Result::Ok(())
+  }
+
   /// Returns the current insertion block, or `Option::None` when unpositioned.
+  ///
+  /// A position invalidated by deleting its block or instruction returns
+  /// `ErrorKind::InvalidArgument` with
+  /// `builder insertion position is no longer valid`.
   public func insertion_block<'b>(
     self: *'b Builder<'m, 'ctx>,
-  ) -> Option<BasicBlock<'m, 'ctx>> {
+  ) -> Result<Option<BasicBlock<'m, 'ctx>>, Error> {
+    if !(*self).positioned {
+      return Result::Ok(Option::None);
+    }
+    match self.validate_position() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw = ffi::raw_builder_insert_block((*self).raw);
     if raw.is_null() {
-      return Option::None;
+      return Result::Ok(Option::None);
     }
-    Option::Some(BasicBlock::from_raw(raw, (*self).owner))
+    Result::Ok(Option::Some(BasicBlock::from_raw(raw, (*self).owner)))
   }
 
   /// Positions the builder at the end of `block`.
@@ -109,6 +145,12 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
         "basic block belongs to a different LLVM module",
       ));
     }
+    match block.ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     if ffi::raw_block_has_terminator(block.raw_handle()) {
       return Result::Err(Error::with_message(
         ErrorKind::InvalidArgument,
@@ -122,6 +164,8 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
       }
     }
     (*self).at_end = true;
+    (*self).positioned = true;
+    (*self).position_epoch = (*self).owner.block_epoch();
     Result::Ok(())
   }
 
@@ -145,6 +189,12 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
         "instruction belongs to a different LLVM module",
       ));
     }
+    match instruction.ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     match ffi::raw_instruction_parent(instruction.raw_handle()) {
       Result::Ok(_) => {}
       Result::Err(error) => {
@@ -158,6 +208,8 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
       }
     }
     (*self).at_end = false;
+    (*self).positioned = true;
+    (*self).position_epoch = (*self).owner.instruction_epoch();
     Result::Ok(())
   }
 
@@ -176,6 +228,8 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
       }
     }
     (*self).at_end = false;
+    (*self).positioned = false;
+    (*self).position_epoch = 0u64;
     Result::Ok(())
   }
 }
@@ -195,44 +249,57 @@ func same_module(first: ffi::LLVMModuleRef, second: ffi::LLVMModuleRef) -> bool 
   first as usize == second as usize
 }
 
-/// Requires a live insertion block and, when the builder is positioned at the
-/// end, rejects a block that already has a terminator.
-func ensure_insertable(
-  builder: ffi::LLVMBuilderRef,
-  at_end: bool,
-) -> Result<(), Error> {
-  let block = ffi::raw_builder_insert_block(builder);
-  if block.is_null() {
-    return Result::Err(Error::with_message(
-      ErrorKind::InvalidArgument,
-      "builder has no insertion position",
-    ));
+impl<'m, 'ctx> Builder<'m, 'ctx> {
+  /// Requires a live insertion block and, when the builder is positioned at
+  /// the end, rejects a block that already has a terminator.
+  internal func ensure_insertable(
+    self: *Builder<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    match self.validate_position() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    let block = ffi::raw_builder_insert_block((*self).raw);
+    if block.is_null() {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "builder has no insertion position",
+      ));
+    }
+    if (*self).at_end && ffi::raw_block_has_terminator(block) {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "basic block already has a terminator",
+      ));
+    }
+    Result::Ok(())
   }
-  if at_end && ffi::raw_block_has_terminator(block) {
-    return Result::Err(Error::with_message(
-      ErrorKind::InvalidArgument,
-      "basic block already has a terminator",
-    ));
-  }
-  Result::Ok(())
-}
 
-/// Requires a live insertion block that does not already have a terminator.
-func ensure_terminator_position(
-  builder: ffi::LLVMBuilderRef,
-) -> Result<ffi::LLVMBasicBlockRef, Error> {
-  let block = ffi::raw_builder_insert_block(builder);
-  if block.is_null() {
-    return Result::Err(Error::with_message(
-      ErrorKind::InvalidArgument,
-      "builder has no insertion position",
-    ));
+  /// Requires a live insertion block that does not already have a terminator.
+  internal func ensure_terminator_position(
+    self: *Builder<'m, 'ctx>,
+  ) -> Result<ffi::LLVMBasicBlockRef, Error> {
+    match self.validate_position() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    let block = ffi::raw_builder_insert_block((*self).raw);
+    if block.is_null() {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "builder has no insertion position",
+      ));
+    }
+    if ffi::raw_block_has_terminator(block) {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "basic block already has a terminator",
+      ));
+    }
+    Result::Ok(block)
   }
-  if ffi::raw_block_has_terminator(block) {
-    return Result::Err(Error::with_message(
-      ErrorKind::InvalidArgument,
-      "basic block already has a terminator",
-    ));
-  }
-  Result::Ok(block)
 }

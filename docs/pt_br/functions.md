@@ -89,6 +89,36 @@ parâmetros são indexados a partir de zero.
 Os parâmetros começam sem nome (string vazia). `set_name("")` limpa o nome;
 nomes Unicode válidos são preservados pelo LLVM.
 
+## Propriedades de função
+
+Cada função expõe propriedades tipadas de valor global e propriedades
+específicas de função. Setters de enum rejeitam códigos desconhecidos antes de
+chamar o LLVM.
+
+| Método | Resultado | Significado |
+|--------|-----------|-------------|
+| `linkage()` / `set_linkage(value)` | `Result<Linkage, Error>` / `Result<(), Error>` | Linkage da função. |
+| `visibility()` / `set_visibility(value)` | `Result<Visibility, Error>` / `Result<(), Error>` | Visibilidade do símbolo. |
+| `dll_storage_class()` / `set_dll_storage_class(value)` | `Result<DLLStorageClass, Error>` / `Result<(), Error>` | Classe de armazenamento DLL. |
+| `unnamed_address()` / `set_unnamed_address(value)` | `Result<UnnamedAddr, Error>` / `Result<(), Error>` | Modo de endereço sem nome. |
+| `alignment()` / `set_alignment(bytes)` | `Result<u32, Error>` / `Result<(), Error>` | Alinhamento em bytes; zero limpa, não zero precisa ser potência de dois. |
+| `section()` / `set_section(name)` | `Result<String, Error>` / `Result<(), Error>` | Nome da seção; vazio limpa. |
+| `calling_convention()` / `set_calling_convention(value)` | `Result<CallingConv, Error>` / `Result<(), Error>` | Convenção de chamada. |
+| `gc_name()` / `set_gc_name(name)` | `Result<String, Error>` / `Result<(), Error>` | Nome da estratégia de GC; vazio limpa. |
+| `personality()` / `set_personality(function)` / `clear_personality()` | `Result<Option<FunctionValue>, Error>` / `Result<(), Error>` | Função de personalidade. |
+| `comdat()` / `set_comdat(comdat)` / `clear_comdat()` | `Result<Option<Comdat>, Error>` / `Result<(), Error>` | Comdat anexado. |
+| `to_value()` | `Result<Value, Error>` | Visão genérica de valor. |
+
+Uma declaração não pode receber personalidade: `set_personality` retorna
+`ErrorKind::InvalidArgument` com `function declaration cannot have a
+personality`. Uma função de personalidade de outro módulo retorna
+`ErrorKind::WrongOwner` com `personality function belongs to a different LLVM
+module`; um comdat de outro módulo retorna `ErrorKind::WrongOwner` com
+`comdat belongs to a different LLVM module`. Alinhamentos inválidos retornam
+`ErrorKind::InvalidArgument` com `alignment must be a power of two or zero`;
+bytes NUL em nomes ou seções retornam `ErrorKind::NulInString`.
+`Parameter::to_value()` retorna o handle genérico de argumento.
+
 ## Tempo de vida e segurança
 
 Um `Function<'m, 'ctx>` ou `Parameter<'m, 'ctx>` carrega o empréstimo do módulo

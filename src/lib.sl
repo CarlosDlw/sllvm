@@ -23,10 +23,15 @@
 //!   writing its identifier, source filename, target triple, and data layout,
 //!   verifying its IR, and printing LLVM IR text;
 //! - [`Function`], [`Parameter`], and [`BasicBlock`] for declaring or defining
-//!   functions, inspecting parameters, and appending, naming, and looking up
-//!   basic blocks;
-//! - [`IntValue`], [`FunctionValue`], and [`InstructionValue`] for typed,
-//!   module-owned value handles;
+//!   functions, inspecting parameters, setting function properties, and
+//!   creating, inserting, moving, deleting, and querying basic blocks;
+//! - [`IntValue`], [`FunctionValue`], [`InstructionValue`], and [`Value`] for
+//!   typed and generic module-owned value handles;
+//! - [`GlobalVariable`], [`GlobalAlias`], [`GlobalIFunc`], and [`Comdat`] for
+//!   module globals, aliases, IFuncs, and comdats;
+//! - [`Linkage`], [`Visibility`], [`DLLStorageClass`], [`UnnamedAddr`],
+//!   [`CallingConv`], [`ThreadLocalMode`], and [`ComdatSelectionKind`] for
+//!   global-value and function enums;
 //! - [`ConstantValue`], [`ValueKind`], [`Opcode`], [`GEPNoWrapFlags`], and
 //!   [`RealConstant`] for scalar, string, aggregate, data-array, vector,
 //!   pointer-auth, size, and constant-expression constructors, queries, and
@@ -39,8 +44,8 @@
 //!   unreachable terminators, and insertion-point control.
 //!
 //! The package exposes the modules `error`, `support`, `targets`, `context`,
-//! `types`, `modules`, `functions`, `blocks`, `values`, `builder`, and
-//! `metadata`, and re-exports their principal items here.
+//! `types`, `modules`, `functions`, `blocks`, `values`, `builder`, `metadata`,
+//! `enums`, and `globals`, and re-exports their principal items here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -52,9 +57,21 @@ public use modules::Module;
 public use functions::Function;
 public use functions::Parameter;
 public use blocks::BasicBlock;
+public use enums::CallingConv;
+public use enums::ComdatSelectionKind;
+public use enums::DLLStorageClass;
+public use enums::Linkage;
+public use enums::ThreadLocalMode;
+public use enums::UnnamedAddr;
+public use enums::Visibility;
+public use globals::Comdat;
+public use globals::GlobalAlias;
+public use globals::GlobalIFunc;
+public use globals::GlobalVariable;
 public use values::IntValue;
 public use values::FunctionValue;
 public use values::InstructionValue;
+public use values::Value;
 public use values::ConstantValue;
 public use values::ValueKind;
 public use values::Opcode;

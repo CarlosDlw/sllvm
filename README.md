@@ -14,9 +14,10 @@ mutable global state.
 
 ## Status
 
-The phase 0 foundation, the core IR slice of phase 1, and phase 2 (types,
-constants, constant expressions, inline assembly, block addresses, and
-metadata values) are implemented and tested. Current public capabilities:
+The phase 0 foundation, the core IR slice of phase 1, phase 2, and phase 3
+slice 3a (enums, function properties, globals, aliases, IFuncs, comdats,
+block editing, and the generic `Value` handle) are implemented and tested.
+Current public capabilities:
 
 - `Error` and `ErrorKind` for typed, fallible operations with LLVM messages;
 - LLVM version checks and idempotent target-registry initialization;
@@ -28,8 +29,18 @@ metadata values) are implemented and tested. Current public capabilities:
   classification, struct, and target-extension queries;
 - `Module` ownership, metadata, validated data layout, IR verification, and
   IR text printing;
-- `Function`, `Parameter`, and `BasicBlock` declarations, lookups, naming, and
-  basic-block creation;
+- `Function`, `Parameter`, and `BasicBlock` declarations, lookups, naming,
+  basic-block creation, insertion, movement, validated deletion, neighbor and
+  terminator queries, predecessors, instruction iteration, and function
+  properties (linkage, visibility, DLL storage, unnamed address, calling
+  convention, alignment, section, GC name, personality, and comdat);
+- typed property enums `Linkage`, `Visibility`, `DLLStorageClass`,
+  `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, and `ComdatSelectionKind`;
+- `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat` creation,
+  lookup, iteration, properties, initializers, thread-local modes, validated
+  deletion, and module epochs that reject stale handles;
+- `Value` as a universal module value handle with kind, type, name, printing,
+  constant checks, typed conversions, and `Module::value_of_constant`;
 - `IntValue`, `FunctionValue`, and `InstructionValue` typed value handles;
 - `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, and `RealConstant`
   for scalar, string, aggregate, data-array, vector, pointer-auth, size, and
@@ -41,7 +52,7 @@ metadata values) are implemented and tested. Current public capabilities:
 - `Builder` for insertion positions, integer constants, integer arithmetic,
   direct and vararg calls, branches, returns, and unreachable terminators.
 
-Not yet implemented: globals, the remaining builder instruction families,
+Not yet implemented: attributes and the remaining builder instruction families,
 optimization passes, target machines and code generation, full metadata and
 debug information, IR parsing and bitcode, module linking, and JIT execution.
 
@@ -79,7 +90,8 @@ returns `i32 42`.
 - [Documentação em português do Brasil](docs/pt_br/README.md)
 
 Guides cover the context, types, constants and constant expressions, modules,
-functions, basic blocks, typed values, and builder in both languages.
+functions, globals and property enums, basic blocks, typed values, generic
+`Value`, and builder in both languages.
 
 ## Project layout
 
