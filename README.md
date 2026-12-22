@@ -1,0 +1,97 @@
+# sllvm
+
+sllvm is a safe Seal wrapper for the LLVM C API. It lets Seal programs build
+LLVM IR through an idiomatic public API: modules, types, functions, basic
+blocks, typed values, and an instruction builder.
+
+The public API is pure, safe Seal. It uses regions, `Result` errors, borrowed
+`Copy` handles, and owning values with `Drop`. Raw pointers, C handles, C
+strings, and `unsafe` blocks stay inside the private FFI layer. Callers never
+write `unsafe` or touch LLVM's C ABI.
+
+The library targets LLVM 23.1 and is confined to one thread. It keeps no
+mutable global state.
+
+## Status
+
+The phase 0 foundation and the core IR slice of phase 1 are implemented and
+tested. Current public capabilities:
+
+- `Error` and `ErrorKind` for typed, fallible operations with LLVM messages;
+- LLVM version checks and idempotent target-registry initialization;
+- `Context` ownership with options and opt-in diagnostic capture;
+- `Type` handles and basic type constructors for integers, floating types,
+  pointers, functions, structs, arrays, and fixed vectors;
+- `Module` ownership, metadata, validated data layout, IR verification, and
+  IR text printing;
+- `Function`, `Parameter`, and `BasicBlock` declarations, lookups, naming, and
+  basic-block creation;
+- `IntValue`, `FunctionValue`, and `InstructionValue` typed value handles;
+- `Builder` for insertion positions, integer constants, integer arithmetic,
+  direct and vararg calls, branches, returns, and unreachable terminators.
+
+Not yet implemented: globals, the complete constant families, comparisons,
+casts, memory instructions, aggregate operations, optimization passes, target
+machines and code generation, metadata and debug information, IR parsing and
+bitcode, module linking, and JIT execution.
+
+## Example
+
+```seal
+use sllvm::Builder;
+use sllvm::Context;
+use sllvm::Error;
+use sllvm::Module;
+use sllvm::Type;
+
+func build_answer(context: *Context) -> Result<(), Error> {
+  let module = Module::new(context, "answer")?;
+  let i32_type = context.int32_type()?;
+  let params: [Type; 0] = [];
+  let function_type = context.function_type(i32_type, &params[..], false)?;
+  let function = module.add_function("answer", function_type)?;
+  let entry = function.append_basic_block("entry")?;
+  let mut builder = Builder::new(&module)?;
+  builder.position_at_end(entry)?;
+  let forty_two = builder.int_constant(i32_type, 42)?;
+  builder.build_ret(forty_two)?;
+  module.verify()?;
+  Result::Ok(())
+}
+```
+
+The module verifies and contains a function named `answer` whose entry block
+returns `i32 42`.
+
+## Documentation
+
+- [English documentation](docs/en/README.md)
+- [Documentação em português do Brasil](docs/pt_br/README.md)
+
+Guides cover the context, types, modules, functions, basic blocks, typed
+values, and builder in both languages.
+
+## Project layout
+
+| Path | Contents |
+|------|----------|
+| `src/` | Public Seal modules and the private `ffi` layer. |
+| `src/ffi/` | LLVM C declarations, opaque handles, conversions, and safe FFI wrappers. |
+| `tests/` | Consumer integration tests for the public API. |
+| `docs/en/` | User documentation in English. |
+| `docs/pt_br/` | User documentation in Brazilian Portuguese. |
+
+## Design contract
+
+- The public API contains no raw pointers, C scalar types, opaque LLVM handles,
+  or `unsafe`.
+- Seal regions tie handles to their owning context or module.
+- Owned LLVM objects implement `Drop`; borrowed handles are `Copy` and never
+  free LLVM memory.
+- Every fallible operation returns `Result<T, Error>` with a stable error kind
+  and, when available, a copied LLVM diagnostic message.
+- Invalid arguments, cross-context or cross-module misuse, NUL names, and
+  invalid IR are rejected before LLVM can reach an assertion or undefined
+  behavior.
+- All `extern "c"` declarations, raw pointer conversions, and `unsafe` blocks
+  live in the private FFI layer.
