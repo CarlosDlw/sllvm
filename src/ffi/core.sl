@@ -14,6 +14,11 @@ extern "c" {
   // llvm-c/Core.h
   func LLVMContextCreate() -> LLVMContextRef;
   func LLVMContextDispose(context: LLVMContextRef);
+  func LLVMGetSyncScopeID(
+    context: LLVMContextRef,
+    name: *raw c_char,
+    length: size_t,
+  ) -> c_uint;
   func LLVMContextSetDiagnosticHandler(
     context: LLVMContextRef,
     handler: LLVMDiagnosticHandler,

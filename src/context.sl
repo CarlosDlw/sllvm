@@ -271,6 +271,16 @@ impl Context {
     Result::Ok(context)
   }
 
+  /// Maps a synchronization scope name to its id in this context.
+  ///
+  /// The empty name selects the system scope (id 1), `singlethread` selects
+  /// the single-thread scope (id 0), and target-specific names such as
+  /// `agent` register and return a context-local id. An interior zero byte
+  /// returns `ErrorKind::NulInString`.
+  public func sync_scope_id(self: *Context, name: *str) -> Result<u32, Error> {
+    ffi::raw_get_sync_scope_id((*self).raw, name)
+  }
+
   /// Sets whether the context discards value names.
   ///
   /// Discarding names saves memory and runtime; only global value names stay

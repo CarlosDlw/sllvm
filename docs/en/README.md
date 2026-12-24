@@ -53,9 +53,10 @@ floating-point values and arithmetic, comparisons, all standard casts and
   validated deletion, and stale-handle rejection after deletion;
 - `Value` as a universal module-owned value handle with kind, type, name,
   printing, constant checks, typed conversions, and `Module::value_of_constant`;
-- `IntValue`, `FloatValue`, `FunctionValue`, and `InstructionValue` for typed,
-  module-owned value handles with type, name, identity, and integer/float-view
-  queries;
+- `IntValue`, `FloatValue`, `FunctionValue`, `PointerValue`, `StructValue`,
+  `ArrayValue`, `VectorValue`, and `InstructionValue` for typed, module-owned
+  value handles with type, name, identity, typed views, and instruction
+  utilities;
 - `Attribute`, `AttributeKind`, `AttributeLocation`, and `EnumAttribute` for
   context-owned enum and string attributes, the full LLVM 23.1 enum attribute
   catalog, and validated CRUD at function, parameter, return, and call-site
@@ -72,9 +73,11 @@ floating-point values and arithmetic, comparisons, all standard casts and
   positions, creating integer and floating-point constants, building integer
   arithmetic and bitwise operations with `nsw`/`nuw`/`exact` flags,
   floating-point arithmetic with fast-math flags, integer and floating-point
-  comparisons, casts, `freeze`, calls, and all terminators including `switch`,
-  `indirectbr`, `invoke`, `landingpad`, `resume`, and `callbr`, validating
-  ownership, operand types, and terminator rules before calling LLVM;
+  comparisons, casts, `freeze`, memory and atomic operations with options,
+  GEP, memory intrinsics, aggregate and vector operations, direct/indirect
+  calls, and all terminators including `switch`, `indirectbr`, `invoke`,
+  `landingpad`, `resume`, and `callbr`, validating ownership, operand types,
+  options, and terminator rules before calling LLVM;
 - the default package feature `llvm_23_1`, which selects the LLVM 23.1 C API
   declarations.
 
@@ -82,8 +85,8 @@ Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
 `sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
 `sllvm::blocks`, `sllvm::values`, `sllvm::builder`, `sllvm::metadata`,
 `sllvm::enums`, `sllvm::globals`, and `sllvm::attributes`. The internal `ffi`
-layer is not exposed. Later target-machine, pass, full debug, and remaining
-builder APIs are not implemented yet; [architecture.md](architecture.md)
+layer is not exposed. Later target-machine, pass, and full debug APIs are not
+implemented yet; [architecture.md](architecture.md)
 explains the layer and safety model they build on.
 
 ## Requirements
@@ -114,13 +117,13 @@ $ seal doc --project . --format json
 | `src/types.sl` | `Type` borrowed handles; `src/types/scalars.sl`, `src/types/special.sl`, and `src/types/compound.sl` hold the `Context` constructors; `src/types/structs.sl` holds named lookup, struct queries, and body updates; `src/types/target_ext.sl` holds target-extension construction and queries; `src/types/kind.sl` holds `TypeKind`; `src/types/queries.sl` holds classification and structure queries. |
 | `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing. |
 | `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, lookups, parameter access; `src/functions/properties.sl` adds function properties. |
-| `src/enums.sl` | Property enums (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`) and comparison predicates (`IntPredicate`, `RealPredicate`) with code/name helpers and unknown-code preservation. |
+| `src/enums.sl` | Property enums (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`), comparison predicates (`IntPredicate`, `RealPredicate`), and atomic/tail-call enums (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`) with code/name helpers and unknown-code preservation. |
 | `src/attributes.sl` | `Attribute`, `AttributeKind`, `AttributeLocation`, and attribute CRUD; `src/attributes/catalog.sl` holds `EnumAttribute`; `src/attributes/attribute.sl` holds creation and queries; `src/attributes/editing.sl` holds validated function, parameter, and call-site editing. |
 | `src/globals.sl` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat`; `src/globals/` holds creation, lookup, properties, initializers, deletion, and conversions. |
 | `src/blocks.sl` | Borrowed `BasicBlock` handles and queries; `src/blocks/editing.sl` adds insertion, movement, and validated deletion; `src/blocks/queries.sl` adds neighbors, terminators, predecessors, and instruction iteration. |
-| `src/values.sl` | Borrowed typed value handles `IntValue`, `FloatValue`, and `FunctionValue`; `src/values/value.sl` adds universal `Value`; `src/values/instruction.sl` adds `InstructionValue`; `src/values/kind.sl`, `opcode.sl`, `constant_types.sl`, `constant.sl`, `constants.sl`, `constant_expressions.sl`, `inline_asm.sl`, and `block_address.sl` add constants, expressions, inline assembly, and block addresses. |
+| `src/values.sl` | Borrowed typed value handles `IntValue`, `FloatValue`, and `FunctionValue`; `src/values/value.sl` adds universal `Value`; `src/values/instruction.sl` adds `InstructionValue`; `src/values/pointer.sl`, `aggregate_values.sl`, `typed_support.sl`, and `instruction_editing.sl` add pointer/aggregate handles, conversions, staleness checks, and instruction utilities; `src/values/kind.sl`, `opcode.sl`, `constant_types.sl`, `constant.sl`, `constants.sl`, `constant_expressions.sl`, `inline_asm.sl`, and `block_address.sl` add constants, expressions, inline assembly, and block addresses. |
 | `src/metadata.sl` | `Metadata` and `MetadataValue` handles, strings, nodes, and ownership checks. |
-| `src/builder.sl` | Owning `Builder` positions, epoch-validated positions, and lifecycle; `src/builder/instructions.sl` adds constants, calls, and basic terminators; `src/builder/arithmetic.sl` and `integer_flags.sl` add integer arithmetic and flags; `bitwise.sl`, `floating.sl`, `comparisons.sl`, `casts.sl`, `casts_pointer.sl`, and `terminators.sl` add bitwise, floating-point, comparison, cast, and extended terminator builders; `flags.sl` adds flag value types. |
+| `src/builder.sl` | Owning `Builder` positions, epoch-validated positions, and lifecycle; `src/builder/instructions.sl` adds constants, calls, and basic terminators; `src/builder/arithmetic.sl` and `integer_flags.sl` add integer arithmetic and flags; `bitwise.sl`, `floating.sl`, `comparisons.sl`, `casts.sl`, `casts_pointer.sl`, and `terminators.sl` add bitwise, floating-point, comparison, cast, and extended terminator builders; `memory.sl`, `memory_options.sl`, `gep.sl`, `atomic.sl`, `intrinsics.sl`, `aggregate.sl`, `calls.sl`, and `operand_checks.sl` add memory, GEP, atomic, intrinsic, aggregate/vector, and value-based call builders; `flags.sl` adds flag value types. |
 | `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/global/enum/block/value/builder wrappers, epochs, and FFI unit tests. |
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
 | `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
@@ -149,6 +152,11 @@ $ seal doc --project . --format json
 | `tests/builder_flags_comparisons.sl` | Consumer integration tests for integer flags, bitwise operations, floating-point arithmetic and fast-math flags, and comparisons. |
 | `tests/builder_casts.sl` | Consumer integration tests for integer, floating-point, pointer, address-space casts, `freeze`, and validation errors. |
 | `tests/builder_terminators.sl` | Consumer integration tests for `switch`, `indirectbr`, `invoke`, `landingpad`, `resume`, and `callbr` terminators and validation errors. |
+| `tests/builder_memory.sl` | Consumer integration tests for alloca, malloc/free, loads/stores with options, global strings, memory intrinsics, sync scopes, and validation errors. |
+| `tests/builder_gep_atomics.sl` | Consumer integration tests for GEP builders/flags, struct GEP, fences, atomic RMW, cmpxchg options, and validation errors. |
+| `tests/builder_aggregates.sl` | Consumer integration tests for PHI/select/va_arg, vector and aggregate operations, typed value handles, and staleness. |
+| `tests/builder_calls.sl` | Consumer integration tests for value-based direct/indirect calls, invokes, callbr, and validation errors. |
+| `tests/builder_instruction_utils.sl` | Consumer integration tests for opcodes, parents, sibling navigation, terminators, tail-call kinds, RAUW, erasure, and staleness. |
 | `docs/en/` | User documentation in English. |
 | `docs/pt_br/` | User documentation in Brazilian Portuguese. |
 
@@ -168,7 +176,8 @@ rules. [attributes.md](attributes.md) documents attributes, the enum catalog,
 and validated function, parameter, return, and call-site editing.
 [builder.md](builder.md) documents builder positions, constants, integer and
 floating-point arithmetic, flags, bitwise operations, comparisons, casts,
-calls, terminators, and validation errors. [constants.md](constants.md)
+memory operations, GEP, atomics, memory intrinsics, aggregates and vectors,
+generic calls, terminators, instruction utilities, and validation errors. [constants.md](constants.md)
 documents constants, constant expressions, inline assembly, block addresses,
 metadata values, and their validation rules. The private FFI layer is never part
 of the public API.

@@ -301,6 +301,232 @@ current function with the same errors as `build_ret`: mismatched types return
 `return value type does not match function return type` and a void function
 returns `function return type is void; use build_ret_void`.
 
+## Memory operations
+
+| Method | Result | LLVM instruction |
+|--------|--------|------------------|
+| `builder.build_alloca(allocated_type, name)` | `PointerValue` | `alloca` |
+| `builder.build_array_alloca(allocated_type, count, name)` | `PointerValue` | `alloca` with dynamic count |
+| `builder.build_malloc(allocated_type, name)` | `PointerValue` | `malloc` call |
+| `builder.build_array_malloc(allocated_type, count, name)` | `PointerValue` | scaled allocation call |
+| `builder.build_free(pointer)` | `InstructionValue` | `free` call |
+| `builder.build_load(load_type, pointer, name)` | `InstructionValue` | non-atomic `load` |
+| `builder.build_load_with_options(load_type, pointer, options, name)` | `InstructionValue` | configured `load` |
+| `builder.build_store(value, pointer)` | `InstructionValue` | non-atomic `store` |
+| `builder.build_store_with_options(value, pointer, options)` | `InstructionValue` | configured `store` |
+| `builder.build_global_string(text, name)` | `GlobalVariable` | private module string |
+
+Allocation types must be sized first-class types in the builder's context.
+Array counts must be integer values in the builder's module; `build_array_alloca`
+and `build_array_malloc` require a scalar integer count, and pointer operands
+must be scalar pointers. `build_global_string` appends the NUL terminator and
+rejects an interior zero byte in either string with
+`ErrorKind::NulInString` before LLVM is called.
+
+`LoadOptions` and `StoreOptions` are `Copy`, `Clone`, `PartialEq`, and `Eq`
+structs with public fields `is_volatile`, `ordering`, `alignment`, and
+`sync_scope`. `LoadOptions::new()` and `StoreOptions::new()` return
+`is_volatile = false`, `ordering = AtomicOrdering::NotAtomic`, `alignment = 0`,
+and `sync_scope = 1` (the system scope). Validation runs before LLVM:
+
+- `load` ordering accepts `NotAtomic`, `Unordered`, `Monotonic`, `Acquire`, and
+  `SequentiallyConsistent`; other codes return `ErrorKind::InvalidArgument`
+  with `load ordering must be not atomic, unordered, monotonic, acquire, or
+  sequentially consistent`.
+- `store` ordering accepts `NotAtomic`, `Unordered`, `Monotonic`, `Release`, and
+  `SequentiallyConsistent`; other codes return `ErrorKind::InvalidArgument`
+  with `store ordering must be not atomic, unordered, monotonic, release, or
+  sequentially consistent`.
+- `alignment` zero leaves alignment unspecified; any non-zero alignment must be
+  a power of two, otherwise `ErrorKind::InvalidArgument` with
+  `alignment must be zero or a power of two`.
+- A `sync_scope` other than `1` requires an atomic ordering, otherwise
+  `ErrorKind::InvalidArgument` with `atomic sync scope requires an atomic
+  ordering`. `sync_scope` 0 selects the single-thread scope; custom ids come
+  from `Context::sync_scope_id(name)`.
+- The load type must be sized first-class (`load type must be a sized
+  first-class type`) and the stored value must be sized first-class (`store
+  value must be a sized first-class type`).
+- Pointer operands are validated for module ownership (`value belongs to a
+  different LLVM module`) and scalar pointer type (`value is not a pointer`).
+
+The non-option methods use `LoadOptions::new()` and `StoreOptions::new()`.
+A named load returns an `InstructionValue`; convert it with `as_pointer_value`,
+`as_struct_value`, `as_array_value`, `as_vector_value`, or `as_int_value`.
+
+## Global address calculation (GEP)
+
+| Method | Result |
+|--------|--------|
+| `builder.build_gep(source_type, pointer, indices, name)` | `Value` |
+| `builder.build_in_bounds_gep(source_type, pointer, indices, name)` | `Value` |
+| `builder.build_gep_with_flags(source_type, pointer, indices, flags, name)` | `Value` |
+| `builder.build_struct_gep(struct_type, pointer, index, name)` | `PointerValue` |
+
+`source_type` must be sized and in the builder's context; `pointer` must be a
+scalar pointer or pointer vector in the builder's module; `indices` is a slice
+of `Value` integer or integer-vector indices. Vector index shapes must match
+and match the base vector shape. A struct index must be an `i32` integer
+constant within the struct's field count. `build_gep_with_flags` accepts a
+`GEPNoWrapFlags` value (`in_bounds()`, `nusw()`, `nuw()`, unions, or
+`from_bits`). `build_struct_gep` validates `struct_type` (`struct GEP type must
+be a struct type`), scalar pointer ownership, index range (`GEP struct index
+is out of range`), and returns a `PointerValue`.
+
+GEP validation errors include `GEP source type must be a sized type`, `GEP
+base must be a pointer or pointer vector`, `GEP cannot index into a
+non-aggregate type`, `GEP cannot index into an unsized element type`, `GEP
+struct index must be an i32 integer constant`, `GEP struct index is out of
+range`, `too many GEP indices`, `value belongs to a different LLVM module`, and
+`type belongs to a different LLVM context`.
+
+## Atomic operations
+
+`AtomicOrdering` mirrors the LLVM 23.1 codes: `NotAtomic` (0), `Unordered`
+(1), `Monotonic` (2), `Acquire` (4), `Release` (5), `AcquireRelease` (6),
+`SequentiallyConsistent` (7), and `Unknown(u32)`. `AtomicRMWBinOp` mirrors the
+LLVM 23.1 codes 0 through 22: `Xchg`, `Add`, `Sub`, `And`, `Nand`, `Or`, `Xor`,
+`Max`, `Min`, `UMax`, `UMin`, `FAdd`, `FSub`, `FMax`, `FMin`, `UIncWrap`,
+`UDecWrap`, `USubCond`, `USubSat`, `FMaximum`, `FMinimum`, `FMaximumNum`,
+`FMinimumNum`, and `Unknown(u32)`. Both enums expose `code()`, `name()`, and
+`Unknown(u32)` preservation; `to_llvm_code` rejects unknown codes before LLVM.
+
+| Method | Result | LLVM instruction |
+|--------|--------|------------------|
+| `builder.build_fence(ordering, sync_scope, name)` | `InstructionValue` | `fence` |
+| `builder.build_atomic_rmw(operation, pointer, value, ordering, sync_scope, name)` | `InstructionValue` | `atomicrmw` |
+| `builder.build_atomic_cmpxchg(pointer, expected, replacement, success_ordering, failure_ordering, options, name)` | `InstructionValue` | `atomic cmpxchg` |
+
+`build_fence` requires acquire, release, acquire-release, or sequentially
+consistent ordering (`fence ordering must be acquire, release, acquire-release,
+ or sequentially consistent`) and an empty name (`void fence cannot have a
+name`).
+
+`build_atomic_rmw` requires a monotonic or stronger ordering; `NotAtomic`
+returns `atomicrmw ordering cannot be not atomic` and `Unordered` returns
+`atomicrmw ordering cannot be unordered`. `Xchg` accepts integer,
+floating-point, or pointer values; floating-point operations require a
+floating-point value; all other operations require an integer value. Errors
+are `atomicrmw xchg value must be an integer, floating-point, or pointer
+value`, `floating-point atomicrmw requires a floating-point value`, and
+`integer atomicrmw requires an integer value`. The pointer must be a scalar
+pointer.
+
+`build_atomic_cmpxchg` validates success ordering (monotonic, acquire, release,
+acquire-release, or sequentially consistent), failure ordering (monotonic,
+acquire, or sequentially consistent; release and acquire-release are rejected,
+and failure cannot be stronger than success), equal integer or pointer types
+for `expected` and `replacement`, and scalar pointer ownership. Errors include
+`cmpxchg success ordering must be monotonic, acquire, release, acquire-release,
+ or sequentially consistent`, `cmpxchg failure ordering cannot be release or
+acquire-release`, `cmpxchg failure ordering must be monotonic, acquire, or
+sequentially consistent`, `cmpxchg failure ordering cannot be stronger than
+success ordering`, `cmpxchg values must be integers or pointers`, and
+`cmpxchg replacement type does not match expected type`. `AtomicCmpXchgOptions`
+has public fields `weak` and `sync_scope`; `new()` returns `weak = false` and
+`sync_scope = 1`. `weak = true` emits a weak compare-exchange. Non-empty names
+are NUL-validated before LLVM and applied after construction.
+
+## Memory intrinsics
+
+| Method | Result |
+|--------|--------|
+| `builder.build_memset(pointer, value, length, alignment)` | `InstructionValue` |
+| `builder.build_memcpy(destination, destination_alignment, source, source_alignment, size)` | `InstructionValue` |
+| `builder.build_memmove(destination, destination_alignment, source, source_alignment, size)` | `InstructionValue` |
+
+These build `llvm.memset`, `llvm.memcpy`, and `llvm.memmove` calls. Pointers
+must be scalar pointers in the builder's module; `value` must be an `i8`
+integer (`memset value must be an i8 integer`); lengths must be integer values
+(`memory intrinsic length must be an integer`); and alignments must be zero or
+powers of two (`alignment must be zero or a power of two`). Alignment zero
+omits the explicit alignment. `build_memcpy` and `build_memmove` use their
+respective LLVM intrinsics; validation matches between them.
+
+## Aggregate and vector operations
+
+| Method | Result | LLVM instruction |
+|--------|--------|------------------|
+| `builder.build_phi(result_type, name)` | `InstructionValue` | empty `phi` |
+| `builder.build_select(condition, then_value, else_value, name)` | `InstructionValue` | `select` |
+| `builder.build_va_arg(list, result_type, name)` | `InstructionValue` | `va_arg` |
+| `builder.build_extract_element(vector, index, name)` | `InstructionValue` | `extractelement` |
+| `builder.build_insert_element(vector, element, index, name)` | `InstructionValue` | `insertelement` |
+| `builder.build_shuffle_vector(vector_a, vector_b, mask, name)` | `InstructionValue` | `shufflevector` |
+| `builder.build_extract_value(aggregate, index, name)` | `InstructionValue` | `extractvalue` |
+| `builder.build_insert_value(aggregate, element, index, name)` | `InstructionValue` | `insertvalue` |
+
+`build_phi` creates an empty PHI node of a sized first-class type; add incoming
+entries with `InstructionValue::add_phi_incoming(phi, value, block)`. Incoming
+entries must be in the same function, match the PHI type, and name distinct
+blocks; errors are `phi type must be a sized first-class type`, `phi incoming
+block must be in the same function`, `phi incoming value type does not match
+phi type`, and `phi already has an incoming entry for this block`.
+
+`build_select` requires an `i1` scalar or vector-of-`i1` condition; the two
+values must have the same first-class non-void type. Vector conditions require
+matching vector shapes. Errors are `select condition must be i1 or a vector of
+i1`, `select condition vector shape must match value shape`, `select values
+must be first-class non-void values`, and `select values must have the same
+type`.
+
+`build_va_arg` reads a sized first-class type from a scalar pointer list, and
+the current function must be variadic; otherwise it returns
+`va_arg requires a variadic function`. `build_extract_element` and
+`build_insert_element` require a vector operand and a scalar integer index;
+`build_insert_element` also validates the element type against the vector's
+element type. Errors include `extractelement operand must be a vector`,
+`extractelement index must be a scalar integer`, `insertelement operand must
+be a vector`, `insertelement index must be a scalar integer`, and
+`insertelement element type does not match vector element type`.
+
+`build_shuffle_vector` requires two vectors of the same vector type and a
+constant `i32` vector mask whose scalability matches the inputs. Errors include
+`shufflevector operands must be vectors`, `shufflevector operands must have the
+same vector type`, `shufflevector mask must be a constant i32 vector`, and
+`shufflevector mask scalability must match the operands`. Provide a constant
+mask through `ConstantValue::to_value(&module)`.
+
+`build_extract_value` and `build_insert_value` operate on the first-level
+index of a struct or array value. The aggregate must be a struct or array,
+the index must be below the first-level element count, and insert values must
+match the indexed element type. Errors are `aggregate operand must be a struct
+or array`, `aggregate index is out of range`, and `insertvalue element type
+does not match aggregate element type`.
+
+## Generic calls and indirect control transfer
+
+| Method | Result |
+|--------|--------|
+| `builder.build_call_with_values(function, arguments, name)` | `InstructionValue` |
+| `builder.build_indirect_call(function_type, callee, arguments, name)` | `InstructionValue` |
+| `builder.build_invoke_with_values(function, arguments, then_block, catch_block, name)` | `InstructionValue` |
+| `builder.build_indirect_invoke(function_type, callee, arguments, then_block, catch_block, name)` | `InstructionValue` |
+| `builder.build_callbr_with_values(function, arguments, default_destination, indirect_destinations, name)` | `InstructionValue` |
+| `builder.build_callbr_inline_asm_with_values(callee, arguments, default_destination, indirect_destinations, name)` | `InstructionValue` |
+
+These build calls with arbitrary first-class `Value` arguments, including
+pointers, structs, arrays, vectors, floating-point values, and integers.
+Arguments must belong to the builder's module and count/type-check against the
+function signature; errors match `build_call` (`call argument count does not
+match function signature`, `call argument N type does not match function
+parameter type`, `value belongs to a different LLVM module`, and `call
+argument must be a first-class value`).
+
+`build_indirect_call` and `build_indirect_invoke` take a function `Type` in the
+builder's context and a scalar pointer `Value` callee. Errors are `indirect
+call requires a function type`, `indirect call callee must be a pointer value`,
+`type belongs to a different LLVM context`, and `value belongs to a different
+LLVM module`.
+
+The value-based `invoke` and `callbr` forms validate `then_block`,
+`catch_block`, and indirect destinations exactly like their `build_invoke` and
+`build_callbr` counterparts: destinations must be distinct blocks in the
+current function, `invoke then and catch destinations must be different`,
+`callbr requires at least one indirect destination`, `callbr destinations must
+be distinct`, and `callbr callee must be inline assembly or an LLVM intrinsic`.
+The inline-assembly form also requires a label constraint (`!`).
+
 ## Example
 
 ```seal

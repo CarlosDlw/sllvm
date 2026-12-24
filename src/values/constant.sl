@@ -12,6 +12,7 @@ module values;
 use context::Context;
 use error::Error;
 use error::ErrorKind;
+use modules::Module;
 use std::result::Result;
 use std::string::String;
 use std::vec::Vec;
@@ -87,6 +88,24 @@ impl<'ctx> ConstantValue<'ctx> {
   /// Returns the context that owns this constant.
   public func context(self: *ConstantValue<'ctx>) -> *'ctx Context {
     (*self).context
+  }
+
+  /// Wraps this constant as a module-bound [`Value`] handle.
+  ///
+  /// The module must belong to the constant's context; a foreign context
+  /// returns `ErrorKind::WrongOwner` with
+  /// `constant belongs to a different LLVM context`.
+  public func to_value<'m>(
+    self: *ConstantValue<'ctx>,
+    module: *'m Module<'ctx>,
+  ) -> Result<Value<'m, 'ctx>, Error> {
+    if module.raw_context() as usize != (*self).context.raw_handle() as usize {
+      return Result::Err(Error::with_message(
+        ErrorKind::WrongOwner,
+        "constant belongs to a different LLVM context",
+      ));
+    }
+    Value::from_raw((*self).raw, module, (*self).context)
   }
 
   /// Reports whether both handles name the same LLVM constant.

@@ -88,6 +88,18 @@ UTF-8 válido, o diagnóstico guardado registra o erro explícito de conversão
 entra em pânico através da fronteira C: falhas de alocação incrementam o
 contador de descartados e deixam o contexto utilizável.
 
+## Escopos de sincronização
+
+`context.sync_scope_id(name)` mapeia um nome de escopo de sincronização para
+seu id numérico local ao contexto e retorna `Result<u32, Error>`. O nome vazio
+seleciona o escopo de sistema (id 1), `singlethread` seleciona o escopo de
+thread única (id 0), e um nome específico de alvo como `agent` registra e
+retorna um id local ao contexto acima de 1. Passe o id retornado para
+`LoadOptions::sync_scope`, `StoreOptions::sync_scope`,
+`AtomicCmpXchgOptions::sync_scope`, `Builder::build_fence` ou
+`Builder::build_atomic_rmw`. Um byte zero interno retorna
+`ErrorKind::NulInString` antes de chamar o LLVM.
+
 ## Ciclo de vida e segurança
 
 `Context` é dono da entidade do LLVM e implementa `Drop`. Descartá-lo remove

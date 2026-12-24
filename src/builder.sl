@@ -2,7 +2,8 @@
 //!
 //! [`Builder`] owns LLVM's builder object and borrows the module it edits.
 //! Dropping or mutably borrowing the module while a builder is live is a
-//! compile error. Insertion points, ownership, operand types, and terminator
+//! compile error. Insertion points, ownership, operand types, memory/atomic
+//! options, GEP shapes, aggregate indices, call signatures, and terminator
 //! rules are validated before LLVM is called; every public signature uses only
 //! safe Seal types.
 

@@ -106,6 +106,11 @@ Its files are:
 | `ffi/builder_compare.sl` | Raw integer and floating-point comparison wrappers. |
 | `ffi/builder_cast.sl` | Raw cast and `freeze` wrappers. |
 | `ffi/builder_terminators.sl` | Raw `switch`, `indirectbr`, `invoke`, `resume`, `landingpad`, and `callbr` wrappers. |
+| `ffi/builder_memory.sl` | Raw memory, allocation, load/store option, global-string, and memory-intrinsic wrappers. |
+| `ffi/builder_aggregate.sl` | Raw GEP, aggregate/vector, PHI, select, and va_arg wrappers. |
+| `ffi/builder_atomic.sl` | Raw fence, atomic RMW, cmpxchg, and sync-scope wrappers. |
+| `ffi/instruction_utils.sl` | Raw instruction inspection, PHI incoming, tail-call, erasure, and RAUW wrappers. |
+| `ffi/core_ops.sl` | Shared raw validation and naming helpers for 3c builders and typed handles. |
 | `ffi/tests.sl` | Unit tests for the private FFI layer. |
 | `ffi/context_tests.sl` | Unit tests for context FFI and the diagnostic sink. |
 | `ffi/types_tests.sl` | Unit tests for type FFI wrappers and validation helpers. |
@@ -122,6 +127,7 @@ Its files are:
 | `ffi/attributes_tests.sl` | Unit tests for raw attribute creation, queries, validation, and CRUD wrappers. |
 | `ffi/values_tests.sl` | Unit tests for value-kind and integer-constant FFI wrappers. |
 | `ffi/builder_tests.sl` | Unit tests for builder, signature, and block-parent FFI wrappers. |
+| `ffi/builder_operations_tests.sl` | Unit tests for 3c raw builder, sync-scope, aggregate, atomic, and instruction-utility wrappers. |
 
 Every `unsafe` block documents its invariant: non-null, live owner, initialized,
 and ABI-correct arguments.
@@ -130,21 +136,21 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataValue`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataValue`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
-| `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
+| `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `sync_scope_id`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
 | `types` | `Type` with `context`, `is_same`, `print_to_string`, `kind`, classification predicates, detailed queries, `set_struct_body`, struct queries, and target-extension queries; `TypeKind` with `name`, `label`, and formatted output; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, `vector_type`, `scalable_vector_type`, and `target_ext_type`, plus `named_type` lookup. |
 | `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, and `print_to_string`. |
 | `functions` | `Function` with `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count`, `param`, `to_value`, linkage/visibility/DLL/unnamed/alignment/section/calling-convention/GC/personality/comdat properties, and `Value` property access; `Parameter` with `name`, `set_name`, `param_type`, `is_same`, and `to_value`; `Module` methods `add_function`, `function_count`, `function_at`, and `named_function`. |
-| `enums` | `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `IntPredicate`, and `RealPredicate` with `code`, `name`, equality including `Unknown(u32)`, and `Format`. |
+| `enums` | `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, and `TailCallKind` with `code`, `name`, equality including `Unknown(u32)`, and `Format`. |
 | `attributes` | `Attribute`, `AttributeKind`, `AttributeLocation`, and `EnumAttribute`; context constructors; queries; and validated CRUD on functions, parameters, returns, and call sites. |
 | `globals` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat`; module creation, lookup, count/at iteration, address spaces, properties, initializers, thread-local/externally-initialized state, aliasee/resolver access, validated deletion, and `Value` conversions. |
 | `blocks` | `BasicBlock` with `name`, `set_name`, `is_same`, `to_value`, `function`, `next_block`, `previous_block`, `terminator`, `instruction_count`, `first_instruction`, `last_instruction`, `instruction_at`, `predecessor_count`, and `predecessor_at`; `Function` methods `basic_block_count`, `append_basic_block`, `insert_basic_block_before`, `insert_basic_block_after`, `last_basic_block`, `move_basic_block_before`, `move_basic_block_after`, `delete_basic_block`, `entry_block`, `basic_block_at`, and `named_basic_block`. |
-| `values` | `IntValue`, `FloatValue`, `FunctionValue`, `InstructionValue`, and universal `Value` handles; `ConstantValue`, `InlineAsmValue`, `BlockAddressValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, and `InlineAsmDialect`; `Context` constant constructors and `Function::block_address`; `Module::value_of_constant`. |
+| `values` | `IntValue`, `FloatValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, and universal `Value` handles; instruction inspection and editing utilities (`opcode`, `parent_block`, `next_instruction`, `previous_instruction`, `is_terminator`, `erase_from_parent`, `replace_all_uses_with`, PHI incoming helpers, `tail_call_kind`/`set_tail_call_kind`); `ConstantValue`, `InlineAsmValue`, `BlockAddressValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, and `InlineAsmDialect`; `ConstantValue::to_value`, context constant constructors, and `Function::block_address`; `Module::value_of_constant`. |
 | `metadata` | `Metadata` and `MetadataValue` handles; `Context::md_string`, `md_node`, and `metadata_as_value`. |
-| `builder` | `Builder` with `new`, `context`, `insertion_block`, `position_at_end`, `position_before`, `clear_insertion_point`, `int_constant`, `float_constant`, integer arithmetic and flags, bitwise operations, floating-point arithmetic and fast-math flags, `build_icmp`, `build_fcmp`, all cast builders and `build_freeze`, `build_call`, `build_ret`, `build_ret_void`, `build_ret_float`, `build_br`, `build_condbr`, `build_switch`, `build_indirectbr`, `build_invoke`, `build_landingpad`, `build_resume`, `build_callbr`, `build_callbr_inline_asm`, and `build_unreachable`; `FastMathFlags` and `IntegerArithmeticFlags`. |
+| `builder` | `Builder` with `new`, `context`, `insertion_block`, `position_at_end`, `position_before`, `clear_insertion_point`, `int_constant`, `float_constant`, integer arithmetic and flags, bitwise operations, floating-point arithmetic and fast-math flags, `build_icmp`, `build_fcmp`, all cast builders and `build_freeze`, `build_call`, `build_ret`, `build_ret_void`, `build_ret_float`, `build_br`, `build_condbr`, `build_switch`, `build_indirectbr`, `build_invoke`, `build_landingpad`, `build_resume`, `build_callbr`, `build_callbr_inline_asm`, `build_unreachable`, memory builders (`build_alloca`, `build_array_alloca`, `build_malloc`, `build_array_malloc`, `build_free`, `build_load`, `build_load_with_options`, `build_store`, `build_store_with_options`, `build_global_string`), GEP builders (`build_gep`, `build_in_bounds_gep`, `build_gep_with_flags`, `build_struct_gep`), atomic builders (`build_fence`, `build_atomic_rmw`, `build_atomic_cmpxchg`), memory intrinsics (`build_memset`, `build_memcpy`, `build_memmove`), aggregate/vector builders (`build_phi`, `build_select`, `build_va_arg`, `build_extract_element`, `build_insert_element`, `build_shuffle_vector`, `build_extract_value`, `build_insert_value`), value-based call builders (`build_call_with_values`, `build_indirect_call`, `build_invoke_with_values`, `build_indirect_invoke`, `build_callbr_with_values`, `build_callbr_inline_asm_with_values`); `FastMathFlags`, `IntegerArithmeticFlags`, `LoadOptions`, `StoreOptions`, and `AtomicCmpXchgOptions`. |
 
 `ErrorKind` implements `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>`, and
 `Format<Developer>`. `Error` implements `Format<Human>`,
@@ -437,7 +443,17 @@ values. Position methods use a mutable builder borrow.
 - `IntValue`, `FunctionValue`, and `InstructionValue` are `Copy` borrowed
   handles tied to the module. `set_name` rejects integer constants and
   non-empty names on void instructions before calling LLVM; `raw_set_value_name`
-  additionally checks the LLVM value kind for every caller.
+  additionally checks the LLVM value kind for every caller. `PointerValue`,
+  `StructValue`, `ArrayValue`, and `VectorValue` add pointer and aggregate
+  typed views across `Parameter`, `InstructionValue`, and `Value`, with the
+  same instruction-epoch staleness checks.
+- Memory, GEP, atomic, memory-intrinsic, aggregate/vector, and value-based
+  call builders validate types, ownership, option orderings, alignments,
+  sync-scope pairing, GEP index shapes, struct indices, PHI incoming entries,
+  and control-flow destinations before LLVM. `Context::sync_scope_id` maps
+  system, single-thread, and target-specific sync-scope names to context-local
+  ids. `InstructionValue` exposes inspection, PHI editing, tail-call kinds,
+  RAUW, and guarded erasure with epoch invalidation.
 
 The private `ffi/builder.sl`, `ffi/values.sl`, and `ffi/functions.sl` layers
 validate handles, contexts, and value kinds before LLVM and release nothing

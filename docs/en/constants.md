@@ -8,6 +8,9 @@ C handle, C scalar, or `unsafe`.
 
 - `ConstantValue<'ctx>` is a `Copy` borrowed handle to a context-owned LLVM
   constant. LLVM uniques and owns constants for the lifetime of the context.
+  `ConstantValue::to_value(module)` wraps it as a module-bound `Value`; a
+  module from another context returns `ErrorKind::WrongOwner` with `constant
+  belongs to a different LLVM context`.
 - `InlineAsmValue<'ctx>` is a `Copy` borrowed handle to a context-owned inline
   assembly value.
 - `BlockAddressValue<'m, 'ctx>` is a `Copy` borrowed handle tied to the module

@@ -1,6 +1,8 @@
 // Integration tests for the public LLVM enum wrappers: code, name, equality,
 // and rejection of unknown setter codes.
 
+use sllvm::AtomicOrdering;
+use sllvm::AtomicRMWBinOp;
 use sllvm::CallingConv;
 use sllvm::ComdatSelectionKind;
 use sllvm::Context;
@@ -10,6 +12,7 @@ use sllvm::ErrorKind;
 use sllvm::Function;
 use sllvm::Linkage;
 use sllvm::Module;
+use sllvm::TailCallKind;
 use sllvm::ThreadLocalMode;
 use sllvm::Type;
 use sllvm::UnnamedAddr;
@@ -218,6 +221,66 @@ func calling_conventions_match_llvm_codes() {
   assert_eq!(CallingConv::AMDGPU_ES.code(), 96u32);
   assert_eq!(CallingConv::Unknown(200u32).code(), 200u32);
   assert_eq!(CallingConv::Unknown(200u32).name(), "Unknown");
+}
+
+@test
+func atomic_and_tail_call_enums_cover_codes_names_and_equality() {
+  assert_eq!(AtomicOrdering::NotAtomic.code(), 0u32);
+  assert_eq!(AtomicOrdering::NotAtomic.name(), "NotAtomic");
+  assert_eq!(AtomicOrdering::Unordered.code(), 1u32);
+  assert_eq!(AtomicOrdering::Monotonic.code(), 2u32);
+  assert_eq!(AtomicOrdering::Acquire.code(), 4u32);
+  assert_eq!(AtomicOrdering::Release.code(), 5u32);
+  assert_eq!(AtomicOrdering::AcquireRelease.code(), 6u32);
+  assert_eq!(AtomicOrdering::SequentiallyConsistent.code(), 7u32);
+  assert_eq!(AtomicOrdering::SequentiallyConsistent.name(), "SequentiallyConsistent");
+  assert_eq!(AtomicOrdering::Unknown(3u32).code(), 3u32);
+  assert_eq!(AtomicOrdering::Unknown(3u32).name(), "Unknown");
+  assert(AtomicOrdering::Acquire == AtomicOrdering::Acquire);
+  assert(!(AtomicOrdering::Acquire == AtomicOrdering::Release));
+
+  assert_eq!(AtomicRMWBinOp::Xchg.code(), 0u32);
+  assert_eq!(AtomicRMWBinOp::Add.code(), 1u32);
+  assert_eq!(AtomicRMWBinOp::Sub.code(), 2u32);
+  assert_eq!(AtomicRMWBinOp::And.code(), 3u32);
+  assert_eq!(AtomicRMWBinOp::Nand.code(), 4u32);
+  assert_eq!(AtomicRMWBinOp::Or.code(), 5u32);
+  assert_eq!(AtomicRMWBinOp::Xor.code(), 6u32);
+  assert_eq!(AtomicRMWBinOp::Max.code(), 7u32);
+  assert_eq!(AtomicRMWBinOp::Min.code(), 8u32);
+  assert_eq!(AtomicRMWBinOp::UMax.code(), 9u32);
+  assert_eq!(AtomicRMWBinOp::UMin.code(), 10u32);
+  assert_eq!(AtomicRMWBinOp::FAdd.code(), 11u32);
+  assert_eq!(AtomicRMWBinOp::FSub.code(), 12u32);
+  assert_eq!(AtomicRMWBinOp::FMax.code(), 13u32);
+  assert_eq!(AtomicRMWBinOp::FMin.code(), 14u32);
+  assert_eq!(AtomicRMWBinOp::UIncWrap.code(), 15u32);
+  assert_eq!(AtomicRMWBinOp::UDecWrap.code(), 16u32);
+  assert_eq!(AtomicRMWBinOp::USubCond.code(), 17u32);
+  assert_eq!(AtomicRMWBinOp::USubSat.code(), 18u32);
+  assert_eq!(AtomicRMWBinOp::FMaximum.code(), 19u32);
+  assert_eq!(AtomicRMWBinOp::FMinimum.code(), 20u32);
+  assert_eq!(AtomicRMWBinOp::FMaximumNum.code(), 21u32);
+  assert_eq!(AtomicRMWBinOp::FMinimumNum.code(), 22u32);
+  assert_eq!(AtomicRMWBinOp::Xchg.name(), "Xchg");
+  assert_eq!(AtomicRMWBinOp::FMinimumNum.name(), "FMinimumNum");
+  assert_eq!(AtomicRMWBinOp::Unknown(23u32).code(), 23u32);
+  assert_eq!(AtomicRMWBinOp::Unknown(23u32).name(), "Unknown");
+  assert(AtomicRMWBinOp::Add == AtomicRMWBinOp::Add);
+  assert(!(AtomicRMWBinOp::Add == AtomicRMWBinOp::Sub));
+
+  assert_eq!(TailCallKind::None.code(), 0u32);
+  assert_eq!(TailCallKind::Tail.code(), 1u32);
+  assert_eq!(TailCallKind::MustTail.code(), 2u32);
+  assert_eq!(TailCallKind::NoTail.code(), 3u32);
+  assert_eq!(TailCallKind::None.name(), "None");
+  assert_eq!(TailCallKind::Tail.name(), "Tail");
+  assert_eq!(TailCallKind::MustTail.name(), "MustTail");
+  assert_eq!(TailCallKind::NoTail.name(), "NoTail");
+  assert_eq!(TailCallKind::Unknown(4u32).code(), 4u32);
+  assert_eq!(TailCallKind::Unknown(4u32).name(), "Unknown");
+  assert(TailCallKind::Tail == TailCallKind::Tail);
+  assert(!(TailCallKind::Tail == TailCallKind::NoTail));
 }
 
 @test

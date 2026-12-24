@@ -87,6 +87,17 @@ buffered diagnostic records the explicit conversion error
 panics across the C boundary: allocation failures increment the discarded
 counter and leave the context usable.
 
+## Synchronization scopes
+
+`context.sync_scope_id(name)` maps a synchronization scope name to its
+context-local numeric id and returns `Result<u32, Error>`. The empty name
+selects the system scope (id 1), `singlethread` selects the single-thread
+scope (id 0), and a target-specific name such as `agent` registers and returns
+a context-local id above 1. Pass the returned id to `LoadOptions::sync_scope`,
+`StoreOptions::sync_scope`, `AtomicCmpXchgOptions::sync_scope`,
+`Builder::build_fence`, or `Builder::build_atomic_rmw`. An interior zero byte
+returns `ErrorKind::NulInString` before LLVM is called.
+
 ## Lifecycle and safety
 
 `Context` owns the LLVM entity and implements `Drop`. Dropping it removes the

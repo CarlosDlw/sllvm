@@ -25,14 +25,18 @@
 //! - [`Function`], [`Parameter`], and [`BasicBlock`] for declaring or defining
 //!   functions, inspecting parameters, setting function properties, and
 //!   creating, inserting, moving, deleting, and querying basic blocks;
-//! - [`IntValue`], [`FloatValue`], [`FunctionValue`], [`InstructionValue`],
-//!   and [`Value`] for typed and generic module-owned value handles;
+//! - [`IntValue`], [`FloatValue`], [`PointerValue`], [`StructValue`],
+//!   [`ArrayValue`], [`VectorValue`], [`FunctionValue`], [`InstructionValue`],
+//!   and [`Value`] for typed and generic module-owned value handles, plus
+//!   instruction inspection, PHI editing, RAUW, erasure, and tail-call
+//!   utilities;
 //! - [`GlobalVariable`], [`GlobalAlias`], [`GlobalIFunc`], and [`Comdat`] for
 //!   module globals, aliases, IFuncs, and comdats;
 //! - [`Linkage`], [`Visibility`], [`DLLStorageClass`], [`UnnamedAddr`],
 //!   [`CallingConv`], [`ThreadLocalMode`], [`ComdatSelectionKind`],
-//!   [`IntPredicate`], and [`RealPredicate`] for global-value, function,
-//!   and comparison enums;
+//!   [`IntPredicate`], [`RealPredicate`], [`AtomicOrdering`],
+//!   [`AtomicRMWBinOp`], and [`TailCallKind`] for global-value, function,
+//!   comparison, atomic, and tail-call enums;
 //! - [`ConstantValue`], [`ValueKind`], [`Opcode`], [`GEPNoWrapFlags`], and
 //!   [`RealConstant`] for scalar, string, aggregate, data-array, vector,
 //!   pointer-auth, size, and constant-expression constructors, queries, and
@@ -45,8 +49,11 @@
 //!   [`EnumAttribute`] for context-owned enum and string attributes, the enum
 //!   attribute catalog, and function, parameter, return, and call-site CRUD;
 //! - [`Builder`] for constants, integer and floating-point arithmetic with
-//!   flags, comparisons, casts, calls, terminators, attributes, and
-//!   insertion-point control.
+//!   flags, comparisons, casts, memory and atomic operations, GEP, memory
+//!   intrinsics, aggregate and vector operations, direct/indirect calls,
+//!   terminators, attributes, and insertion-point control; [`LoadOptions`],
+//!   [`StoreOptions`], and [`AtomicCmpXchgOptions`] carry validated operation
+//!   options.
 //!
 //! The package exposes the modules `error`, `support`, `targets`, `context`,
 //! `types`, `modules`, `functions`, `blocks`, `values`, `attributes`, `builder`,
@@ -67,8 +74,11 @@ public use attributes::Attribute;
 public use attributes::AttributeKind;
 public use attributes::AttributeLocation;
 public use attributes::EnumAttribute;
+public use enums::AtomicOrdering;
+public use enums::AtomicRMWBinOp;
 public use enums::CallingConv;
 public use enums::ComdatSelectionKind;
+public use enums::TailCallKind;
 public use enums::DLLStorageClass;
 public use enums::IntPredicate;
 public use enums::Linkage;
@@ -82,6 +92,10 @@ public use globals::GlobalIFunc;
 public use globals::GlobalVariable;
 public use values::IntValue;
 public use values::FloatValue;
+public use values::PointerValue;
+public use values::StructValue;
+public use values::ArrayValue;
+public use values::VectorValue;
 public use values::FunctionValue;
 public use values::InstructionValue;
 public use values::Value;
@@ -98,6 +112,9 @@ public use metadata::MetadataValue;
 public use builder::Builder;
 public use builder::FastMathFlags;
 public use builder::IntegerArithmeticFlags;
+public use builder::LoadOptions;
+public use builder::StoreOptions;
+public use builder::AtomicCmpXchgOptions;
 public use error::Error;
 public use error::ErrorKind;
 public use support::LlvmVersion;

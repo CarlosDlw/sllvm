@@ -12,7 +12,7 @@ use error::Error;
 use error::ErrorKind;
 use std::result::Result;
 
-func merge_gep_vector_shape(
+internal func merge_gep_vector_shape(
   chosen: LLVMTypeRef,
   index_type: LLVMTypeRef,
 ) -> Result<LLVMTypeRef, Error> {
@@ -31,7 +31,7 @@ func merge_gep_vector_shape(
   Result::Ok(chosen)
 }
 
-func require_gep_integer_index_type(index_type: LLVMTypeRef) -> Result<(), Error> {
+internal func require_gep_integer_index_type(index_type: LLVMTypeRef) -> Result<(), Error> {
   if !type_is_integer_or_integer_vector(index_type) {
     return Result::Err(Error::with_message(
       ErrorKind::InvalidArgument,

@@ -78,6 +78,15 @@ internal type LLVMInlineAsmDialect = c_uint;
 /// C `LLVMGEPNoWrapFlags`, an unsigned bit mask.
 internal type LLVMGEPNoWrapFlags = c_uint;
 
+/// C `LLVMAtomicOrdering`, an enum whose values fit in 32 bits.
+internal type LLVMAtomicOrdering = c_uint;
+
+/// C `LLVMAtomicRMWBinOp`, an enum whose values fit in 32 bits.
+internal type LLVMAtomicRMWBinOp = c_uint;
+
+/// C `LLVMTailCallKind`, an enum whose values fit in 32 bits.
+internal type LLVMTailCallKind = c_uint;
+
 /// C `LLVMVerifierFailureAction`, an enum whose values fit in 32 bits.
 internal type LLVMVerifierFailureAction = c_uint;
 

@@ -8,7 +8,9 @@ cru, handle C, escalar C ou `unsafe`.
 
 - `ConstantValue<'ctx>` é um handle emprestado `Copy` para uma constante LLVM
   com dono do contexto. O LLVM unifica e possui constantes durante a vida do
-  contexto.
+  contexto. `ConstantValue::to_value(module)` a envolve como um `Value` ligado
+  ao módulo; um módulo de outro contexto retorna `ErrorKind::WrongOwner` com
+  `constant belongs to a different LLVM context`.
 - `InlineAsmValue<'ctx>` é um handle emprestado `Copy` para um valor de assembly
   inline com dono do contexto.
 - `BlockAddressValue<'m, 'ctx>` é um handle emprestado `Copy` preso ao módulo

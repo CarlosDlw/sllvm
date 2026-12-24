@@ -1,8 +1,12 @@
-//! Typed, module-owned LLVM value handles.
+//! Typed, module-owned LLVM value handles and instruction utilities.
 //!
-//! [`IntValue`] and [`FunctionValue`] are borrowed `Copy` handles tied to the
-//! module that owns the underlying LLVM value. LLVM owns value storage; the
-//! public structs never expose raw pointers, C handles, or `unsafe`.
+//! [`IntValue`], [`FloatValue`], [`PointerValue`], [`StructValue`],
+//! [`ArrayValue`], [`VectorValue`], [`FunctionValue`], and
+//! [`InstructionValue`] are borrowed `Copy` handles tied to the module that
+//! owns the underlying LLVM value. LLVM owns value storage; the public structs
+//! never expose raw pointers, C handles, or `unsafe`. Typed views validate
+//! their type category and check the module instruction epoch so erased
+//! instructions cannot be observed through stale handles.
 
 module values;
 

@@ -75,6 +75,32 @@ internal func raw_create_context() -> Result<LLVMContextRef, Error> {
   Result::Ok(context)
 }
 
+/// Maps a synchronization scope name to its context-local numeric id.
+internal func raw_get_sync_scope_id(
+  context: LLVMContextRef,
+  name: *str,
+) -> Result<u32, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  let c_name = match to_c_string(name) {
+    Result::Ok(value) => value,
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  };
+  // The context is live and the validated name buffer stays alive for the
+  // call. LLVM registers the scope when it is new and returns its id.
+  let id = unsafe {
+    LLVMGetSyncScopeID(
+      context,
+      c_name.as_c_char_ptr(),
+      c_name.len() as size_t,
+    )
+  };
+  Result::Ok(id as u32)
+}
+
 /// Disposes a live context. A null handle is ignored defensively.
 internal func raw_dispose_context(context: LLVMContextRef) {
   if !context.is_null() {
