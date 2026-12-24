@@ -264,6 +264,33 @@ internal func debug_node_child_any(
   })
 }
 
+/// Returns a nullable metadata operand from a parent debug node without
+/// imposing a kind on the operand.
+internal func debug_child_operand_ref(
+  parent: DebugNode,
+  index: usize,
+) -> Result<Option<DebugNode>, Error> {
+  let raw_operand = match ffi::raw_di_metadata_operand(
+    parent.context_handle(),
+    parent.raw_handle(),
+    index,
+  ) {
+    Result::Ok(value) => value,
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  };
+  match raw_operand {
+    Option::None => Result::Ok(Option::None),
+    Option::Some(raw) => {
+      match debug_node_child_any(parent, raw) {
+        Result::Ok(value) => Result::Ok(Option::Some(value)),
+        Result::Err(error) => Result::Err(error),
+      }
+    }
+  }
+}
+
 /// Returns a nullable debug-type operand from a parent debug node.
 internal func debug_type_operand_ref(
   parent: DebugNode,

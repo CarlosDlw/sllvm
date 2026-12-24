@@ -1,9 +1,11 @@
-# DIBuilder, escopos de debug, variáveis e localizações de debug
+# DIBuilder, escopos de debug, tipos, variáveis e localizações de debug
 
 sllvm expõe informações de debug do LLVM por meio de `DIBuilder` e handles de
 debug emprestados com dono no contexto. Toda operação falível retorna um
 `Result` tipado, e nenhuma assinatura pública expõe ponteiro raw, handle C,
-escalar C ou `unsafe`.
+escalar C ou `unsafe`. A superfície completa de metadados está disponível na
+4c; a emissão nativa de seções DWARF em objeto é validada na Fase 6 depois que
+a API de target machine existir.
 
 ## Posse e ciclo de vida
 
@@ -107,6 +109,38 @@ debug; um não-escopo retorna `InvalidArgument` com
 `InvalidArgument` com `scope metadata must be a local debug scope`. Erros de
 tipo de handle errado usam `metadata is not a <KindName>`.
 
+### Construtores de tipos de debug
+
+Construtores de tipo exigem um builder ativo e uma unidade de compilação no
+módulo (`debug builder requires a compile unit`) e validam cada argumento de
+metadado quanto a tipo, contexto, dono no módulo e compatibilidade de pai antes
+de chamar o LLVM. `basic_type` e `subroutine_type` mantêm o comportamento da 4b.
+
+| Método | Resultado e regras |
+|--------|--------------------|
+| `unspecified_type(name)` | Cria um `DIBasicType` não especificado. |
+| `pointer_type(pointee, size_in_bits, align_in_bits, address_space, name)` | Cria um `DIDerivedType` de ponteiro; `pointee` deve ser um tipo de debug. |
+| `qualified_type(tag, ty)` / `const_type(ty)` / `volatile_type(ty)` / `restrict_type(ty)` / `atomic_type(ty)` | Cria `DIDerivedType` qualificado; `qualified_type` aceita apenas `DW_TAG_const_type`, `DW_TAG_volatile_type`, `DW_TAG_restrict_type` ou `DW_TAG_atomic_type` (`qualified type tag is not supported`). |
+| `reference_type(ty)` / `rvalue_reference_type(ty)` | Cria `DIDerivedType` de referência. |
+| `typedef_type(name, file, line, scope, ty, align_in_bits)` | Cria um `DIDerivedType` de typedef; `file` deve ser `DIFile` e `scope` um escopo de debug. |
+| `member_type(scope, name, file, line, size_in_bits, align_in_bits, offset_in_bits, flags, ty)` | Cria um `DIDerivedType` de membro; `scope` deve ser classe, estrutura ou união (`member scope must be a class, structure, or union type`). |
+| `bit_field_member_type(scope, name, file, line, size_in_bits, offset_in_bits, storage_offset_in_bits, flags, ty)` | Cria um membro bit-field com a mesma regra de escopo composto. |
+| `member_pointer_type(pointee, class_type, size_in_bits, align_in_bits, flags)` | Cria um `DIDerivedType` de ponteiro para membro; `class_type` deve ser classe, estrutura ou união (`member pointer class must be a class, structure, or union type`). |
+| `inheritance(ty, base_ty, base_offset, vptr_offset, flags)` | Cria um `DIDerivedType` de herança; `ty` deve ser classe ou estrutura (`inheritance types must be class or structure types`). |
+| `struct_type(scope, name, file, line, size_in_bits, align_in_bits, flags, derived_from, members, runtime_lang, vtable_holder, unique_id)` | Cria `DICompositeType` de estrutura; cada membro deve ser membro de estrutura e ter `scope` igual à estrutura ou a um tipo composto substituível (tag divergente retorna `member type belongs to a different composite kind`). |
+| `class_type(scope, name, file, line, size_in_bits, align_in_bits, offset_in_bits, flags, derived_from, members, vtable_holder, template_params, unique_id)` | Cria `DICompositeType` de classe; membros e `derived_from`/`vtable_holder` opcionais devem respeitar os tipos classe/estrutura (`derived type must be a class or structure type`). |
+| `union_type(scope, name, file, line, size_in_bits, align_in_bits, flags, members, runtime_lang, unique_id)` | Cria `DICompositeType` de união; cada membro deve ter escopo de união. |
+| `array_type(size_in_bits, align_in_bits, element_type, dimensions)` / `vector_type(...)` | Cria `DICompositeType` de array ou vetor a partir de `DIType` e dimensões `DISubrange`; vetor recebe a flag de debug `Vector`. |
+| `enumeration_type(scope, name, file, line, size_in_bits, align_in_bits, elements, class_type)` | Cria `DICompositeType` de enumeração a partir de elementos `DIEnumerator`; `class_type` opcional deve ser tipo de debug. |
+| `subrange_type(scope, name, line, file, size_in_bits, align_in_bits, flags, base_type, lower_bound, upper_bound, stride, bias)` | Cria `DISubrangeType`; limites opcionais são handles de metadados validados quando presentes. |
+| `enumerator(name, value, is_unsigned)` / `enumerator_words(name, size_in_bits, words, is_unsigned)` | Cria `DIEnumerator` para valor inteiro de 64 bits com sinal ou sem sinal, ou valor sem sinal do tamanho de palavra. |
+| `subrange(lower_bound, count)` | Cria `DISubrange` numérico. |
+| `forward_decl(tag, name, scope, file, line, runtime_lang, size_in_bits, align_in_bits, unique_id)` | Cria `DICompositeType` de declaração futura para tag de classe, estrutura, união ou enumeração. |
+| `replaceable_composite_type(tag, name, scope, file, line, runtime_lang, size_in_bits, align_in_bits, flags, unique_id)` | Cria `DICompositeType` temporário substituível para definições cíclicas ou referenciadas adiante. |
+| `replace_composite_type(temporary, replacement)` | Substitui todos os usos de `temporary` por `replacement`; ambos devem ser tipos compostos e diferentes. Após o sucesso o LLVM consome `temporary`, então construções e consultas posteriores usam `replacement`. |
+| `type_array(types)` | Cria `DITypeArray`; cada entrada deve ser um tipo de debug. |
+| `string_type(name, size_in_bits, encoding)` | Cria um `DIBasicType` com codificação de string (`ASCII`, `UTF` ou `UCS`); o LLVM 23.1 não tem API C para `LLVMDIBuilderCreateStringType`, então a ABI C++ não é chamada. `DIStringType` continua disponível para envolver e inspecionar metadados de string com `from_metadata` e seus getters. |
+
 ## Handles de debug e consultas
 
 Todos os handles de debug expõem `context()`, `is_same(other)` e
@@ -125,9 +159,16 @@ tipo exato. `print_to_string()` retorna o texto de metadados do LLVM.
 | `DINamespace` | `name()`, `scope()`, `export_symbols()`, `as_scope()`. |
 | `DIModule` | `name()`, `scope()`, `config_macros()`, `include_path()`, `api_notes_file()`, `as_scope()`. |
 | `DIImportedEntity` | `scope()`, `entity()`, `file()`, `line()`, `name()` (opcional para imports de módulo), `tag_name()`. |
-| `DIType` | `kind()`, `name()`, `size_in_bits()`, `offset_in_bits()`, `align_in_bits()`, `line()`, `flags()`, `as_basic_type()`, `as_subroutine_type()`, `as_scope()`. |
-| `DIBasicType` | `name()`, `size_in_bits()`, `offset_in_bits()`, `align_in_bits()`, `line()`, `flags()`, `encoding()`, `as_type()`, `as_scope()`. |
-| `DISubroutineType` | `flags()`, `as_type()`, `as_scope()`. |
+| `DIType` | `kind()`, `tag()`, `name()`, `size_in_bits()`, `offset_in_bits()`, `align_in_bits()`, `line()`, `file()`, `scope()`, `flags()`, `base_type()`, `as_basic_type()`, `as_subroutine_type()`, `as_derived_type()`, `as_composite_type()`, `as_string_type()`, `as_subrange_type()`, `as_scope()`. |
+| `DIBasicType` | `tag()`, `name()`, `size_in_bits()`, `offset_in_bits()`, `align_in_bits()`, `line()`, `file()`, `scope()`, `flags()`, `encoding()`, `as_type()`, `as_scope()`. |
+| `DISubroutineType` | `tag()`, `file()`, `scope()`, `flags()`, `type_array()`, `return_type()`, `parameter_types()`, `as_type()`, `as_scope()`. |
+| `DIDerivedType` | `tag()`, `name()`, `file()`, `scope()`, `size_in_bits()`, `offset_in_bits()`, `align_in_bits()`, `line()`, `flags()`, `base_type()`, `class_type()`, `is_bit_field()`, `storage_offset_in_bits()`, `as_type()`, `as_scope()`. |
+| `DICompositeType` | `tag()`, `name()`, `file()`, `scope()`, `size_in_bits()`, `offset_in_bits()`, `align_in_bits()`, `line()`, `flags()`, `base_type()`, `element_type()`, `identifier()`, `runtime_lang()`, `member_count()`, `member_at(index)`, `members()`, `base_classes()`, `array_dimensions()`, `enum_values()`, `as_type()`, `as_scope()`. Índice de membro fora da faixa retorna `composite type member index N is out of bounds`. |
+| `DITypeArray` | `len()`, `get(index)`, `as_metadata()`, `print_to_string()`. |
+| `DIEnumerator` | `name()`, `value()`, `value_u64()`, `is_unsigned()`, `as_metadata()`, `print_to_string()`. |
+| `DISubrange` | `count()`, `lower_bound()`, `upper_bound()`, `stride()`, `as_metadata()`, `print_to_string()`. |
+| `DISubrangeType` | `tag()`, `name()`, `file()`, `scope()`, `size_in_bits()`, `offset_in_bits()`, `align_in_bits()`, `line()`, `flags()`, `base_type()`, `lower_bound()`, `upper_bound()`, `stride()`, `bias()`, `as_type()`, `as_scope()`. |
+| `DIStringType` | `tag()`, `name()`, `file()`, `scope()`, `size_in_bits()`, `offset_in_bits()`, `align_in_bits()`, `line()`, `flags()`, `base_type()`, `encoding()`, `string_length()`, `string_length_expression()`, `string_location_expression()`, `as_type()`, `as_scope()`. |
 | `DIExpression` | `elements()`, `is_empty()`, `print_to_string()`. |
 | `DIGlobalVariable` | `name()`, `linkage_name()`, `scope()`, `file()`, `ty()`, `line()`, `is_local_to_unit()`, `is_definition()`, `align_in_bits()`, `flags()`. |
 | `DIGlobalVariableExpression` | `variable()`, `expression()`, `print_to_string()`. |
@@ -141,6 +182,58 @@ tipado `InvalidArgument`; por exemplo, `debug metadata is missing field <name>`,
 `debug metadata text is malformed` ou
 `debug metadata number field is malformed`. Um campo que o LLVM informa ausente
 retorna `Option::None` onde a assinatura permite.
+
+## Regras de tipos de debug
+
+- Todo handle de tipo é uma visão emprestada com dono no contexto sobre
+  `Metadata`; visões como `as_type()` retornam um `DIType` sobre o mesmo nó sem
+  alocação. `from_metadata(metadata)` valida o tipo exato de metadado.
+- Membros de compostos devem ser `DIDerivedType` de membro com a tag do
+  contêiner correspondente: membros de estrutura e união devem ser tipos de
+  membro, membros de classe também podem ser herança/ponteiro para membro, e
+  uma tag divergente retorna `member type belongs to a different composite
+  kind`. O escopo do membro deve ser o composto contêiner ou um composto
+  substituível substituído por ele.
+- Links de herança e derivados exigem tipos classe ou estrutura
+  (`inheritance types must be class or structure types`, `derived type must be
+  a class or structure type`); ponteiros para membro exigem classe, estrutura
+  ou união como tipo de classe.
+- Tipos compostos substituíveis resolvem ciclos: crie o temporário
+  substituível, construa membros que o referenciam, construa o composto real
+  com esses membros e chame `replace_composite_type(temporary, replacement)`. A
+  substituição atualiza todas as referências no módulo. O temporário é
+  consumido pelo LLVM nesse ponto e não deve ser usado em construções
+  posteriores.
+- `string_type` retorna `DIBasicType` com codificação de string porque o LLVM
+  23.1 não expõe construtor C para `DIStringType`; getters de `DIStringType` e
+  `from_metadata` cobrem inspeção e metadados de string já construídos.
+- Construtores de tipo de debug também validam o estado ativo do builder, a
+  presença de unidade de compilação, dono no módulo/contexto e flags (`debug
+  flags contain unsupported bits`, erros de tag/`DWARF source language`) antes
+  das chamadas ao LLVM.
+
+## Estado de debug do módulo
+
+`Module` expõe helpers tipados de estado de debug além de `verify()` e
+`print_to_string()`:
+
+- `debug_metadata_version()` retorna a flag `Debug Info Version` do módulo ou
+  `0` quando ausente; `debug_metadata_version()` no escopo do módulo retorna a
+  versão `LLVMDebugMetadataVersion()` do LLVM carregado. `DEBUG_METADATA_VERSION`
+  é a linha de base do LLVM 23.1 (`3`).
+- `debug_info_version()` / `set_debug_info_version(version)` leem e definem a
+  flag de módulo `Debug Info Version` com comportamento `Warning`. A versão
+  deve ser igual a `debug_metadata_version()`; divergência retorna
+  `InvalidArgument` com `debug info version must match LLVM debug metadata
+  version`. Definir o mesmo valor de novo é no-op; um valor existente diferente
+  retorna `module debug info version is already set`.
+- `dwarf_version()` / `set_dwarf_version(version)` leem e definem a flag
+  `Dwarf Version` com comportamento `Override`. Versão zero retorna `DWARF
+  version must be greater than zero`; um valor existente diferente retorna
+  `module DWARF version is already set`; definir o mesmo valor é no-op.
+- `strip_debug_info()` chama `LLVMStripModuleDebugInfo` e retorna `true` quando
+  o módulo mudou, `false` quando não havia informação de debug. A remoção apaga
+  metadados de debug e o metadado nomeado `llvm.dbg.cu`.
 
 ## Registros, localizações e anexo de subprograma
 
@@ -184,13 +277,22 @@ localização inlined-at ausente é retornada como `Option::None`.
 
 ```seal
 use sllvm::ChecksumKind;
+use sllvm::Context;
+use sllvm::DEBUG_METADATA_VERSION;
 use sllvm::DIBuilder;
+use sllvm::DIDerivedType;
+use sllvm::DebugFlag;
+use sllvm::DebugFlags;
 use sllvm::DWARFEmissionKind;
 use sllvm::DWARFSourceLanguage;
 use sllvm::Module;
+use sllvm::TypeEncoding;
 
-func debug_example(module: *Module) -> Result<(), Error> {
-  let mut di = DIBuilder::new(module)?;
+func debug_example(context: *Context) -> Result<(), Error> {
+  let mut module = Module::new(context, "debug-example")?;
+  module.set_debug_info_version(DEBUG_METADATA_VERSION)?;
+  module.set_dwarf_version(5u32)?;
+  let mut di = DIBuilder::new(&module)?;
   let file = di.file_with_checksum(
     "main.c",
     "/src",
@@ -198,6 +300,101 @@ func debug_example(module: *Module) -> Result<(), Error> {
     "d41d8cd98f00b204e9800998ecf8427e",
     "int main(void) { return 0; }",
   )?;
+  let unit = di.compile_unit(
+    DWARFSourceLanguage::C,
+    file,
+    "sllvm",
+    false,
+    "-g -O0",
+    0u32,
+    "",
+    DWARFEmissionKind::Full,
+    0u32,
+    false,
+    false,
+    "",
+    "",
+  )?;
+  let namespace = di.namespace(unit.as_scope(), "app", false)?;
+  let i32_type = di.basic_type(
+    "int",
+    32u64,
+    TypeEncoding::Signed,
+    DebugFlags::none(),
+  )?;
+  let temporary = di.replaceable_composite_type(
+    19u32,
+    "Pair",
+    namespace.as_scope(),
+    file,
+    1u32,
+    0u32,
+    64u64,
+    32u32,
+    DebugFlags::none().with(DebugFlag::FwdDecl),
+    "app.pair",
+  )?;
+  let x = di.member_type(
+    temporary.as_scope(),
+    "x",
+    file,
+    2u32,
+    32u64,
+    32u32,
+    0u64,
+    DebugFlags::none(),
+    i32_type.as_type(),
+  )?;
+  let members: [DIDerivedType; 1] = [x];
+  let pair = di.struct_type(
+    namespace.as_scope(),
+    "Pair",
+    file,
+    1u32,
+    64u64,
+    32u32,
+    DebugFlags::none(),
+    Option::None,
+    &members[..],
+    0u32,
+    Option::None,
+    "app.pair",
+  )?;
+  di.replace_composite_type(temporary, pair)?;
+  let no_ops: [u64; 0] = [];
+  let expression = di.expression(&no_ops[..])?;
+  let _global = di.global_variable_expression(
+    namespace.as_scope(),
+    "counter",
+    "counter",
+    file,
+    10u32,
+    i32_type.as_type(),
+    true,
+    expression,
+    Option::None,
+    32u32,
+  )?;
+  assert_eq!(pair.member_count()?, 1usize);
+  assert_eq!(pair.tag()?, 19u32);
+  assert_eq!(module.debug_info_version()?.unwrap(), DEBUG_METADATA_VERSION);
+  assert_eq!(module.dwarf_version()?.unwrap(), 5u32);
+  di.finalize()?;
+  Ok(())
+}
+```
+
+Um exemplo mínimo de unidade de compilação usa o mesmo ciclo de vida:
+
+```seal
+use sllvm::DIBuilder;
+use sllvm::DWARFEmissionKind;
+use sllvm::DWARFSourceLanguage;
+use sllvm::Module;
+
+func compile_unit_example(module: *Module) -> Result<(), Error> {
+  let mut di = DIBuilder::new(module)?;
+  let file = di.file("main.c", "/src")?;
   let unit = di.compile_unit(
     DWARFSourceLanguage::C,
     file,
@@ -223,4 +420,14 @@ func debug_example(module: *Module) -> Result<(), Error> {
 A verificação do módulo com tabelas de linha, variáveis e subprogramas anexados
 passa, e a IR impressa do módulo contém os nós de metadados esperados
 `!DICompileUnit`, `!DISubprogram`, `!DILocalVariable`, `!DIExpression` e
-`!DILocation`.
+`!DILocation`. Um módulo de debug completo de ponta a ponta também constrói uma
+estrutura com tipos de membro, uma expressão de variável global de debug, um
+subprograma com variáveis de parâmetro e locais e um acesso a membro por
+`build_struct_gep`, verifica o módulo e confere os nós impressos
+`!DICompositeType`, `!DIDerivedType`, `!DIGlobalVariableExpression`,
+`!DISubprogram`, `!DILocalVariable`, `!DILocation` e `llvm.module.flags`, além
+da versão de metadados de debug e das flags de versão DWARF.
+
+A emissão nativa de seções de debug em um arquivo objeto é tratada pela API de
+target machine da Fase 6; a fatia 4c valida metadados completos, validação
+tipificada e verificação do módulo antes dessa entrega.

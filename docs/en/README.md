@@ -11,7 +11,11 @@ implemented and verified. Phase 4 slice 4a adds metadata kinds, metadata
 tuples and node queries, named metadata, module flags, and metadata
 attachments on instructions, functions, globals, and generic values. Phase 4
 slice 4b adds `DIBuilder`, debug scopes, types, variables, expressions,
-locations, debug records, and subprogram attachment. sllvm currently provides:
+locations, debug records, and subprogram attachment. Phase 4 slice 4c adds the
+complete debug type surface (derived, composite, enum, subrange, string, and
+type-array handles), replaceable composite replacement, typed module debug
+flags, debug-info stripping, and end-to-end debug module verification. sllvm
+currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -73,11 +77,17 @@ locations, debug records, and subprogram attachment. sllvm currently provides:
   `Value`, `InstructionValue`, `Function`, and `GlobalVariable`;
 - `DIBuilder` and debug handles (`DIFile`, `DICompileUnit`, `DISubprogram`,
   `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`,
-  `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`,
-  `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`,
-  `DILocalVariable`, `DILabel`, and `DILocation`) with constructors, queries,
-  debug records, debug locations on builders and instructions, and function
-  subprogram attachment;
+  `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIDerivedType`,
+  `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`,
+  `DISubrangeType`, `DIStringType`, `DIExpression`, `DIGlobalVariable`,
+  `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, and `DILocation`)
+  with constructors, queries, replaceable composite replacement, debug records,
+  debug locations on builders and instructions, and function subprogram
+  attachment;
+- module debug state (`Module::debug_metadata_version`, `debug_info_version`,
+  `set_debug_info_version`, `dwarf_version`, `set_dwarf_version`, and
+  `strip_debug_info`) plus `DEBUG_METADATA_VERSION` and
+  `debug_metadata_version()` for the loaded LLVM;
 - `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`,
   `DebugFlag`, and `DebugFlags` for debug metadata construction;
 - `Builder` for owning an LLVM instruction builder, setting insertion
@@ -96,9 +106,9 @@ Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
 `sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
 `sllvm::blocks`, `sllvm::values`, `sllvm::builder`, `sllvm::metadata`,
 `sllvm::debug`, `sllvm::enums`, `sllvm::globals`, and `sllvm::attributes`. The
-internal `ffi` layer is not exposed. Later target-machine, pass, and remaining
-debug APIs are not implemented yet; [architecture.md](architecture.md)
-explains the layer and safety model they build on.
+internal `ffi` layer is not exposed. Later target-machine, pass, and module I/O
+APIs are not implemented yet; [architecture.md](architecture.md) explains the
+layer and safety model they build on.
 
 ## Requirements
 
@@ -134,7 +144,7 @@ $ seal doc --project . --format json
 | `src/blocks.sl` | Borrowed `BasicBlock` handles and queries; `src/blocks/editing.sl` adds insertion, movement, and validated deletion; `src/blocks/queries.sl` adds neighbors, terminators, predecessors, and instruction iteration. |
 | `src/values.sl` | Borrowed typed value handles `IntValue`, `FloatValue`, and `FunctionValue`; `src/values/value.sl` adds universal `Value`; `src/values/instruction.sl` adds `InstructionValue`; `src/values/pointer.sl`, `aggregate_values.sl`, `typed_support.sl`, and `instruction_editing.sl` add pointer/aggregate handles, conversions, staleness checks, and instruction utilities; `src/values/kind.sl`, `opcode.sl`, `constant_types.sl`, `constant.sl`, `constants.sl`, `constant_expressions.sl`, `inline_asm.sl`, and `block_address.sl` add constants, expressions, inline assembly, and block addresses. |
 | `src/metadata.sl` | `Metadata` and `MetadataValue` handles, strings, nodes, and ownership checks; `src/metadata/` adds `MetadataKind`, metadata queries, `NamedMetadata`, module flags, and metadata attachments. |
-| `src/debug.sl` | Debug handles and `DIBuilder`; `src/debug/text.sl` parses LLVM metadata text; `src/debug/scopes.sl`, `types.sl`, `variables.sl`, `locations.sl`, `attachments.sl`, and `builder.sl` add scopes, basic and subroutine types, variables, expressions, locations, debug records, and subprogram attachment. |
+| `src/debug.sl` | Debug handles and `DIBuilder`; `src/debug/text.sl` parses LLVM metadata text; `src/debug/scopes.sl`, `types.sl`, `derived.sl`, `composite.sl`, `type_array.sl`, `enumerator.sl`, `subrange.sl`, `subrange_type.sl`, `string_type.sl`, `type_builder.sl`, `module_debug.sl`, `variables.sl`, `locations.sl`, `attachments.sl`, and `builder.sl` add scopes, the complete debug type surface, module debug state, variables, expressions, locations, debug records, and subprogram attachment. |
 | `src/builder.sl` | Owning `Builder` positions, epoch-validated positions, and lifecycle; `src/builder/instructions.sl` adds constants, calls, and basic terminators; `src/builder/arithmetic.sl` and `integer_flags.sl` add integer arithmetic and flags; `bitwise.sl`, `floating.sl`, `comparisons.sl`, `casts.sl`, `casts_pointer.sl`, and `terminators.sl` add bitwise, floating-point, comparison, cast, and extended terminator builders; `memory.sl`, `memory_options.sl`, `gep.sl`, `atomic.sl`, `intrinsics.sl`, `aggregate.sl`, `calls.sl`, and `operand_checks.sl` add memory, GEP, atomic, intrinsic, aggregate/vector, and value-based call builders; `flags.sl` adds flag value types. |
 | `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/global/enum/block/value/builder wrappers, epochs, and FFI unit tests. |
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
@@ -159,6 +169,8 @@ $ seal doc --project . --format json
 | `tests/metadata_flags.sl` | Consumer integration tests for module flag behaviors, add/query/list operations, duplicates, and validation. |
 | `tests/metadata_attachments.sl` | Consumer integration tests for instruction, function, global, and generic value metadata attachments. |
 | `tests/debug_builder.sl` | Consumer integration tests for `DIBuilder`, scopes, basic and subroutine types, variables, expressions, locations, debug records, subprogram attachment, validation, and lifecycle. |
+| `tests/debug_types.sl` | Consumer integration tests for derived, composite, enum, subrange, string, and type-array debug handles, replaceable composites, getters, parent/kind validation, and cross-context errors. |
+| `tests/debug_module.sl` | Consumer integration tests for debug module flags and stripping plus a complete verified debug module with struct, global variable, subprogram, locals, member access, and IR checks. |
 | `tests/enums.sl` | Consumer integration tests for property enum codes, names, equality, and unknown-code rejection. |
 | `tests/function_properties.sl` | Consumer integration tests for function properties, IR spelling, alignment, personality, and validation errors. |
 | `tests/globals.sl` | Consumer integration tests for globals, aliases, IFuncs, comdats, initializers, deletion rules, stale handles, and IR printing. |
@@ -197,9 +209,10 @@ generic calls, terminators, instruction utilities, and validation errors. [const
 documents constants, constant expressions, inline assembly, block addresses,
 metadata values, and their validation rules. [metadata.md](metadata.md)
 documents metadata kinds, named metadata, module flags, and metadata
-attachments. [debug.md](debug.md) documents `DIBuilder`, debug scopes, types,
-variables, expressions, debug locations, debug records, and subprogram
-attachment. The private FFI layer is never part of the public API.
+attachments. [debug.md](debug.md) documents `DIBuilder`, debug scopes, the full
+debug type surface, module debug state, variables, expressions, debug
+locations, debug records, and subprogram attachment. The private FFI layer is
+never part of the public API.
 
 ## Documentation policy
 

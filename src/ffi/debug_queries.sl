@@ -108,6 +108,56 @@ internal func raw_di_scope_file(
   Result::Ok(Option::Some(file))
 }
 
+/// Returns the number of metadata operands in a debug metadata node.
+internal func raw_di_metadata_operand_count(
+  context: LLVMContextRef,
+  metadata: LLVMMetadataRef,
+) -> Result<usize, Error> {
+  if context.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  match require_metadata_handle(metadata) {
+    Result::Ok(_) => {}
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  }
+  let value = match raw_metadata_as_value(context, metadata) {
+    Result::Ok(item) => item,
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  };
+  if unsafe { LLVMIsAMDNode(value) }.is_null() {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "metadata is not a node",
+    ));
+  }
+  let count = unsafe { LLVMGetMDNodeNumOperands(value) } as usize;
+  if count > MAX_CONSTANT_COUNT {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "too many metadata node operands",
+    ));
+  }
+  Result::Ok(count)
+}
+
+/// Returns the DWARF tag of a debug metadata node.
+internal func raw_di_node_tag(
+  metadata: LLVMMetadataRef,
+) -> Result<u32, Error> {
+  match require_metadata_handle(metadata) {
+    Result::Ok(_) => {}
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  }
+  // The handle is live; non-DINode metadata yields tag zero.
+  Result::Ok(unsafe { LLVMGetDINodeTag(metadata) as u32 })
+}
+
 /// Returns one metadata operand of a debug metadata node, or `Option::None`
 /// when the operand is null.
 internal func raw_di_metadata_operand(

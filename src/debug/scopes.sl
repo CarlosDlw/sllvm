@@ -51,6 +51,32 @@ func debug_scope_operand<'ctx>(
   }
 }
 
+/// Returns a nullable file operand from a parent debug node.
+func debug_file_operand<'ctx>(
+  owner: *'ctx Context,
+  parent: DebugNode,
+  index: usize,
+) -> Result<Option<DIFile<'ctx>>, Error> {
+  let child = match debug_child_operand_ref(parent, index) {
+    Result::Ok(value) => value,
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  };
+  match child {
+    Option::None => Result::Ok(Option::None),
+    Option::Some(node) => {
+      if node.kind_code() != 15u32 {
+        return Result::Err(Error::with_message(
+          ErrorKind::InvalidArgument,
+          "metadata is not a DIFile",
+        ));
+      }
+      Result::Ok(Option::Some(DIFile::from_node(node, owner)))
+    }
+  }
+}
+
 /// Generic debug scope handle.
 public struct DIScope<'ctx> {
   node: DebugNode,

@@ -422,6 +422,151 @@ func debug_parse_u64(raw: *str) -> Result<u64, Error> {
   Result::Ok(value)
 }
 
+func debug_parse_i64(raw: *str) -> Result<i64, Error> {
+  let bytes = raw.as_bytes();
+  if bytes.len() == 0usize {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "debug metadata number field is malformed",
+    ));
+  }
+  let negative = bytes[0] == 45u8;
+  let start = if negative { 1usize } else { 0usize };
+  if start >= bytes.len() {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "debug metadata number field is malformed",
+    ));
+  }
+  let body = match debug_range_string(bytes, start, bytes.len()) {
+    Result::Ok(value) => value,
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  };
+  let magnitude = match debug_parse_u64(body.as_str()) {
+    Result::Ok(value) => value,
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  };
+  if negative {
+    if magnitude > 9223372036854775808u64 {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "debug metadata number field overflows i64",
+      ));
+    }
+    if magnitude == 9223372036854775808u64 {
+      return Result::Ok(-9223372036854775808i64);
+    }
+    return Result::Ok(-(magnitude as i64));
+  }
+  if magnitude > 9223372036854775807u64 {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "debug metadata number field overflows i64",
+    ));
+  }
+  Result::Ok(magnitude as i64)
+}
+
+/// Parses a signed integer field, accepting an `i64 `-style constant prefix.
+func debug_i64_field(
+  text: *str,
+  keyword: *str,
+  field: *str,
+) -> Result<Option<i64>, Error> {
+  let raw = match debug_printed_field(text, keyword, field) {
+    Result::Ok(value) => value,
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  };
+  match raw {
+    Option::None => Result::Ok(Option::None),
+    Option::Some(value) => {
+      if debug_range_eq(
+        value.as_bytes(),
+        0usize,
+        value.as_bytes().len(),
+        "null",
+      ) {
+        return Result::Ok(Option::None);
+      }
+      let bytes = value.as_bytes();
+      let mut start = 0usize;
+      if bytes.len() > 2usize && bytes[0] == 105u8 {
+        let mut space = 0usize;
+        while space < bytes.len() && bytes[space] != 32u8 {
+          space += 1usize;
+        }
+        if space < bytes.len() {
+          start = space + 1usize;
+          while start < bytes.len() && bytes[start] == 32u8 {
+            start += 1usize;
+          }
+        }
+      }
+      if start == 0usize {
+        let parsed = match debug_parse_i64(value.as_str()) {
+          Result::Ok(item) => item,
+          Result::Err(error) => {
+            return Result::Err(error);
+          }
+        };
+        return Result::Ok(Option::Some(parsed));
+      }
+      let body = match debug_range_string(bytes, start, bytes.len()) {
+        Result::Ok(item) => item,
+        Result::Err(error) => {
+          return Result::Err(error);
+        }
+      };
+      let parsed = match debug_parse_i64(body.as_str()) {
+        Result::Ok(item) => item,
+        Result::Err(error) => {
+          return Result::Err(error);
+        }
+      };
+      Result::Ok(Option::Some(parsed))
+    }
+  }
+}
+
+/// Parses a constant integer value such as `i32 5` or `i64 -7`.
+func debug_parse_constant_i64(raw: *str) -> Result<i64, Error> {
+  let bytes = raw.as_bytes();
+  let bounds = debug_trim_bounds(bytes, 0usize, bytes.len());
+  let mut start = bounds.0;
+  let end = bounds.1;
+  if end > start + 2usize && bytes[start] == 105u8 {
+    let mut space = start;
+    while space < end && bytes[space] != 32u8 {
+      space += 1usize;
+    }
+    if space < end {
+      start = space + 1usize;
+      while start < end && bytes[start] == 32u8 {
+        start += 1usize;
+      }
+    }
+  }
+  if start >= end {
+    return Result::Err(Error::with_message(
+      ErrorKind::InvalidArgument,
+      "debug metadata number field is malformed",
+    ));
+  }
+  let body = match debug_range_string(bytes, start, end) {
+    Result::Ok(value) => value,
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  };
+  debug_parse_i64(body.as_str())
+}
+
 /// Parses an unsigned integer field.
 func debug_u64_field(
   text: *str,

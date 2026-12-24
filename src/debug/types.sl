@@ -14,6 +14,7 @@ use metadata::metadata_context_owner;
 use metadata::MetadataKind;
 use std::result::Result;
 use std::string::String;
+use std::vec::Vec;
 
 /// Generic debug type handle.
 public struct DIType<'ctx> {
@@ -128,6 +129,43 @@ impl<'ctx> DIType<'ctx> {
     ffi::raw_di_type_line((*self).node.raw_handle())
   }
 
+  /// Returns the DWARF tag of the type.
+  public func tag(self: *DIType<'ctx>) -> Result<u32, Error> {
+    ffi::raw_di_node_tag((*self).node.raw_handle())
+  }
+
+  /// Returns the source file that declares the type, if any.
+  public func file(
+    self: *DIType<'ctx>,
+  ) -> Result<Option<DIFile<'ctx>>, Error> {
+    debug_file_operand((*self).owner, (*self).node, 0usize)
+  }
+
+  /// Returns the parent scope of the type, if any.
+  public func scope(
+    self: *DIType<'ctx>,
+  ) -> Result<Option<DIScope<'ctx>>, Error> {
+    debug_scope_operand((*self).owner, (*self).node, 1usize)
+  }
+
+  /// Returns the base type operand of derived, composite, string, and
+  /// subrange types; other type kinds have no base type.
+  public func base_type(
+    self: *DIType<'ctx>,
+  ) -> Result<Option<DIType<'ctx>>, Error> {
+    let kind = (*self).node.kind_code();
+    if kind == 11u32 || kind == 14u32 {
+      return Result::Ok(Option::None);
+    }
+    match debug_type_operand_ref((*self).node, 5usize) {
+      Result::Ok(Option::None) => Result::Ok(Option::None),
+      Result::Ok(Option::Some(node)) => {
+        Result::Ok(Option::Some(DIType::from_node(node, (*self).owner)))
+      }
+      Result::Err(error) => Result::Err(error),
+    }
+  }
+
   /// Returns the debug flags of the type.
   public func flags(self: *DIType<'ctx>) -> Result<DebugFlags, Error> {
     let bits = match ffi::raw_di_type_flags((*self).node.raw_handle()) {
@@ -157,6 +195,55 @@ impl<'ctx> DIType<'ctx> {
     if (*self).node.kind_code() == 14u32 {
       return Result::Ok(Option::Some(
         DISubroutineType::from_node((*self).node, (*self).owner),
+      ));
+    }
+    Result::Ok(Option::None)
+  }
+
+  /// Views this handle as a derived type when its kind is `DIDerivedType`.
+  public func as_derived_type(
+    self: *DIType<'ctx>,
+  ) -> Result<Option<DIDerivedType<'ctx>>, Error> {
+    if (*self).node.kind_code() == 12u32 {
+      return Result::Ok(Option::Some(
+        DIDerivedType::from_node((*self).node, (*self).owner),
+      ));
+    }
+    Result::Ok(Option::None)
+  }
+
+  /// Views this handle as a composite type when its kind is `DICompositeType`.
+  public func as_composite_type(
+    self: *DIType<'ctx>,
+  ) -> Result<Option<DICompositeType<'ctx>>, Error> {
+    if (*self).node.kind_code() == 13u32 {
+      return Result::Ok(Option::Some(
+        DICompositeType::from_node((*self).node, (*self).owner),
+      ));
+    }
+    Result::Ok(Option::None)
+  }
+
+  /// Views this handle as a string type when its kind is `DIStringType`.
+  public func as_string_type(
+    self: *DIType<'ctx>,
+  ) -> Result<Option<DIStringType<'ctx>>, Error> {
+    if (*self).node.kind_code() == 32u32 {
+      return Result::Ok(Option::Some(
+        DIStringType::from_node((*self).node, (*self).owner),
+      ));
+    }
+    Result::Ok(Option::None)
+  }
+
+  /// Views this handle as a subrange type when its kind is
+  /// `DISubrangeType`.
+  public func as_subrange_type(
+    self: *DIType<'ctx>,
+  ) -> Result<Option<DISubrangeType<'ctx>>, Error> {
+    if (*self).node.kind_code() == 36u32 {
+      return Result::Ok(Option::Some(
+        DISubrangeType::from_node((*self).node, (*self).owner),
       ));
     }
     Result::Ok(Option::None)
@@ -275,6 +362,25 @@ impl<'ctx> DIBasicType<'ctx> {
   /// Returns the declaration line of the type.
   public func line(self: *DIBasicType<'ctx>) -> Result<u32, Error> {
     ffi::raw_di_type_line((*self).node.raw_handle())
+  }
+
+  /// Returns the DWARF tag of the basic type.
+  public func tag(self: *DIBasicType<'ctx>) -> Result<u32, Error> {
+    ffi::raw_di_node_tag((*self).node.raw_handle())
+  }
+
+  /// Returns the source file that declares the basic type, if any.
+  public func file(
+    self: *DIBasicType<'ctx>,
+  ) -> Result<Option<DIFile<'ctx>>, Error> {
+    debug_file_operand((*self).owner, (*self).node, 0usize)
+  }
+
+  /// Returns the parent scope of the basic type, if any.
+  public func scope(
+    self: *DIBasicType<'ctx>,
+  ) -> Result<Option<DIScope<'ctx>>, Error> {
+    debug_scope_operand((*self).owner, (*self).node, 1usize)
   }
 
   /// Returns the debug flags of the type.
@@ -406,6 +512,25 @@ impl<'ctx> DISubroutineType<'ctx> {
     (*self).node.is_same(other.node)
   }
 
+  /// Returns the DWARF tag of the subroutine type.
+  public func tag(self: *DISubroutineType<'ctx>) -> Result<u32, Error> {
+    ffi::raw_di_node_tag((*self).node.raw_handle())
+  }
+
+  /// Returns the file that declares the subroutine type, if any.
+  public func file(
+    self: *DISubroutineType<'ctx>,
+  ) -> Result<Option<DIFile<'ctx>>, Error> {
+    debug_file_operand((*self).owner, (*self).node, 0usize)
+  }
+
+  /// Returns the parent scope of the subroutine type, if any.
+  public func scope(
+    self: *DISubroutineType<'ctx>,
+  ) -> Result<Option<DIScope<'ctx>>, Error> {
+    debug_scope_operand((*self).owner, (*self).node, 1usize)
+  }
+
   /// Returns the debug flags of the subroutine type.
   public func flags(
     self: *DISubroutineType<'ctx>,
@@ -417,6 +542,91 @@ impl<'ctx> DISubroutineType<'ctx> {
       }
     };
     DebugFlags::from_bits(bits)
+  }
+
+  /// Returns the type array of the subroutine type.
+  public func type_array(
+    self: *DISubroutineType<'ctx>,
+  ) -> Result<DITypeArray<'ctx>, Error> {
+    let child = match debug_child_operand_ref((*self).node, 5usize) {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    match child {
+      Option::None => Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "subroutine type is missing a type array",
+      )),
+      Option::Some(node) => {
+        if node.kind_code() != 4u32 {
+          return Result::Err(Error::with_message(
+            ErrorKind::InvalidArgument,
+            "metadata is not an MDTuple",
+          ));
+        }
+        Result::Ok(DITypeArray::from_node(node, (*self).owner))
+      }
+    }
+  }
+
+  /// Returns the return type, or `Option::None` for a void return.
+  public func return_type(
+    self: *DISubroutineType<'ctx>,
+  ) -> Result<Option<DIType<'ctx>>, Error> {
+    let array = match self.type_array() {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    let count = match array.len() {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    if count == 0usize {
+      return Result::Ok(Option::None);
+    }
+    array.get(0usize)
+  }
+
+  /// Returns all parameter types after the return type slot.
+  public func parameter_types(
+    self: *DISubroutineType<'ctx>,
+  ) -> Result<Vec<DIType<'ctx>>, Error> {
+    let array = match self.type_array() {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    let count = match array.len() {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    let mut output = Vec::<DIType<'ctx>>::new();
+    let mut index = 1usize;
+    while index < count {
+      match array.get(index) {
+        Result::Ok(Option::Some(ty)) => output.push(ty),
+        Result::Ok(Option::None) => {
+          return Result::Err(Error::with_message(
+            ErrorKind::InvalidArgument,
+            "subroutine type parameter is missing",
+          ));
+        }
+        Result::Err(error) => {
+          return Result::Err(error);
+        }
+      }
+      index += 1usize;
+    }
+    Result::Ok(output)
   }
 
   /// Returns this subroutine type as a generic debug type.
