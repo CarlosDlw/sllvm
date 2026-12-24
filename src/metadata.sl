@@ -23,6 +23,13 @@ public struct Metadata<'ctx> {
   owner: *'ctx Context,
 }
 
+/// Copies the context owner out of a metadata value without borrowing it.
+internal func metadata_context_owner<'ctx>(
+  metadata: Metadata<'ctx>,
+) -> *'ctx Context {
+  metadata.owner
+}
+
 impl<'ctx> Copy for Metadata<'ctx> {}
 
 impl<'ctx> Clone for Metadata<'ctx> {

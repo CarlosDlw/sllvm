@@ -67,6 +67,14 @@ internal type LLVMMetadataRef = *raw mut LLVMOpaqueMetadata;
 extern type LLVMOpaqueNamedMDNode;
 internal type LLVMNamedMDNodeRef = *raw mut LLVMOpaqueNamedMDNode;
 
+/// C `struct LLVMOpaqueDIBuilder *`, the owned debug-info builder handle.
+extern type LLVMOpaqueDIBuilder;
+internal type LLVMDIBuilderRef = *raw mut LLVMOpaqueDIBuilder;
+
+/// C `struct LLVMOpaqueDbgRecord *`, an instruction-owned debug record.
+extern type LLVMOpaqueDbgRecord;
+internal type LLVMDbgRecordRef = *raw mut LLVMOpaqueDbgRecord;
+
 /// C `struct LLVMOpaqueValueMetadataEntry`, one copied value metadata entry.
 extern type LLVMOpaqueValueMetadataEntry;
 internal type LLVMValueMetadataEntryPtr = *raw mut LLVMOpaqueValueMetadataEntry;
@@ -77,6 +85,24 @@ internal type LLVMModuleFlagEntryPtr = *raw mut LLVMOpaqueModuleFlagEntry;
 
 /// C `LLVMMetadataKind`, an unsigned metadata-kind code.
 internal type LLVMMetadataKind = c_uint;
+
+/// C `LLVMDWARFSourceLanguage`, an enum whose values fit in 32 bits.
+internal type LLVMDWARFSourceLanguage = c_uint;
+
+/// C `LLVMDWARFEmissionKind`, an enum whose values fit in 32 bits.
+internal type LLVMDWARFEmissionKind = c_uint;
+
+/// C `LLVMChecksumKind`, an enum whose values fit in 32 bits.
+internal type LLVMChecksumKind = c_uint;
+
+/// C `LLVMDIFlags`, a debug-info flag bit mask carried as a C enum.
+internal type LLVMDIFlags = c_uint;
+
+/// C `LLVMDWARFTypeEncoding`, an unsigned DWARF base-type encoding.
+internal type LLVMDWARFTypeEncoding = c_uint;
+
+/// C `LLVMDbgRecordKind`, an enum whose values fit in 32 bits.
+internal type LLVMDbgRecordKind = c_uint;
 
 /// C `LLVMModuleFlagBehavior`, an enum whose values fit in 32 bits.
 internal type LLVMModuleFlagBehavior = c_uint;

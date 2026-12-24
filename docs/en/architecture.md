@@ -38,8 +38,8 @@ functions do not leak into this layer.
 The current public modules are `sllvm` (root facade and re-exports),
 `sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::context`,
 `sllvm::types`, `sllvm::modules`, `sllvm::functions`, `sllvm::blocks`,
-`sllvm::values`, `sllvm::builder`, `sllvm::metadata`, `sllvm::enums`,
-`sllvm::globals`, and `sllvm::attributes`.
+`sllvm::values`, `sllvm::builder`, `sllvm::metadata`, `sllvm::debug`,
+`sllvm::enums`, `sllvm::globals`, and `sllvm::attributes`.
 
 ### Internal safe helpers
 
@@ -104,6 +104,9 @@ Its files are:
 | `ffi/named_metadata.sl` | Raw named metadata lookup, insertion, iteration, operand copying, and append wrappers. |
 | `ffi/module_flags.sl` | Raw module flag copying, lookup, and validated append wrappers. |
 | `ffi/metadata_attachments.sl` | Raw instruction and global-object metadata attachment wrappers. |
+| `ffi/core_debug.sl` | LLVM 23.1 C declarations for debug info, DIBuilder, debug metadata, and debug records. |
+| `ffi/debug_builder.sl` | Raw DIBuilder lifecycle, debug metadata constructors, record insertion, and debug-flag validation. |
+| `ffi/debug_queries.sl` | Raw debug metadata queries, text extraction, operand access, debug-location attachment, subprogram queries, and compile-unit detection. |
 | `ffi/attributes.sl` | Raw enum and string attribute creation, queries, and function/call-site CRUD wrappers. |
 | `ffi/builder.sl` | Raw builder lifecycle, positions, constants, arithmetic, calls, and basic terminators. |
 | `ffi/builder_integer.sl` | Raw flagged integer arithmetic, shifts, and bitwise wrappers. |
@@ -133,6 +136,7 @@ Its files are:
 | `ffi/values_tests.sl` | Unit tests for value-kind and integer-constant FFI wrappers. |
 | `ffi/builder_tests.sl` | Unit tests for builder, signature, and block-parent FFI wrappers. |
 | `ffi/builder_operations_tests.sl` | Unit tests for 3c raw builder, sync-scope, aggregate, atomic, and instruction-utility wrappers. |
+| `ffi/debug_builder_tests.sl` | Unit tests for raw DIBuilder handles, kind and string validation, debug records, debug queries, and disposer lifecycle. |
 
 Every `unsafe` block documents its invariant: non-null, live owner, initialized,
 and ABI-correct arguments.
@@ -141,7 +145,7 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
@@ -155,6 +159,7 @@ and ABI-correct arguments.
 | `blocks` | `BasicBlock` with `name`, `set_name`, `is_same`, `to_value`, `function`, `next_block`, `previous_block`, `terminator`, `instruction_count`, `first_instruction`, `last_instruction`, `instruction_at`, `predecessor_count`, and `predecessor_at`; `Function` methods `basic_block_count`, `append_basic_block`, `insert_basic_block_before`, `insert_basic_block_after`, `last_basic_block`, `move_basic_block_before`, `move_basic_block_after`, `delete_basic_block`, `entry_block`, `basic_block_at`, and `named_basic_block`. |
 | `values` | `IntValue`, `FloatValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, and universal `Value` handles; instruction inspection and editing utilities (`opcode`, `parent_block`, `next_instruction`, `previous_instruction`, `is_terminator`, `erase_from_parent`, `replace_all_uses_with`, PHI incoming helpers, `tail_call_kind`/`set_tail_call_kind`); `ConstantValue`, `InlineAsmValue`, `BlockAddressValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, and `InlineAsmDialect`; `ConstantValue::to_value`, context constant constructors, and `Function::block_address`; `Module::value_of_constant`. |
 | `metadata` | `Metadata`, `MetadataValue`, `MetadataKind`, `NamedMetadata`, and `ModuleFlag` handles; `Context::md_string`, `md_node`, `md_tuple`, `metadata_as_value`, and `metadata_kind_id`; `Metadata` kind/string/node/operand/printing queries; module named metadata lookup/insertion/iteration/operands/append; module flags (`add_module_flag`, `module_flag`, `module_flags`); metadata attachments on `Value`, `InstructionValue`, `Function`, and `GlobalVariable`; `ModuleFlagBehavior` in `enums` and root exports. |
+| `debug` | `DIBuilder` lifecycle (`new`, `new_disallow_unresolved`, `finalize`, `finalize_subprogram`), debug scopes, basic and subroutine types, variables, expressions, locations, labels, imported entities, debug records, function subprogram attachment, and debug metadata queries; `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, and `DebugFlags` in `enums` and root exports. |
 | `builder` | `Builder` with `new`, `context`, `insertion_block`, `position_at_end`, `position_before`, `clear_insertion_point`, `int_constant`, `float_constant`, integer arithmetic and flags, bitwise operations, floating-point arithmetic and fast-math flags, `build_icmp`, `build_fcmp`, all cast builders and `build_freeze`, `build_call`, `build_ret`, `build_ret_void`, `build_ret_float`, `build_br`, `build_condbr`, `build_switch`, `build_indirectbr`, `build_invoke`, `build_landingpad`, `build_resume`, `build_callbr`, `build_callbr_inline_asm`, `build_unreachable`, memory builders (`build_alloca`, `build_array_alloca`, `build_malloc`, `build_array_malloc`, `build_free`, `build_load`, `build_load_with_options`, `build_store`, `build_store_with_options`, `build_global_string`), GEP builders (`build_gep`, `build_in_bounds_gep`, `build_gep_with_flags`, `build_struct_gep`), atomic builders (`build_fence`, `build_atomic_rmw`, `build_atomic_cmpxchg`), memory intrinsics (`build_memset`, `build_memcpy`, `build_memmove`), aggregate/vector builders (`build_phi`, `build_select`, `build_va_arg`, `build_extract_element`, `build_insert_element`, `build_shuffle_vector`, `build_extract_value`, `build_insert_value`), value-based call builders (`build_call_with_values`, `build_indirect_call`, `build_invoke_with_values`, `build_indirect_invoke`, `build_callbr_with_values`, `build_callbr_inline_asm_with_values`); `FastMathFlags`, `IntegerArithmeticFlags`, `LoadOptions`, `StoreOptions`, and `AtomicCmpXchgOptions`. |
 
 `ErrorKind` implements `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>`, and
@@ -476,8 +481,11 @@ classifies metadata, `NamedMetadata` is a module-owned borrowed handle, and
 and instruction/function/global/value metadata attachments are validated before
 LLVM. The FFI wrappers validate context ownership, type categories, literal
 grammar, vector shapes, cast rules, GEP index traversal, metadata kinds, MDNode
-requirements, and metadata ownership before calling LLVM. See
-[constants.md](constants.md) and [metadata.md](metadata.md).
+requirements, and metadata ownership before calling LLVM. Debug builders,
+scopes, variables, locations, records, and subprogram attachment are validated
+for kind, scope, context, and module ownership before calling LLVM. See
+[constants.md](constants.md), [metadata.md](metadata.md), and
+[debug.md](debug.md).
 
 ## LLVM version, linking, and target initialization
 

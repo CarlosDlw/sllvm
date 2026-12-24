@@ -47,6 +47,12 @@
 //!   and [`ModuleFlag`] for metadata strings, nodes, tuples, metadata-as-value
 //!   handles, named metadata, module flags, and metadata attachments;
 //! - [`ModuleFlagBehavior`] for module flag linking behaviors;
+//! - [`DIBuilder`] for LLVM debug-information construction, [`DIFile`],
+//!   [`DICompileUnit`], [`DISubprogram`], lexical scopes, namespaces, modules,
+//!   imported entities, variables, expressions, locations, and subprogram
+//!   attachment, with [`DWARFSourceLanguage`], [`DWARFEmissionKind`],
+//!   [`ChecksumKind`], [`TypeEncoding`], [`DebugFlag`], and [`DebugFlags`]
+//!   for compile-unit, checksum, type-encoding, and debug-flag values;
 //! - [`Attribute`], [`AttributeKind`], [`AttributeLocation`], and
 //!   [`EnumAttribute`] for context-owned enum and string attributes, the enum
 //!   attribute catalog, and function, parameter, return, and call-site CRUD;
@@ -59,8 +65,8 @@
 //!
 //! The package exposes the modules `error`, `support`, `targets`, `context`,
 //! `types`, `modules`, `functions`, `blocks`, `values`, `attributes`, `builder`,
-//! `metadata`, `enums`, and `globals`, and re-exports their principal items
-//! here.
+//! `metadata`, `debug`, `enums`, and `globals`, and re-exports their principal
+//! items here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -81,6 +87,12 @@ public use enums::AtomicRMWBinOp;
 public use enums::CallingConv;
 public use enums::ComdatSelectionKind;
 public use enums::ModuleFlagBehavior;
+public use enums::DWARFSourceLanguage;
+public use enums::DWARFEmissionKind;
+public use enums::ChecksumKind;
+public use enums::DebugFlag;
+public use enums::DebugFlags;
+public use enums::TypeEncoding;
 public use enums::TailCallKind;
 public use enums::DLLStorageClass;
 public use enums::IntPredicate;
@@ -115,6 +127,25 @@ public use metadata::MetadataKind;
 public use metadata::MetadataValue;
 public use metadata::NamedMetadata;
 public use metadata::ModuleFlag;
+public use debug::DIBuilder;
+public use debug::DIScope;
+public use debug::DIFile;
+public use debug::DICompileUnit;
+public use debug::DISubprogram;
+public use debug::DILexicalBlock;
+public use debug::DILexicalBlockFile;
+public use debug::DINamespace;
+public use debug::DIModule;
+public use debug::DIImportedEntity;
+public use debug::DILocalVariable;
+public use debug::DIGlobalVariable;
+public use debug::DIGlobalVariableExpression;
+public use debug::DIExpression;
+public use debug::DILocation;
+public use debug::DILabel;
+public use debug::DIType;
+public use debug::DIBasicType;
+public use debug::DISubroutineType;
 public use builder::Builder;
 public use builder::FastMathFlags;
 public use builder::IntegerArithmeticFlags;
