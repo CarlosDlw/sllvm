@@ -1,8 +1,10 @@
 # Typed value handles
 
-sllvm exposes three typed, borrowed value handles for the core IR slice:
+sllvm exposes four typed, borrowed value handles for the core IR slice:
 
 - `IntValue<'m, 'ctx>` for integer constants, integer parameters, and integer
+  instruction results;
+- `FloatValue<'m, 'ctx>` for floating-point constants, parameters, and
   instruction results;
 - `FunctionValue<'m, 'ctx>` for a function used as a value, such as a call
   callee;
@@ -40,6 +42,30 @@ slot. Renaming a parameter or instruction result accepts Unicode and empty
 names; an interior zero byte returns `ErrorKind::NulInString` and keeps the
 previous name. LLVM adds a numeric suffix when a name collides in the same
 function.
+
+## FloatValue
+
+Obtain a `FloatValue` from:
+
+- `Builder::float_constant(type, value)` for a floating-point constant;
+- `Parameter::as_float_value()` for a floating-point parameter;
+- `InstructionValue::as_float_value()` for an instruction whose result is a
+  floating-point value;
+- `Value::to_float_value()` for a universal value with a floating-point type.
+
+| Method | Result | Meaning |
+|--------|--------|---------|
+| `value.value_type()` | `Result<Type<'ctx>, Error>` | Floating-point type in its context. |
+| `value.to_value()` | `Value<'m, 'ctx>` | Erases the typed handle to a universal `Value`. |
+| `value.name()` | `Result<String, Error>` | Current name; constants and unnamed instructions return an empty string. |
+| `value.set_name(name)` | `Result<(), Error>` | Renames a parameter or instruction result. |
+| `value.is_same(other)` | `bool` | Compares the underlying LLVM values. |
+
+`FloatValue` always wraps a floating-point type. `Parameter::as_float_value()`,
+`InstructionValue::as_float_value()`, and `Value::to_float_value()` reject
+non-floating-point values with `ErrorKind::InvalidArgument` and the message
+`value is not a floating-point value`. Naming a floating-point constant returns
+`ErrorKind::InvalidArgument` with `floating-point constant cannot be named`.
 
 ## FunctionValue
 
@@ -100,6 +126,7 @@ context.
 | `value.print_to_string()` | `Result<String, Error>` | LLVM printed value text. |
 | `value.is_same(other)` | `bool` | Compares underlying LLVM values. |
 | `value.to_int_value()` | `Result<IntValue, Error>` | Integer view or `value is not an integer`. |
+| `value.to_float_value()` | `Result<FloatValue, Error>` | Floating-point view or `value is not a floating-point value`. |
 | `value.to_function_value()` | `Result<FunctionValue, Error>` | Function view or `value is not a function`. |
 | `value.to_instruction_value()` | `Result<InstructionValue, Error>` | Instruction view or `value is not an instruction`. |
 | `value.to_global_variable()` | `Result<GlobalVariable, Error>` | Global variable view or `value is not a global variable`. |

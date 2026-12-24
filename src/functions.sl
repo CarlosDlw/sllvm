@@ -14,6 +14,7 @@ use modules::Module;
 use std::result::Result;
 use std::string::String;
 use types::Type;
+use values::FloatValue;
 use values::FunctionValue;
 use values::IntValue;
 use values::Value;
@@ -186,6 +187,23 @@ impl<'m, 'ctx> Clone for Parameter<'m, 'ctx> {
 }
 
 impl<'m, 'ctx> Parameter<'m, 'ctx> {
+  /// Returns the private LLVM parameter value handle.
+  internal func raw_handle(self: *Parameter<'m, 'ctx>) -> ffi::LLVMValueRef {
+    (*self).raw
+  }
+
+  /// Returns the module that owns this parameter.
+  internal func raw_module(self: *Parameter<'m, 'ctx>) -> *'m Module<'ctx> {
+    (*self).owner
+  }
+
+  /// Returns the context owner pointer of this parameter.
+  internal func raw_context_owner(
+    self: *Parameter<'m, 'ctx>,
+  ) -> *'ctx Context {
+    (*self).context
+  }
+
   /// Returns the parameter name as an owned `String`.
   ///
   /// An unnamed parameter returns an empty string.
@@ -212,6 +230,17 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
     self: *Parameter<'m, 'ctx>,
   ) -> Result<IntValue<'m, 'ctx>, Error> {
     IntValue::from_raw((*self).raw, (*self).owner, (*self).context)
+  }
+
+  /// Returns this parameter as a [`FloatValue`] when its type is
+  /// floating-point.
+  ///
+  /// A non-floating parameter returns `ErrorKind::InvalidArgument` with
+  /// `value is not a floating-point value`.
+  public func as_float_value(
+    self: *Parameter<'m, 'ctx>,
+  ) -> Result<FloatValue<'m, 'ctx>, Error> {
+    FloatValue::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
   /// Returns this parameter as a generic [`Value`] handle.

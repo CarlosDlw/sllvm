@@ -95,6 +95,7 @@ extern "c" {
   );
   func LLVMCountParams(function: LLVMValueRef) -> c_uint;
   func LLVMGetParam(function: LLVMValueRef, index: c_uint) -> LLVMValueRef;
+  func LLVMGetParamParent(parameter: LLVMValueRef) -> LLVMValueRef;
   func LLVMCountBasicBlocks(function: LLVMValueRef) -> c_uint;
   func LLVMGetFirstBasicBlock(function: LLVMValueRef) -> LLVMBasicBlockRef;
   func LLVMGetNextBasicBlock(block: LLVMBasicBlockRef) -> LLVMBasicBlockRef;
@@ -584,6 +585,351 @@ extern "c" {
     rhs: LLVMValueRef,
     name: *raw c_char,
   ) -> LLVMValueRef;
+  func LLVMBuildShl(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildLShr(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildAShr(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildAnd(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildOr(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildXor(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFAdd(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFSub(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFMul(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFDiv(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFRem(
+    builder: LLVMBuilderRef,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFNeg(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMSetNUW(instruction: LLVMValueRef, has_nuw: LLVMBool);
+  func LLVMSetNSW(instruction: LLVMValueRef, has_nsw: LLVMBool);
+  func LLVMSetExact(instruction: LLVMValueRef, is_exact: LLVMBool);
+  func LLVMGetFastMathFlags(instruction: LLVMValueRef) -> LLVMFastMathFlags;
+  func LLVMSetFastMathFlags(
+    instruction: LLVMValueRef,
+    flags: LLVMFastMathFlags,
+  );
+  func LLVMCanValueUseFastMathFlags(instruction: LLVMValueRef) -> LLVMBool;
+  func LLVMBuildICmp(
+    builder: LLVMBuilderRef,
+    predicate: LLVMIntPredicate,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFCmp(
+    builder: LLVMBuilderRef,
+    predicate: LLVMRealPredicate,
+    lhs: LLVMValueRef,
+    rhs: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildTrunc(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildZExt(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildSExt(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFPTrunc(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFPExt(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFPToUI(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFPToSI(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildUIToFP(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildSIToFP(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildPtrToInt(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildIntToPtr(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildBitCast(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildAddrSpaceCast(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    destination_type: LLVMTypeRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildFreeze(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildSwitch(
+    builder: LLVMBuilderRef,
+    value: LLVMValueRef,
+    default_destination: LLVMBasicBlockRef,
+    case_count: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMBuildIndirectBr(
+    builder: LLVMBuilderRef,
+    address: LLVMValueRef,
+    destination_count: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMBuildInvoke2(
+    builder: LLVMBuilderRef,
+    function_type: LLVMTypeRef,
+    callee: LLVMValueRef,
+    arguments: *raw mut LLVMValueRef,
+    argument_count: c_uint,
+    then_block: LLVMBasicBlockRef,
+    catch_block: LLVMBasicBlockRef,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMBuildResume(
+    builder: LLVMBuilderRef,
+    exception: LLVMValueRef,
+  ) -> LLVMValueRef;
+  func LLVMBuildCallBr(
+    builder: LLVMBuilderRef,
+    function_type: LLVMTypeRef,
+    callee: LLVMValueRef,
+    default_destination: LLVMBasicBlockRef,
+    indirect_destinations: *raw mut LLVMBasicBlockRef,
+    indirect_destination_count: c_uint,
+    arguments: *raw mut LLVMValueRef,
+    argument_count: c_uint,
+    bundles: *raw mut *raw mut c_void,
+    bundle_count: c_uint,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMAddCase(
+    switch_instruction: LLVMValueRef,
+    on_value: LLVMValueRef,
+    destination: LLVMBasicBlockRef,
+  );
+  func LLVMAddDestination(
+    indirect_branch: LLVMValueRef,
+    destination: LLVMBasicBlockRef,
+  );
+  func LLVMBuildLandingPad(
+    builder: LLVMBuilderRef,
+    result_type: LLVMTypeRef,
+    personality_fn: LLVMValueRef,
+    clause_count: c_uint,
+    name: *raw c_char,
+  ) -> LLVMValueRef;
+  func LLVMAddClause(
+    landing_pad: LLVMValueRef,
+    clause_value: LLVMValueRef,
+  );
+  func LLVMSetCleanup(
+    landing_pad: LLVMValueRef,
+    is_cleanup: LLVMBool,
+  );
+
+  // llvm-c/Core.h — attributes and call-site queries
+  func LLVMGetEnumAttributeKindForName(
+    name: *raw c_char,
+    name_length: size_t,
+  ) -> c_uint;
+  func LLVMCreateEnumAttribute(
+    context: LLVMContextRef,
+    kind: c_uint,
+    value: u64,
+  ) -> LLVMAttributeRef;
+  func LLVMGetEnumAttributeKind(attribute: LLVMAttributeRef) -> c_uint;
+  func LLVMGetEnumAttributeValue(attribute: LLVMAttributeRef) -> u64;
+  func LLVMCreateStringAttribute(
+    context: LLVMContextRef,
+    key: *raw c_char,
+    key_length: c_uint,
+    value: *raw c_char,
+    value_length: c_uint,
+  ) -> LLVMAttributeRef;
+  func LLVMGetStringAttributeKind(
+    attribute: LLVMAttributeRef,
+    length: *raw mut c_uint,
+  ) -> *raw c_char;
+  func LLVMGetStringAttributeValue(
+    attribute: LLVMAttributeRef,
+    length: *raw mut c_uint,
+  ) -> *raw c_char;
+  func LLVMIsEnumAttribute(attribute: LLVMAttributeRef) -> LLVMBool;
+  func LLVMIsStringAttribute(attribute: LLVMAttributeRef) -> LLVMBool;
+  func LLVMIsTypeAttribute(attribute: LLVMAttributeRef) -> LLVMBool;
+  func LLVMAddAttributeAtIndex(
+    function: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    attribute: LLVMAttributeRef,
+  );
+  func LLVMGetAttributeCountAtIndex(
+    function: LLVMValueRef,
+    index: LLVMAttributeIndex,
+  ) -> c_uint;
+  func LLVMGetAttributesAtIndex(
+    function: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    attributes: *raw mut LLVMAttributeRef,
+  );
+  func LLVMGetEnumAttributeAtIndex(
+    function: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    kind: c_uint,
+  ) -> LLVMAttributeRef;
+  func LLVMGetStringAttributeAtIndex(
+    function: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    key: *raw c_char,
+    key_length: c_uint,
+  ) -> LLVMAttributeRef;
+  func LLVMRemoveEnumAttributeAtIndex(
+    function: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    kind: c_uint,
+  );
+  func LLVMRemoveStringAttributeAtIndex(
+    function: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    key: *raw c_char,
+    key_length: c_uint,
+  );
+  func LLVMAddCallSiteAttribute(
+    call: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    attribute: LLVMAttributeRef,
+  );
+  func LLVMGetCallSiteAttributeCount(
+    call: LLVMValueRef,
+    index: LLVMAttributeIndex,
+  ) -> c_uint;
+  func LLVMGetCallSiteAttributes(
+    call: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    attributes: *raw mut LLVMAttributeRef,
+  );
+  func LLVMGetCallSiteEnumAttribute(
+    call: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    kind: c_uint,
+  ) -> LLVMAttributeRef;
+  func LLVMGetCallSiteStringAttribute(
+    call: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    key: *raw c_char,
+    key_length: c_uint,
+  ) -> LLVMAttributeRef;
+  func LLVMRemoveCallSiteEnumAttribute(
+    call: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    kind: c_uint,
+  );
+  func LLVMRemoveCallSiteStringAttribute(
+    call: LLVMValueRef,
+    index: LLVMAttributeIndex,
+    key: *raw c_char,
+    key_length: c_uint,
+  );
+  func LLVMGetInstructionOpcode(instruction: LLVMValueRef) -> LLVMOpcode;
+  func LLVMGetNumArgOperands(instruction: LLVMValueRef) -> c_uint;
+  func LLVMGetCalledFunctionType(call: LLVMValueRef) -> LLVMTypeRef;
 
   // llvm-c/Analysis.h
   func LLVMVerifyModule(

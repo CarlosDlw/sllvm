@@ -43,6 +43,22 @@ internal type LLVMBasicBlockRef = *raw mut LLVMOpaqueBasicBlock;
 extern type LLVMOpaqueBuilder;
 internal type LLVMBuilderRef = *raw mut LLVMOpaqueBuilder;
 
+/// C `struct LLVMOpaqueAttributeRef *`, a context-owned attribute handle.
+extern type LLVMOpaqueAttributeRef;
+internal type LLVMAttributeRef = *raw mut LLVMOpaqueAttributeRef;
+
+/// C `LLVMAttributeIndex`, an unsigned attribute-slot index.
+internal type LLVMAttributeIndex = c_uint;
+
+/// C `LLVMIntPredicate`, an enum whose values fit in 32 bits.
+internal type LLVMIntPredicate = c_uint;
+
+/// C `LLVMRealPredicate`, an enum whose values fit in 32 bits.
+internal type LLVMRealPredicate = c_uint;
+
+/// C `LLVMFastMathFlags`, an unsigned bit mask.
+internal type LLVMFastMathFlags = c_uint;
+
 /// C `struct LLVMOpaqueMetadata *`, a context-owned metadata handle.
 extern type LLVMOpaqueMetadata;
 internal type LLVMMetadataRef = *raw mut LLVMOpaqueMetadata;

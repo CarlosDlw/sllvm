@@ -1,9 +1,11 @@
 # Handles tipados de valor
 
-O sllvm expõe três handles tipados e emprestados para a fatia central de IR:
+O sllvm expõe quatro handles tipados e emprestados para a fatia central de IR:
 
 - `IntValue<'m, 'ctx>` para constantes inteiras, parâmetros inteiros e
   resultados de instruções inteiras;
+- `FloatValue<'m, 'ctx>` para constantes, parâmetros e resultados de instruções
+  de ponto flutuante;
 - `FunctionValue<'m, 'ctx>` para uma função usada como valor, como um destino
   de chamada;
 - `InstructionValue<'m, 'ctx>` para instruções construídas pelo `Builder`,
@@ -41,6 +43,30 @@ espaço para nome. Renomear um parâmetro ou resultado de instrução aceita nom
 Unicode e vazios; um byte zero interno retorna `ErrorKind::NulInString` e
 mantém o nome anterior. O LLVM adiciona um sufixo numérico quando um nome
 colide na mesma função.
+
+## FloatValue
+
+Obtenha um `FloatValue` de:
+
+- `Builder::float_constant(type, value)` para uma constante de ponto flutuante;
+- `Parameter::as_float_value()` para um parâmetro de ponto flutuante;
+- `InstructionValue::as_float_value()` para uma instrução cujo resultado é um
+  valor de ponto flutuante;
+- `Value::to_float_value()` para um valor universal com tipo de ponto flutuante.
+
+| Método | Resultado | Significado |
+|--------|-----------|-------------|
+| `value.value_type()` | `Result<Type<'ctx>, Error>` | Tipo de ponto flutuante no seu contexto. |
+| `value.to_value()` | `Value<'m, 'ctx>` | Apaga o handle tipado para um `Value` universal. |
+| `value.name()` | `Result<String, Error>` | Nome atual; constantes e instruções sem nome retornam string vazia. |
+| `value.set_name(name)` | `Result<(), Error>` | Renomeia um parâmetro ou resultado de instrução. |
+| `value.is_same(other)` | `bool` | Compara os valores LLVM subjacentes. |
+
+`FloatValue` sempre envolve um tipo de ponto flutuante. `Parameter::as_float_value()`,
+`InstructionValue::as_float_value()` e `Value::to_float_value()` rejeitam
+valores não flutuantes com `ErrorKind::InvalidArgument` e a mensagem
+`value is not a floating-point value`. Nomear uma constante flutuante retorna
+`ErrorKind::InvalidArgument` com `floating-point constant cannot be named`.
 
 ## FunctionValue
 
@@ -101,6 +127,7 @@ ao contexto do módulo.
 | `value.print_to_string()` | `Result<String, Error>` | Texto impresso pelo LLVM. |
 | `value.is_same(other)` | `bool` | Compara os valores LLVM subjacentes. |
 | `value.to_int_value()` | `Result<IntValue, Error>` | Visão de inteiro ou `value is not an integer`. |
+| `value.to_float_value()` | `Result<FloatValue, Error>` | Visão de ponto flutuante ou `value is not a floating-point value`. |
 | `value.to_function_value()` | `Result<FunctionValue, Error>` | Visão de função ou `value is not a function`. |
 | `value.to_instruction_value()` | `Result<InstructionValue, Error>` | Visão de instrução ou `value is not an instruction`. |
 | `value.to_global_variable()` | `Result<GlobalVariable, Error>` | Visão de variável global ou `value is not a global variable`. |

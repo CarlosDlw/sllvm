@@ -11,6 +11,7 @@ use error::ErrorKind;
 use std::result::Result;
 use std::vec::Vec;
 use types::Type;
+use values::FloatValue;
 use values::FunctionValue;
 use values::InstructionValue;
 use values::IntValue;
@@ -150,6 +151,65 @@ impl<'m, 'ctx> Builder<'m, 'ctx> {
       }
     };
     if value_type as usize != return_type as usize {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "return value type does not match function return type",
+      ));
+    }
+    let raw = match ffi::raw_build_ret(self.raw_handle(), value.raw_handle()) {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    InstructionValue::from_raw(raw, (*self).owner, (*self).context)
+  }
+
+  /// Builds a `ret value` terminator for a floating-point value.
+  ///
+  /// A void function returns `ErrorKind::InvalidArgument` with
+  /// `function return type is void; use build_ret_void`. A value from another
+  /// module returns `ErrorKind::WrongOwner`; a mismatched value type returns
+  /// `ErrorKind::InvalidArgument` with
+  /// `return value type does not match function return type`.
+  public func build_ret_float<'b>(
+    self: *'b Builder<'m, 'ctx>,
+    value: FloatValue<'m, 'ctx>,
+  ) -> Result<InstructionValue<'m, 'ctx>, Error> {
+    let block = match self.ensure_terminator_position() {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    let return_type = match current_return_type(block) {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    if ffi::type_is_void(return_type) {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "function return type is void; use build_ret_void",
+      ));
+    }
+    if !same_module(
+      self.raw_module_owner().raw_handle(),
+      value.raw_owner_module().raw_handle(),
+    ) {
+      return Result::Err(Error::with_message(
+        ErrorKind::WrongOwner,
+        "value belongs to a different LLVM module",
+      ));
+    }
+    let value_type = match value.value_type() {
+      Result::Ok(ty) => ty,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    if value_type.raw_handle() as usize != return_type as usize {
       return Result::Err(Error::with_message(
         ErrorKind::InvalidArgument,
         "return value type does not match function return type",

@@ -133,6 +133,173 @@ Seal de handles `IntValue`, como `&args[..]`.
 Use `call.as_int_value()` para consumir o resultado inteiro de uma chamada. Uma
 chamada void rejeita `as_int_value()` com `value is not an integer`.
 
+## Flags inteiros e operações bit a bit
+
+`IntegerArithmeticFlags` carrega os modificadores `nsw`, `nuw` e `exact`.
+Construa conjuntos com `none()`, `nsw()`, `nuw()`, `exact()` ou
+`from_bools(nsw, nuw, exact)`, e consulte com `has_nsw()`, `has_nuw()`,
+`has_exact()` e `is_empty()`.
+
+| Método | Aceita |
+|--------|--------|
+| `build_add_with_flags`, `build_sub_with_flags`, `build_mul_with_flags` | `nsw` e `nuw` |
+| `build_sdiv_with_flags`, `build_udiv_with_flags` | `exact` |
+| `build_shl_with_flags` | `nsw` e `nuw` |
+| `build_lshr_with_flags`, `build_ashr_with_flags` | `exact` |
+
+Cada método com flags valida posse e tipos inteiros iguais como a aritmética
+simples e rejeita flags não suportadas antes de chamar o LLVM com
+`ErrorKind::InvalidArgument` e `nsw flag is not valid for NAME`, `nuw flag is
+not valid for NAME` ou `exact flag is not valid for NAME`.
+
+Deslocamentos e operações bit a bit simples são `build_shl`, `build_lshr`,
+`build_ashr`, `build_and`, `build_or` e `build_xor`. Todos retornam
+`Result<IntValue<'m, 'ctx>, Error>` e usam a mesma validação de operandos da
+aritmética inteira.
+
+## Constantes e aritmética de ponto flutuante
+
+`builder.float_constant(float_type, value)` cria uma constante de ponto
+flutuante a partir de um `f64` e retorna `Result<FloatValue<'m, 'ctx>, Error>`.
+Tipo de outro contexto retorna `ErrorKind::WrongOwner` com
+`type belongs to a different LLVM context`; tipo não flutuante retorna
+`ErrorKind::InvalidArgument` com `type is not a floating-point type`.
+`FloatValue` fornece `value_type()`, `to_value()`, `name()`, `set_name()` e
+`is_same()`. Nomear uma constante retorna `ErrorKind::InvalidArgument` com
+`floating-point constant cannot be named`.
+
+`build_fadd`, `build_fsub`, `build_fmul`, `build_fdiv`, `build_frem` e
+`build_fneg` retornam `Result<FloatValue<'m, 'ctx>, Error>`. As variantes
+`_with_flags` aceitam um `FastMathFlags`. Os dois operandos precisam ser valores
+de ponto flutuante do módulo do builder com o mesmo tipo; valor de outro módulo
+retorna `ErrorKind::WrongOwner` com `value belongs to a different LLVM module`
+e tipo diferente retorna `ErrorKind::InvalidArgument` com `floating operands
+must have the same type`.
+
+`FastMathFlags` espelha `LLVMFastMathFlags`: `allow_reassoc()` (bit 0),
+`no_nans()` (bit 1), `no_infs()` (bit 2), `no_signed_zeros()` (bit 3),
+`allow_reciprocal()` (bit 4), `allow_contract()` (bit 5) e `approx_func()`
+(bit 6). `all()` retorna todos os sete bits (`127`). `from_bits(bits)` rejeita
+qualquer bit fora de `0..=127` com `ErrorKind::InvalidArgument` e
+`unknown fast-math flag`. `bits()`, `contains(other)`, `union(other)` e
+`is_empty()` inspecionam os valores de flag.
+
+## Comparações
+
+`build_icmp(predicate, lhs, rhs, name)` aceita um `IntPredicate` e retorna um
+`IntValue` `i1`. `IntPredicate` fornece `Eq`, `Ne`, `Ugt`, `Uge`, `Ult`,
+`Ule`, `Sgt`, `Sge`, `Slt`, `Sle` e `Unknown(u32)` com os códigos LLVM 32 a 41.
+`build_fcmp(predicate, lhs, rhs, name)` aceita um `RealPredicate` e retorna um
+`IntValue` `i1`. `RealPredicate` fornece `False`, `Oeq`, `Ogt`, `Oge`, `Olt`,
+`Ole`, `One`, `Ord`, `Uno`, `Ueq`, `Ugt`, `Uge`, `Ult`, `Ule`, `Une`, `True` e
+`Unknown(u32)` com os códigos LLVM 0 a 15. Os dois enums fornecem `code()` e
+`name()`.
+
+Posse e tipos iguais dos operandos são validados como na aritmética. Predicado
+inteiro `Unknown` retorna `ErrorKind::InvalidArgument` com `unknown integer
+comparison predicate`; predicado flutuante fora da faixa retorna
+`ErrorKind::InvalidArgument` com `unknown floating-point comparison predicate`.
+
+## Casts e freeze
+
+| Método | Origem para destino |
+|--------|---------------------|
+| `build_trunc(value, destination_type, name)` | Inteiro para inteiro mais estreito |
+| `build_zext(value, destination_type, name)` | Inteiro para inteiro mais largo |
+| `build_sext(value, destination_type, name)` | Inteiro para inteiro mais largo |
+| `build_fptrunc(value, destination_type, name)` | Ponto flutuante para ponto flutuante mais estreito |
+| `build_fpext(value, destination_type, name)` | Ponto flutuante para ponto flutuante mais largo |
+| `build_fptoui(value, destination_type, name)` | Ponto flutuante para inteiro |
+| `build_fptosi(value, destination_type, name)` | Ponto flutuante para inteiro |
+| `build_uitofp(value, destination_type, name)` | Inteiro para ponto flutuante |
+| `build_sitofp(value, destination_type, name)` | Inteiro para ponto flutuante |
+| `build_ptrtoint(value, destination_type, name)` | `Value` ponteiro para inteiro |
+| `build_inttoptr(value, destination_type, name)` | Inteiro para `Value` ponteiro |
+| `build_bitcast(value, destination_type, name)` | `Value` ponteiro ou escalar/vetor fixo de mesma largura |
+| `build_addrspacecast(value, destination_type, name)` | Ponteiro para ponteiro com espaço de endereço diferente |
+| `build_freeze(value, name)` | Qualquer `Value` de primeira classe |
+
+Casts inteiros e flutuantes retornam o handle tipado correspondente;
+operações de ponteiro e `freeze` retornam `Value<'m, 'ctx>`. Tipos de destino
+pertencem ao contexto do builder e valores ao seu módulo. Erros de validação
+incluem:
+
+- categoria errada de destino: `trunc destination must be an integer type`,
+  `zext destination must be an integer type`, `sext destination must be an
+  integer type`, `fptrunc destination must be a floating-point type`, `fpext
+  destination must be a floating-point type`, `fptoui destination must be an
+  integer type`, `fptosi destination must be an integer type`, `uitofp
+  destination must be a floating-point type`, `sitofp destination must be a
+  floating-point type`, `ptrtoint destination must be an integer type` ou
+  `inttoptr destination must be a pointer type`;
+- largura errada de destino: `trunc requires source width greater than
+  destination width`, `zext requires destination width greater than source
+  width`, `sext requires destination width greater than source width`,
+  `fptrunc requires source width greater than destination width` ou `fpext
+  requires destination width greater than source width`;
+- forma errada de ponteiro na origem ou destino: `ptrtoint source must be a
+  pointer value`, `addrspacecast source must be a pointer value`, `addrspacecast
+  destination must be a pointer type`, `bitcast cannot change address space;
+  use build_addrspacecast`, `bitcast cannot convert between pointer and
+  non-pointer types` ou `addrspacecast requires different source and
+  destination address spaces`;
+- tipo ou largura não suportados em bitcast: `bitcast requires scalar or
+  fixed-vector types`, `bitcast requires source and destination types of the
+  same bit width` ou `bitcast pointer width is not known without a data layout`;
+- `freeze` em valor não primeira classe: `freeze requires a first-class value`.
+
+## Terminadores estendidos
+
+`build_switch(condition, default_destination, case_values, case_blocks)` exige
+lista de casos não vazia com valores e blocos de mesmo tamanho; cada valor de
+caso deve ser constante inteira do tipo da condição e distinto, e cada destino
+deve estar na função atual. Erros incluem `switch requires at least one case`,
+`switch case values and destinations must have the same length`, `switch case
+value must be an integer constant`, `switch case value type must match
+condition type`, `switch case values must be distinct` e `too many switch
+cases`.
+
+`build_indirectbr(address, destinations)` recebe um `Value` ponteiro e lista de
+destinos não vazia e distinta. Erros incluem `indirectbr address must be a
+pointer value`, `indirectbr requires at least one destination`, `indirectbr
+destinations must be distinct` e `too many indirect branch destinations`.
+
+`build_invoke(function, arguments, then_block, catch_block, name)` valida os
+argumentos como `build_call`; os dois destinos precisam ser blocos diferentes
+da função atual (senão `invoke then and catch destinations must be different`).
+A verificação do LLVM exige que o destino de unwind comece com `landingpad` ou
+outra instrução excepcional.
+
+`build_landingpad(result_type, cleanup, clauses, name)` retorna um `Value`.
+A função atual precisa ter personalidade (`landingpad requires a function
+personality`); `result_type` deve ser um tipo struct no contexto do builder
+(`landingpad result type must be a struct type`); cada cláusula deve ser uma
+constante ponteiro ou array do contexto (`landingpad clause must be a pointer
+or array constant`); e lista de cláusulas vazia exige cleanup (`landingpad
+requires cleanup or at least one clause`). Excesso de cláusulas retorna `too
+many landingpad clauses`.
+
+`build_resume(exception)` exige valor de exceção não void e personalidade na
+função; erros são `resume requires a function personality` e `resume requires
+a non-void value`.
+
+`build_callbr(function, arguments, default_destination, indirect_destinations,
+name)` exige chamado interno LLVM (prefixo `llvm.`) e retorna `callbr callee
+must be inline assembly or an LLVM intrinsic` caso contrário. A lista de
+destinos indiretos deve ser não vazia, distinta do destino padrão e entre si
+(`callbr requires at least one indirect destination`, `too many callbr
+indirect destinations`, `callbr destinations must be distinct`). Para assembly
+inline use `build_callbr_inline_asm(callee, arguments, default_destination,
+indirect_destinations, name)`; o assembly inline deve pertencer ao contexto do
+builder e ter restrição de label (`!`), senão `callbr inline assembly requires
+a label constraint`. As duas formas validam argumentos de chamada como
+`build_call` e destinos como `build_br`.
+
+`build_ret_float(value)` constrói um `ret` de ponto flutuante e valida a função
+atual com os mesmos erros de `build_ret`: tipos incompatíveis retornam `return
+value type does not match function return type` e função void retorna
+`function return type is void; use build_ret_void`.
+
 ## Exemplo
 
 ```seal

@@ -191,6 +191,23 @@ impl<'m, 'ctx> InstructionValue<'m, 'ctx> {
     IntValue::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
+  /// Returns a [`FloatValue`] view when this instruction produces a
+  /// floating-point value.
+  ///
+  /// A non-floating result returns `ErrorKind::InvalidArgument` with
+  /// `value is not a floating-point value`.
+  public func as_float_value(
+    self: *InstructionValue<'m, 'ctx>,
+  ) -> Result<FloatValue<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    FloatValue::from_raw((*self).raw, (*self).owner, (*self).context)
+  }
+
   /// Reports whether both handles name the same LLVM instruction.
   public func is_same(
     self: *InstructionValue<'m, 'ctx>,

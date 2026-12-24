@@ -203,3 +203,58 @@ func raw_builder_null_handles_are_rejected() {
   assert(raw_expect_builder_error(raw_build_urem(null_builder, null_value, null_value, "urem")).kind() == ErrorKind::NullHandle);
   raw_dispose_builder(null_builder);
 }
+
+@test
+func raw_extended_builder_wrappers_reject_null_handles() {
+  let null_builder = 0usize as LLVMBuilderRef;
+  let null_block = 0usize as LLVMBasicBlockRef;
+  let null_value = 0usize as LLVMValueRef;
+  let null_type = 0usize as LLVMTypeRef;
+  let null_attr = 0usize as LLVMAttributeRef;
+  let null_args = 0usize as *raw mut LLVMValueRef;
+  let null_blocks = 0usize as *raw mut LLVMBasicBlockRef;
+  assert(raw_expect_builder_error(raw_build_add_flags(null_builder, null_value, null_value, "add", true, false, false)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_sub_flags(null_builder, null_value, null_value, "sub", true, false, false)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_mul_flags(null_builder, null_value, null_value, "mul", false, true, false)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_sdiv_flags(null_builder, null_value, null_value, "sdiv", false, false, true)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_udiv_flags(null_builder, null_value, null_value, "udiv", false, false, true)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_shl_flags(null_builder, null_value, null_value, "shl", true, false, false)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_lshr_flags(null_builder, null_value, null_value, "lshr", false, false, true)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_ashr_flags(null_builder, null_value, null_value, "ashr", false, false, true)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_and(null_builder, null_value, null_value, "and")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_or(null_builder, null_value, null_value, "or")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_xor(null_builder, null_value, null_value, "xor")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fadd(null_builder, null_value, null_value, "fadd", 0u32)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fsub(null_builder, null_value, null_value, "fsub", 0u32)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fmul(null_builder, null_value, null_value, "fmul", 0u32)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fdiv(null_builder, null_value, null_value, "fdiv", 0u32)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_frem(null_builder, null_value, null_value, "frem", 0u32)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fneg(null_builder, null_value, "fneg", 0u32)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_icmp(null_builder, 32u32, null_value, null_value, "icmp")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fcmp(null_builder, 1u32, null_value, null_value, "fcmp")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_trunc(null_builder, null_value, null_type, "trunc")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_zext(null_builder, null_value, null_type, "zext")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_sext(null_builder, null_value, null_type, "sext")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fptrunc(null_builder, null_value, null_type, "fptrunc")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fpext(null_builder, null_value, null_type, "fpext")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fptoui(null_builder, null_value, null_type, "fptoui")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_fptosi(null_builder, null_value, null_type, "fptosi")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_uitofp(null_builder, null_value, null_type, "uitofp")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_sitofp(null_builder, null_value, null_type, "sitofp")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_ptrtoint(null_builder, null_value, null_type, "ptrtoint")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_inttoptr(null_builder, null_value, null_type, "inttoptr")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_bitcast(null_builder, null_value, null_type, "bitcast")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_addrspacecast(null_builder, null_value, null_type, "addrspacecast")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_freeze(null_builder, null_value, "freeze")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_switch(null_builder, null_value, null_block, 1usize)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_add_switch_case(null_value, null_value, null_block)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_indirectbr(null_builder, null_value, 1usize)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_add_indirect_destination(null_value, null_block)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_invoke2(null_builder, null_type, null_value, null_args, 0usize, null_block, null_block, "inv")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_resume(null_builder, null_value)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_callbr(null_builder, null_type, null_value, null_block, null_blocks, 1usize, null_args, 0usize, "cbr")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_build_landingpad(null_builder, null_type, 0usize, "lp")).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_add_landingpad_clause(null_value, null_value)).kind() == ErrorKind::NullHandle);
+  assert(raw_expect_builder_error(raw_set_landingpad_cleanup(null_value, true)).kind() == ErrorKind::NullHandle);
+  assert(null_attr.is_null());
+}

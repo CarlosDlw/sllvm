@@ -25,13 +25,14 @@
 //! - [`Function`], [`Parameter`], and [`BasicBlock`] for declaring or defining
 //!   functions, inspecting parameters, setting function properties, and
 //!   creating, inserting, moving, deleting, and querying basic blocks;
-//! - [`IntValue`], [`FunctionValue`], [`InstructionValue`], and [`Value`] for
-//!   typed and generic module-owned value handles;
+//! - [`IntValue`], [`FloatValue`], [`FunctionValue`], [`InstructionValue`],
+//!   and [`Value`] for typed and generic module-owned value handles;
 //! - [`GlobalVariable`], [`GlobalAlias`], [`GlobalIFunc`], and [`Comdat`] for
 //!   module globals, aliases, IFuncs, and comdats;
 //! - [`Linkage`], [`Visibility`], [`DLLStorageClass`], [`UnnamedAddr`],
-//!   [`CallingConv`], [`ThreadLocalMode`], and [`ComdatSelectionKind`] for
-//!   global-value and function enums;
+//!   [`CallingConv`], [`ThreadLocalMode`], [`ComdatSelectionKind`],
+//!   [`IntPredicate`], and [`RealPredicate`] for global-value, function,
+//!   and comparison enums;
 //! - [`ConstantValue`], [`ValueKind`], [`Opcode`], [`GEPNoWrapFlags`], and
 //!   [`RealConstant`] for scalar, string, aggregate, data-array, vector,
 //!   pointer-auth, size, and constant-expression constructors, queries, and
@@ -40,12 +41,17 @@
 //!   inline assembly and block addresses;
 //! - [`Metadata`] and [`MetadataValue`] for metadata strings, nodes, and
 //!   metadata-as-value handles;
-//! - [`Builder`] for constants, integer arithmetic, calls, branches, returns,
-//!   unreachable terminators, and insertion-point control.
+//! - [`Attribute`], [`AttributeKind`], [`AttributeLocation`], and
+//!   [`EnumAttribute`] for context-owned enum and string attributes, the enum
+//!   attribute catalog, and function, parameter, return, and call-site CRUD;
+//! - [`Builder`] for constants, integer and floating-point arithmetic with
+//!   flags, comparisons, casts, calls, terminators, attributes, and
+//!   insertion-point control.
 //!
 //! The package exposes the modules `error`, `support`, `targets`, `context`,
-//! `types`, `modules`, `functions`, `blocks`, `values`, `builder`, `metadata`,
-//! `enums`, and `globals`, and re-exports their principal items here.
+//! `types`, `modules`, `functions`, `blocks`, `values`, `attributes`, `builder`,
+//! `metadata`, `enums`, and `globals`, and re-exports their principal items
+//! here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -57,10 +63,16 @@ public use modules::Module;
 public use functions::Function;
 public use functions::Parameter;
 public use blocks::BasicBlock;
+public use attributes::Attribute;
+public use attributes::AttributeKind;
+public use attributes::AttributeLocation;
+public use attributes::EnumAttribute;
 public use enums::CallingConv;
 public use enums::ComdatSelectionKind;
 public use enums::DLLStorageClass;
+public use enums::IntPredicate;
 public use enums::Linkage;
+public use enums::RealPredicate;
 public use enums::ThreadLocalMode;
 public use enums::UnnamedAddr;
 public use enums::Visibility;
@@ -69,6 +81,7 @@ public use globals::GlobalAlias;
 public use globals::GlobalIFunc;
 public use globals::GlobalVariable;
 public use values::IntValue;
+public use values::FloatValue;
 public use values::FunctionValue;
 public use values::InstructionValue;
 public use values::Value;
@@ -83,6 +96,8 @@ public use values::BlockAddressValue;
 public use metadata::Metadata;
 public use metadata::MetadataValue;
 public use builder::Builder;
+public use builder::FastMathFlags;
+public use builder::IntegerArithmeticFlags;
 public use error::Error;
 public use error::ErrorKind;
 public use support::LlvmVersion;

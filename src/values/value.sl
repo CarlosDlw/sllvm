@@ -242,6 +242,20 @@ impl<'m, 'ctx> Value<'m, 'ctx> {
     IntValue::from_raw(raw, (*self).owner, (*self).context)
   }
 
+  /// Converts this value to a [`FloatValue`] when it has a floating-point
+  /// type.
+  public func to_float_value(
+    self: *Value<'m, 'ctx>,
+  ) -> Result<FloatValue<'m, 'ctx>, Error> {
+    let raw = match (*self).raw_handle() {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    FloatValue::from_raw(raw, (*self).owner, (*self).context)
+  }
+
   /// Converts this value to a [`FunctionValue`] when it is a function.
   public func to_function_value(
     self: *Value<'m, 'ctx>,
