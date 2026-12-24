@@ -17,7 +17,7 @@ use std::result::Result;
 public struct GlobalVariable<'m, 'ctx> {
   raw: ffi::LLVMValueRef,
   owner: *'m Module<'ctx>,
-  context: *'ctx Context,
+  internal context: *'ctx Context,
   epoch: u64,
 }
 

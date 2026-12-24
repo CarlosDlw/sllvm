@@ -136,10 +136,18 @@ cru, handle C, escalar C ou `unsafe`.
 
 ## Metadados
 
-`Metadata` expõe `context`, `as_value` e `is_same`. `MetadataValue` expõe
-`context`, `kind`, `as_metadata`, `string_bytes`, `string`, `node_operands`,
-`print_to_string` e `is_same`. Strings de metadados preservam NULs embutidos; os
-operandos de nó retornam handles `MetadataValue` com dono.
+`Metadata` expõe `context`, `as_value`, `is_same`, `kind`, `string_bytes`,
+`string`, `node_operands`, `operand_count`, `operand` e `print_to_string`.
+`MetadataValue` expõe `context`, `kind`, `as_metadata`, `string_bytes`,
+`string`, `node_operands`, `print_to_string` e `is_same`. Strings de metadados
+preservam NULs embutidos; operandos de nó em `MetadataValue` retornam handles
+`MetadataValue` com dono, enquanto `Metadata::node_operands` retorna handles de
+metadados. `MetadataKind` espelha todos os tipos de metadados do LLVM 23.1 com
+preservação de `Unknown(u32)`. `Context` adiciona `md_tuple` e
+`metadata_kind_id`.
+
+Metadados nomeados, flags de módulo, anexos de metadados e suas regras de
+validação estão documentados em [metadata.md](metadata.md).
 
 ## Exemplo
 

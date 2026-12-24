@@ -134,11 +134,18 @@ and `print_to_string`.
 
 ## Metadata
 
-`Metadata` exposes `context`, `as_value`, and `is_same`.
-`MetadataValue` exposes `context`, `kind`, `as_metadata`, `string_bytes`,
-`string`, `node_operands`, `print_to_string`, and `is_same`. Metadata strings
-preserve embedded NULs; node operands are returned as owned `MetadataValue`
-handles.
+`Metadata` exposes `context`, `as_value`, `is_same`, `kind`,
+`string_bytes`, `string`, `node_operands`, `operand_count`, `operand`, and
+`print_to_string`. `MetadataValue` exposes `context`, `kind`, `as_metadata`,
+`string_bytes`, `string`, `node_operands`, `print_to_string`, and `is_same`.
+Metadata strings preserve embedded NULs; node operands from `MetadataValue` are
+returned as owned `MetadataValue` handles, while `Metadata::node_operands`
+returns metadata handles. `MetadataKind` mirrors all LLVM 23.1 metadata kinds
+with `Unknown(u32)` preservation. `Context` adds `md_tuple` and
+`metadata_kind_id`.
+
+Named metadata, module flags, metadata attachments, and their validation rules
+are documented in [metadata.md](metadata.md).
 
 ## Example
 

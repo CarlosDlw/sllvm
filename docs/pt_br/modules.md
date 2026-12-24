@@ -23,6 +23,12 @@ alocação nula do LLVM retorna `ErrorKind::AllocationFailed`.
 
 `module.context()` retorna o `*Context` dono do módulo.
 
+Metadados nomeados e flags de módulo estão documentados em
+[metadata.md](metadata.md): `named_metadata`, `named_metadata_or_insert`,
+`named_metadata_first`, `named_metadata_last`, `named_metadata_operands`,
+`add_named_metadata_operand`, `add_module_flag`, `module_flag` e
+`module_flags`.
+
 ## Metadados
 
 Todos os getters de metadados retornam uma cópia com dono como

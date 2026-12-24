@@ -28,7 +28,7 @@ const VALUE_EPOCH_INSTRUCTION: u32 = 3u32;
 public struct Value<'m, 'ctx> {
   raw: ffi::LLVMValueRef,
   owner: *'m Module<'ctx>,
-  context: *'ctx Context,
+  internal context: *'ctx Context,
   epoch_scope: u32,
   epoch: u64,
 }

@@ -100,6 +100,11 @@ Seus arquivos são:
 | `ffi/constant_gep.sl` | Validação de GEP e expressões constantes de elemento e shuffle. |
 | `ffi/inline_asm.sl` | Construção e consultas de assembly inline. |
 | `ffi/metadata.sl` | Construção de strings/nós de metadados e consultas de valor de metadados. |
+| `ffi/metadata_names.sl` | Validação compartilhada de nomes de metadados, nomes de metadados nomeados e chaves de flags de módulo. |
+| `ffi/metadata_kinds.sl` | Ids de tipos de metadados, consultas diretas de tipo e classificação de tipo MDNode. |
+| `ffi/named_metadata.sl` | Wrappers raw de busca, inserção, iteração, cópia de operandos e anexação de metadados nomeados. |
+| `ffi/module_flags.sl` | Wrappers raw de cópia, busca e anexação validada de flags de módulo. |
+| `ffi/metadata_attachments.sl` | Wrappers raw de anexos de metadados em instruções e objetos globais. |
 | `ffi/attributes.sl` | Criação, consultas e CRUD raw de atributos enum e string em funções e call sites. |
 | `ffi/builder.sl` | Ciclo de vida, posições, constantes, aritmética, chamadas e terminadores básicos raw do builder. |
 | `ffi/builder_integer.sl` | Wrappers raw de aritmética inteira com flags, deslocamentos e operações bit a bit. |
@@ -137,7 +142,7 @@ e argumentos corretos para a ABI.
 
 | Módulo | Itens públicos |
 |--------|----------------|
-| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataValue`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `FloatValue`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags` e `Builder`. |
+| `root` | Reexporta `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `FloatValue`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags` e `Builder`. |
 | `error` | `ErrorKind` com `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage` e `AllocationFailed`; `Error` com `new`, `with_message`, `kind`, `message` e `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version` e `require_supported_version`. |
 | `targets` | `initialize`, retornando `Result<(), Error>`. |
@@ -150,7 +155,7 @@ e argumentos corretos para a ABI.
 | `globals` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc` e `Comdat`; criação, busca, iteração por contagem/índice, espaços de endereço, propriedades, inicializadores, estado thread-local/inicialização externa, acesso a aliasee/resolver, exclusão validada e conversões para `Value`. |
 | `blocks` | `BasicBlock` com `name`, `set_name`, `is_same`, `to_value`, `function`, `next_block`, `previous_block`, `terminator`, `instruction_count`, `first_instruction`, `last_instruction`, `instruction_at`, `predecessor_count` e `predecessor_at`; métodos em `Function`: `basic_block_count`, `append_basic_block`, `insert_basic_block_before`, `insert_basic_block_after`, `last_basic_block`, `move_basic_block_before`, `move_basic_block_after`, `delete_basic_block`, `entry_block`, `basic_block_at` e `named_basic_block`. |
 | `values` | Handles `IntValue`, `FloatValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue` e `Value` universal; utilitários de inspeção e edição de instruções (`opcode`, `parent_block`, `next_instruction`, `previous_instruction`, `is_terminator`, `erase_from_parent`, `replace_all_uses_with`, helpers de PHI incoming, `tail_call_kind`/`set_tail_call_kind`); `ConstantValue`, `InlineAsmValue`, `BlockAddressValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant` e `InlineAsmDialect`; `ConstantValue::to_value`, construtores de constantes em `Context` e `Function::block_address`; `Module::value_of_constant`. |
-| `metadata` | Handles `Metadata` e `MetadataValue`; `Context::md_string`, `md_node` e `metadata_as_value`. |
+| `metadata` | Handles `Metadata`, `MetadataValue`, `MetadataKind`, `NamedMetadata` e `ModuleFlag`; `Context::md_string`, `md_node`, `md_tuple`, `metadata_as_value` e `metadata_kind_id`; consultas de tipo/string/nó/operando/impressão em `Metadata`; busca/inserção/iteração/operandos/anexação de metadados nomeados do módulo; flags de módulo (`add_module_flag`, `module_flag`, `module_flags`); anexos de metadados em `Value`, `InstructionValue`, `Function` e `GlobalVariable`; `ModuleFlagBehavior` em `enums` e exportações do root. |
 | `builder` | `Builder` com `new`, `context`, `insertion_block`, `position_at_end`, `position_before`, `clear_insertion_point`, `int_constant`, `float_constant`, aritmética inteira e flags, operações bit a bit, aritmética de ponto flutuante e flags fast-math, `build_icmp`, `build_fcmp`, todos os casts e `build_freeze`, `build_call`, `build_ret`, `build_ret_void`, `build_ret_float`, `build_br`, `build_condbr`, `build_switch`, `build_indirectbr`, `build_invoke`, `build_landingpad`, `build_resume`, `build_callbr`, `build_callbr_inline_asm`, `build_unreachable`, builders de memória (`build_alloca`, `build_array_alloca`, `build_malloc`, `build_array_malloc`, `build_free`, `build_load`, `build_load_with_options`, `build_store`, `build_store_with_options`, `build_global_string`), builders de GEP (`build_gep`, `build_in_bounds_gep`, `build_gep_with_flags`, `build_struct_gep`), builders atômicos (`build_fence`, `build_atomic_rmw`, `build_atomic_cmpxchg`), intrínsecos de memória (`build_memset`, `build_memcpy`, `build_memmove`), builders de agregados/vetores (`build_phi`, `build_select`, `build_va_arg`, `build_extract_element`, `build_insert_element`, `build_shuffle_vector`, `build_extract_value`, `build_insert_value`), builders de chamada por valor (`build_call_with_values`, `build_indirect_call`, `build_invoke_with_values`, `build_indirect_invoke`, `build_callbr_with_values`, `build_callbr_inline_asm_with_values`); `FastMathFlags`, `IntegerArithmeticFlags`, `LoadOptions`, `StoreOptions` e `AtomicCmpXchgOptions`. |
 
 `ErrorKind` implementa `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>` e
@@ -476,10 +481,14 @@ exceto o builder com dono. Veja [builder.md](builder.md) e [values.md](values.md
 Constantes são handles `Copy` com dono do contexto via `ConstantValue`;
 assembly inline tem dono do contexto via `InlineAsmValue`; endereços de bloco
 têm dono do módulo via `BlockAddressValue`; strings, nós e metadados-como-valor
-usam `Metadata` e `MetadataValue`. Os wrappers FFI validam posse de contexto,
-catálogo de tipos, gramática de literais, formas vetoriais, regras de
-conversão, travessia de índices GEP e posse de metadados antes de chamar o
-LLVM. Veja [constants.md](constants.md).
+usam `Metadata` e `MetadataValue`. `MetadataKind` classifica metadados,
+`NamedMetadata` é um handle emprestado com dono no módulo e `ModuleFlag`
+reporta entradas copiadas de flags de módulo. Flags de módulo, metadados
+nomeados e anexos em instruções/funções/globais/valores são validados antes do
+LLVM. Os wrappers FFI validam posse de contexto, catálogo de tipos, gramática
+de literais, formas vetoriais, regras de conversão, travessia de índices GEP,
+tipos de metadados, exigência de MDNode e posse de metadados antes de chamar o
+LLVM. Veja [constants.md](constants.md) e [metadata.md](metadata.md).
 
 ## Versão, link e inicialização de targets do LLVM
 

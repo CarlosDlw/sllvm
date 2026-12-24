@@ -516,6 +516,107 @@ extern "c" {
     value: LLVMValueRef,
     dest: *raw mut LLVMValueRef,
   ) -> ();
+  func LLVMGetMDKindIDInContext(
+    context: LLVMContextRef,
+    name: *raw c_char,
+    slen: c_uint,
+  ) -> c_uint;
+  func LLVMGetMetadataKind(metadata: LLVMMetadataRef) -> LLVMMetadataKind;
+  func LLVMGetFirstNamedMetadata(module: LLVMModuleRef) -> LLVMNamedMDNodeRef;
+  func LLVMGetLastNamedMetadata(module: LLVMModuleRef) -> LLVMNamedMDNodeRef;
+  func LLVMGetNextNamedMetadata(
+    named: LLVMNamedMDNodeRef,
+  ) -> LLVMNamedMDNodeRef;
+  func LLVMGetPreviousNamedMetadata(
+    named: LLVMNamedMDNodeRef,
+  ) -> LLVMNamedMDNodeRef;
+  func LLVMGetNamedMetadata(
+    module: LLVMModuleRef,
+    name: *raw c_char,
+    name_length: size_t,
+  ) -> LLVMNamedMDNodeRef;
+  func LLVMGetOrInsertNamedMetadata(
+    module: LLVMModuleRef,
+    name: *raw c_char,
+    name_length: size_t,
+  ) -> LLVMNamedMDNodeRef;
+  func LLVMGetNamedMetadataName(
+    named: LLVMNamedMDNodeRef,
+    name_length: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMGetNamedMetadataNumOperands(
+    module: LLVMModuleRef,
+    name: *raw c_char,
+  ) -> c_uint;
+  func LLVMGetNamedMetadataOperands(
+    module: LLVMModuleRef,
+    name: *raw c_char,
+    dest: *raw mut LLVMValueRef,
+  ) -> ();
+  func LLVMAddNamedMetadataOperand(
+    module: LLVMModuleRef,
+    name: *raw c_char,
+    value: LLVMValueRef,
+  ) -> ();
+  func LLVMCopyModuleFlagsMetadata(
+    module: LLVMModuleRef,
+    length: *raw mut size_t,
+  ) -> LLVMModuleFlagEntryPtr;
+  func LLVMDisposeModuleFlagsMetadata(entries: LLVMModuleFlagEntryPtr);
+  func LLVMModuleFlagEntriesGetFlagBehavior(
+    entries: LLVMModuleFlagEntryPtr,
+    index: c_uint,
+  ) -> LLVMModuleFlagBehavior;
+  func LLVMModuleFlagEntriesGetKey(
+    entries: LLVMModuleFlagEntryPtr,
+    index: c_uint,
+    length: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMModuleFlagEntriesGetMetadata(
+    entries: LLVMModuleFlagEntryPtr,
+    index: c_uint,
+  ) -> LLVMMetadataRef;
+  func LLVMGetModuleFlag(
+    module: LLVMModuleRef,
+    key: *raw c_char,
+    key_length: size_t,
+  ) -> LLVMMetadataRef;
+  func LLVMAddModuleFlag(
+    module: LLVMModuleRef,
+    behavior: LLVMModuleFlagBehavior,
+    key: *raw c_char,
+    key_length: size_t,
+    value: LLVMMetadataRef,
+  ) -> ();
+  func LLVMGlobalSetMetadata(
+    global: LLVMValueRef,
+    kind: c_uint,
+    metadata: LLVMMetadataRef,
+  ) -> ();
+  func LLVMGlobalEraseMetadata(global: LLVMValueRef, kind: c_uint);
+  func LLVMGlobalCopyAllMetadata(
+    value: LLVMValueRef,
+    num_entries: *raw mut size_t,
+  ) -> LLVMValueMetadataEntryPtr;
+  func LLVMDisposeValueMetadataEntries(entries: LLVMValueMetadataEntryPtr);
+  func LLVMValueMetadataEntriesGetKind(
+    entries: LLVMValueMetadataEntryPtr,
+    index: c_uint,
+  ) -> c_uint;
+  func LLVMValueMetadataEntriesGetMetadata(
+    entries: LLVMValueMetadataEntryPtr,
+    index: c_uint,
+  ) -> LLVMMetadataRef;
+  func LLVMGetMetadata(value: LLVMValueRef, kind_id: c_uint) -> LLVMValueRef;
+  func LLVMSetMetadata(
+    value: LLVMValueRef,
+    kind_id: c_uint,
+    node: LLVMValueRef,
+  ) -> ();
+  func LLVMInstructionGetAllMetadataOtherThanDebugLoc(
+    instruction: LLVMValueRef,
+    num_entries: *raw mut size_t,
+  ) -> LLVMValueMetadataEntryPtr;
 
   // llvm-c/Core.h — builder
   func LLVMCreateBuilderInContext(context: LLVMContextRef) -> LLVMBuilderRef;

@@ -43,8 +43,10 @@
 //!   printing;
 //! - [`InlineAsmValue`], [`InlineAsmDialect`], and [`BlockAddressValue`] for
 //!   inline assembly and block addresses;
-//! - [`Metadata`] and [`MetadataValue`] for metadata strings, nodes, and
-//!   metadata-as-value handles;
+//! - [`Metadata`], [`MetadataValue`], [`MetadataKind`], [`NamedMetadata`],
+//!   and [`ModuleFlag`] for metadata strings, nodes, tuples, metadata-as-value
+//!   handles, named metadata, module flags, and metadata attachments;
+//! - [`ModuleFlagBehavior`] for module flag linking behaviors;
 //! - [`Attribute`], [`AttributeKind`], [`AttributeLocation`], and
 //!   [`EnumAttribute`] for context-owned enum and string attributes, the enum
 //!   attribute catalog, and function, parameter, return, and call-site CRUD;
@@ -78,6 +80,7 @@ public use enums::AtomicOrdering;
 public use enums::AtomicRMWBinOp;
 public use enums::CallingConv;
 public use enums::ComdatSelectionKind;
+public use enums::ModuleFlagBehavior;
 public use enums::TailCallKind;
 public use enums::DLLStorageClass;
 public use enums::IntPredicate;
@@ -108,7 +111,10 @@ public use values::InlineAsmValue;
 public use values::InlineAsmDialect;
 public use values::BlockAddressValue;
 public use metadata::Metadata;
+public use metadata::MetadataKind;
 public use metadata::MetadataValue;
+public use metadata::NamedMetadata;
+public use metadata::ModuleFlag;
 public use builder::Builder;
 public use builder::FastMathFlags;
 public use builder::IntegerArithmeticFlags;

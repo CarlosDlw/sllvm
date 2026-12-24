@@ -63,6 +63,24 @@ internal type LLVMFastMathFlags = c_uint;
 extern type LLVMOpaqueMetadata;
 internal type LLVMMetadataRef = *raw mut LLVMOpaqueMetadata;
 
+/// C `struct LLVMOpaqueNamedMDNode *`, a module-owned named metadata handle.
+extern type LLVMOpaqueNamedMDNode;
+internal type LLVMNamedMDNodeRef = *raw mut LLVMOpaqueNamedMDNode;
+
+/// C `struct LLVMOpaqueValueMetadataEntry`, one copied value metadata entry.
+extern type LLVMOpaqueValueMetadataEntry;
+internal type LLVMValueMetadataEntryPtr = *raw mut LLVMOpaqueValueMetadataEntry;
+
+/// C `struct LLVMOpaqueModuleFlagEntry`, one copied module flag entry.
+extern type LLVMOpaqueModuleFlagEntry;
+internal type LLVMModuleFlagEntryPtr = *raw mut LLVMOpaqueModuleFlagEntry;
+
+/// C `LLVMMetadataKind`, an unsigned metadata-kind code.
+internal type LLVMMetadataKind = c_uint;
+
+/// C `LLVMModuleFlagBehavior`, an enum whose values fit in 32 bits.
+internal type LLVMModuleFlagBehavior = c_uint;
+
 /// C `LLVMTypeKind`, an enum whose values fit in 32 bits.
 internal type LLVMTypeKind = c_uint;
 

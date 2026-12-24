@@ -27,7 +27,7 @@ use values::Value;
 public struct Function<'m, 'ctx> {
   raw: ffi::LLVMValueRef,
   owner: *'m Module<'ctx>,
-  context: *'ctx Context,
+  internal context: *'ctx Context,
 }
 
 impl<'m, 'ctx> Copy for Function<'m, 'ctx> {}

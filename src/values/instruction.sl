@@ -22,7 +22,7 @@ use types::Type;
 public struct InstructionValue<'m, 'ctx> {
   raw: ffi::LLVMValueRef,
   owner: *'m Module<'ctx>,
-  context: *'ctx Context,
+  internal context: *'ctx Context,
   epoch: u64,
 }
 

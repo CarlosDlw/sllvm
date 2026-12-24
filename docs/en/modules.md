@@ -23,6 +23,12 @@ LLVM allocation returns `ErrorKind::AllocationFailed`.
 
 `module.context()` returns the `*Context` that owns the module.
 
+Named metadata and module flags are documented in
+[metadata.md](metadata.md): `named_metadata`, `named_metadata_or_insert`,
+`named_metadata_first`, `named_metadata_last`, `named_metadata_operands`,
+`add_named_metadata_operand`, `add_module_flag`, `module_flag`, and
+`module_flags`.
+
 ## Metadata
 
 All metadata getters return an owned copy as `Result<String, Error>`; all

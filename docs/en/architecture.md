@@ -99,6 +99,11 @@ Its files are:
 | `ffi/constant_gep.sl` | GEP validation and element/shuffle constant expressions. |
 | `ffi/inline_asm.sl` | Inline-assembly construction and queries. |
 | `ffi/metadata.sl` | Metadata string/node construction and metadata-value queries. |
+| `ffi/metadata_names.sl` | Shared validation for metadata names, named metadata names, and module flag keys. |
+| `ffi/metadata_kinds.sl` | Metadata kind ids, direct kind queries, and MDNode kind classification. |
+| `ffi/named_metadata.sl` | Raw named metadata lookup, insertion, iteration, operand copying, and append wrappers. |
+| `ffi/module_flags.sl` | Raw module flag copying, lookup, and validated append wrappers. |
+| `ffi/metadata_attachments.sl` | Raw instruction and global-object metadata attachment wrappers. |
 | `ffi/attributes.sl` | Raw enum and string attribute creation, queries, and function/call-site CRUD wrappers. |
 | `ffi/builder.sl` | Raw builder lifecycle, positions, constants, arithmetic, calls, and basic terminators. |
 | `ffi/builder_integer.sl` | Raw flagged integer arithmetic, shifts, and bitwise wrappers. |
@@ -136,7 +141,7 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataValue`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
@@ -149,7 +154,7 @@ and ABI-correct arguments.
 | `globals` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat`; module creation, lookup, count/at iteration, address spaces, properties, initializers, thread-local/externally-initialized state, aliasee/resolver access, validated deletion, and `Value` conversions. |
 | `blocks` | `BasicBlock` with `name`, `set_name`, `is_same`, `to_value`, `function`, `next_block`, `previous_block`, `terminator`, `instruction_count`, `first_instruction`, `last_instruction`, `instruction_at`, `predecessor_count`, and `predecessor_at`; `Function` methods `basic_block_count`, `append_basic_block`, `insert_basic_block_before`, `insert_basic_block_after`, `last_basic_block`, `move_basic_block_before`, `move_basic_block_after`, `delete_basic_block`, `entry_block`, `basic_block_at`, and `named_basic_block`. |
 | `values` | `IntValue`, `FloatValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, and universal `Value` handles; instruction inspection and editing utilities (`opcode`, `parent_block`, `next_instruction`, `previous_instruction`, `is_terminator`, `erase_from_parent`, `replace_all_uses_with`, PHI incoming helpers, `tail_call_kind`/`set_tail_call_kind`); `ConstantValue`, `InlineAsmValue`, `BlockAddressValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, and `InlineAsmDialect`; `ConstantValue::to_value`, context constant constructors, and `Function::block_address`; `Module::value_of_constant`. |
-| `metadata` | `Metadata` and `MetadataValue` handles; `Context::md_string`, `md_node`, and `metadata_as_value`. |
+| `metadata` | `Metadata`, `MetadataValue`, `MetadataKind`, `NamedMetadata`, and `ModuleFlag` handles; `Context::md_string`, `md_node`, `md_tuple`, `metadata_as_value`, and `metadata_kind_id`; `Metadata` kind/string/node/operand/printing queries; module named metadata lookup/insertion/iteration/operands/append; module flags (`add_module_flag`, `module_flag`, `module_flags`); metadata attachments on `Value`, `InstructionValue`, `Function`, and `GlobalVariable`; `ModuleFlagBehavior` in `enums` and root exports. |
 | `builder` | `Builder` with `new`, `context`, `insertion_block`, `position_at_end`, `position_before`, `clear_insertion_point`, `int_constant`, `float_constant`, integer arithmetic and flags, bitwise operations, floating-point arithmetic and fast-math flags, `build_icmp`, `build_fcmp`, all cast builders and `build_freeze`, `build_call`, `build_ret`, `build_ret_void`, `build_ret_float`, `build_br`, `build_condbr`, `build_switch`, `build_indirectbr`, `build_invoke`, `build_landingpad`, `build_resume`, `build_callbr`, `build_callbr_inline_asm`, `build_unreachable`, memory builders (`build_alloca`, `build_array_alloca`, `build_malloc`, `build_array_malloc`, `build_free`, `build_load`, `build_load_with_options`, `build_store`, `build_store_with_options`, `build_global_string`), GEP builders (`build_gep`, `build_in_bounds_gep`, `build_gep_with_flags`, `build_struct_gep`), atomic builders (`build_fence`, `build_atomic_rmw`, `build_atomic_cmpxchg`), memory intrinsics (`build_memset`, `build_memcpy`, `build_memmove`), aggregate/vector builders (`build_phi`, `build_select`, `build_va_arg`, `build_extract_element`, `build_insert_element`, `build_shuffle_vector`, `build_extract_value`, `build_insert_value`), value-based call builders (`build_call_with_values`, `build_indirect_call`, `build_invoke_with_values`, `build_indirect_invoke`, `build_callbr_with_values`, `build_callbr_inline_asm_with_values`); `FastMathFlags`, `IntegerArithmeticFlags`, `LoadOptions`, `StoreOptions`, and `AtomicCmpXchgOptions`. |
 
 `ErrorKind` implements `Copy`, `Clone`, `PartialEq`, `Eq`, `Format<Human>`, and
@@ -465,10 +470,14 @@ except the owned builder. See [builder.md](builder.md) and
 Constants are context-owned `Copy` handles through `ConstantValue`; inline
 assembly is context-owned through `InlineAsmValue`; block addresses are
 module-owned through `BlockAddressValue`; metadata strings, nodes, and
-metadata-as-values use `Metadata` and `MetadataValue`. The FFI wrappers validate
-context ownership, type categories, literal grammar, vector shapes, cast
-rules, GEP index traversal, and metadata ownership before calling LLVM. See
-[constants.md](constants.md).
+metadata-as-values use `Metadata` and `MetadataValue`. `MetadataKind`
+classifies metadata, `NamedMetadata` is a module-owned borrowed handle, and
+`ModuleFlag` reports copied module flag entries. Module flags, named metadata,
+and instruction/function/global/value metadata attachments are validated before
+LLVM. The FFI wrappers validate context ownership, type categories, literal
+grammar, vector shapes, cast rules, GEP index traversal, metadata kinds, MDNode
+requirements, and metadata ownership before calling LLVM. See
+[constants.md](constants.md) and [metadata.md](metadata.md).
 
 ## LLVM version, linking, and target initialization
 
