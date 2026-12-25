@@ -240,6 +240,11 @@ extern "c" {
   func LLVMGetBufferStart(buffer: LLVMMemoryBufferRef) -> *raw c_char;
   func LLVMGetBufferSize(buffer: LLVMMemoryBufferRef) -> size_t;
   func LLVMDisposeMemoryBuffer(buffer: LLVMMemoryBufferRef);
+  func LLVMCreateMemoryBufferWithContentsOfFile(
+    path: *raw c_char,
+    out_mem_buf: *raw mut LLVMMemoryBufferRef,
+    out_message: *raw mut *raw mut c_char,
+  ) -> LLVMBool;
   func LLVMCreateMemoryBufferWithMemoryRangeCopy(
     input: *raw c_char,
     length: size_t,
@@ -1043,6 +1048,15 @@ extern "c" {
     action: LLVMVerifierFailureAction,
     out_message: *raw mut *raw mut c_char,
   ) -> LLVMBool;
+  func LLVMVerifyFunction(
+    function: LLVMValueRef,
+    action: LLVMVerifierFailureAction,
+  ) -> LLVMBool;
+
+  // llvm-c/BitWriter.h
+  func LLVMWriteBitcodeToMemoryBuffer(
+    module: LLVMModuleRef,
+  ) -> LLVMMemoryBufferRef;
 
   // llvm-c/IRReader.h
   func LLVMParseIRInContext2(

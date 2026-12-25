@@ -21,10 +21,13 @@
 //!   errors for wrong type categories;
 //! - [`Module`] for owning an LLVM module, querying its context, reading or
 //!   writing its identifier, source filename, target triple, and data layout,
-//!   verifying its IR, and printing LLVM IR text;
+//!   verifying its IR, and printing, file-writing, or bitcode-writing its IR;
 //! - [`Function`], [`Parameter`], and [`BasicBlock`] for declaring or defining
-//!   functions, inspecting parameters, setting function properties, and
-//!   creating, inserting, moving, deleting, and querying basic blocks;
+//!   functions, verifying functions, inspecting parameters, setting function
+//!   properties, and creating, inserting, moving, deleting, and querying basic
+//!   blocks;
+//! - [`MemoryBuffer`] and [`write_file_atomic`] for owned byte buffers and
+//!   atomic file output;
 //! - [`IntValue`], [`FloatValue`], [`PointerValue`], [`StructValue`],
 //!   [`ArrayValue`], [`VectorValue`], [`FunctionValue`], [`InstructionValue`],
 //!   and [`Value`] for typed and generic module-owned value handles, plus
@@ -65,8 +68,8 @@
 //!
 //! The package exposes the modules `error`, `support`, `targets`, `context`,
 //! `types`, `modules`, `functions`, `blocks`, `values`, `attributes`, `builder`,
-//! `metadata`, `debug`, `enums`, and `globals`, and re-exports their principal
-//! items here.
+//! `metadata`, `debug`, `enums`, `globals`, and `io`, and re-exports their
+//! principal items here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -75,6 +78,8 @@ public use context::DiagnosticSeverity;
 public use types::Type;
 public use types::TypeKind;
 public use modules::Module;
+public use io::MemoryBuffer;
+public use io::write_file_atomic;
 public use functions::Function;
 public use functions::Parameter;
 public use blocks::BasicBlock;

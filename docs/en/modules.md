@@ -106,6 +106,19 @@ The LLVM-allocated string is copied into Seal memory and disposed on success
 and on every error path. Printing works for declarations, definitions, and
 modules that do not verify yet; use `verify()` when the IR must be valid.
 
+## File and bitcode output
+
+`module.write_ir_to_file(path)` prints the module IR and writes it through
+`io::write_file_atomic`. `module.write_bitcode_to_memory_buffer()` returns an
+owned `MemoryBuffer` produced by LLVM; `module.write_bitcode_to_file(path)`
+copies that bitcode and writes it atomically. The path-based LLVM bitcode
+writer is not used. File failures return `IoFailed` and preserve an existing
+destination; empty paths return `InvalidArgument` and interior NUL bytes return
+`NulInString`. None of these methods verify the module implicitly.
+
+See [io.md](io.md) for `MemoryBuffer`, atomic write rules, and the complete
+output surface.
+
 ## Lifecycle and safety
 
 `Module` owns the LLVM module handle and disposes it exactly once in `Drop`.

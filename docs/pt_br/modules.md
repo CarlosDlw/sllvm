@@ -111,6 +111,19 @@ em todos os caminhos de erro. A impressão funciona para declarações, definiç
 e módulos que ainda não verificam; use `verify()` quando a IR precisar ser
 válida.
 
+## Saída em arquivo e bitcode
+
+`module.write_ir_to_file(path)` imprime a IR do módulo e a grava por
+`io::write_file_atomic`. `module.write_bitcode_to_memory_buffer()` retorna um
+`MemoryBuffer` com dono produzido pelo LLVM; `module.write_bitcode_to_file(path)`
+copia esse bitcode e o grava atomicamente. O escritor de bitcode por caminho do
+LLVM não é usado. Falhas de arquivo retornam `IoFailed` e preservam um destino
+existente; caminhos vazios retornam `InvalidArgument` e bytes NUL internos
+retornam `NulInString`. Nenhum desses métodos verifica o módulo implicitamente.
+
+Veja [io.md](io.md) para `MemoryBuffer`, regras de escrita atômica e a
+superfície completa de saída.
+
 ## Ciclo de vida e segurança
 
 `Module` é dono do handle do módulo do LLVM e o libera exatamente uma vez no

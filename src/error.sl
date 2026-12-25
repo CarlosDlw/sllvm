@@ -32,6 +32,8 @@ public enum ErrorKind {
   VerifyFailed,
   /// Native code emission failed.
   EmitFailed,
+  /// A file read or write failed.
+  IoFailed,
   /// A pass pipeline could not be parsed or executed.
   PassPipelineFailed,
   /// The loaded LLVM version is not compatible with this build.
@@ -69,6 +71,7 @@ impl ErrorKind {
       ErrorKind::WrongOwner => "WrongOwner",
       ErrorKind::VerifyFailed => "VerifyFailed",
       ErrorKind::EmitFailed => "EmitFailed",
+      ErrorKind::IoFailed => "IoFailed",
       ErrorKind::PassPipelineFailed => "PassPipelineFailed",
       ErrorKind::UnsupportedVersion => "UnsupportedVersion",
       ErrorKind::LlvmMessage => "LlvmMessage",

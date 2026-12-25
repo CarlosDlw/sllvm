@@ -14,8 +14,9 @@ slice 4b adds `DIBuilder`, debug scopes, types, variables, expressions,
 locations, debug records, and subprogram attachment. Phase 4 slice 4c adds the
 complete debug type surface (derived, composite, enum, subrange, string, and
 type-array handles), replaceable composite replacement, typed module debug
-flags, debug-info stripping, and end-to-end debug module verification. sllvm
-currently provides:
+flags, debug-info stripping, and end-to-end debug module verification. Phase 5
+slice 5a adds owned memory buffers, atomic file output, module IR and bitcode
+file output, and function verification. sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -40,12 +41,16 @@ currently provides:
   with typed errors for wrong type categories;
 - `Module` for owning an LLVM module, querying its context, reading or writing
   its identifier, source filename, target triple, and validated data layout,
-  verifying its IR, and printing LLVM IR text;
-- `Function`, `Parameter`, and `BasicBlock` for declaring functions, inspecting
-  parameters, appending, inserting, moving, deleting, naming, and looking up
-  basic blocks, checking declaration/definition state, and reading function
-  properties (linkage, visibility, DLL storage, unnamed address, alignment,
-  section, calling convention, GC name, personality, and comdat);
+  verifying its IR, printing LLVM IR text, writing IR and bitcode to files, and
+  producing bitcode memory buffers;
+- `Function`, `Parameter`, and `BasicBlock` for declaring functions, verifying
+  functions, inspecting parameters, appending, inserting, moving, deleting,
+  naming, and looking up basic blocks, checking declaration/definition state,
+  and reading function properties (linkage, visibility, DLL storage, unnamed
+  address, alignment, section, calling convention, GC name, personality, and
+  comdat);
+- `MemoryBuffer`, `write_file_atomic`, and the `io` module for owned LLVM
+  memory buffers and atomic file output with typed I/O failures;
 - `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`,
   `ThreadLocalMode`, and `ComdatSelectionKind` as typed enums with unknown-code
   preservation;
@@ -105,10 +110,11 @@ currently provides:
 Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
 `sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
 `sllvm::blocks`, `sllvm::values`, `sllvm::builder`, `sllvm::metadata`,
-`sllvm::debug`, `sllvm::enums`, `sllvm::globals`, and `sllvm::attributes`. The
-internal `ffi` layer is not exposed. Later target-machine, pass, and module I/O
-APIs are not implemented yet; [architecture.md](architecture.md) explains the
-layer and safety model they build on.
+`sllvm::debug`, `sllvm::enums`, `sllvm::globals`, `sllvm::attributes`, and
+`sllvm::io`. The internal `ffi` layer is not exposed. Later target-machine,
+pass, and module composition APIs are not implemented yet;
+[architecture.md](architecture.md) explains the layer and safety model they
+build on.
 
 ## Requirements
 
@@ -136,8 +142,9 @@ $ seal doc --project . --format json
 | `src/targets.sl` | Target registry initialization. |
 | `src/context.sl` | `Context` ownership, options, and diagnostic capture. |
 | `src/types.sl` | `Type` borrowed handles; `src/types/scalars.sl`, `src/types/special.sl`, and `src/types/compound.sl` hold the `Context` constructors; `src/types/structs.sl` holds named lookup, struct queries, and body updates; `src/types/target_ext.sl` holds target-extension construction and queries; `src/types/kind.sl` holds `TypeKind`; `src/types/queries.sl` holds classification and structure queries. |
-| `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing. |
-| `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, lookups, parameter access; `src/functions/properties.sl` adds function properties. |
+| `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, printing, and output methods in `src/modules/io.sl`. |
+| `src/io.sl` | Owned `MemoryBuffer` and atomic file writer; `src/io/buffer.sl` adds buffer operations and text validation; `src/io/atomic.sl` adds `write_file_atomic`. |
+| `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, verification, lookups, parameter access; `src/functions/properties.sl` adds function properties. |
 | `src/enums.sl` | Property enums (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), comparison predicates (`IntPredicate`, `RealPredicate`), and atomic/tail-call enums (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`) with code/name helpers and unknown-code preservation. |
 | `src/attributes.sl` | `Attribute`, `AttributeKind`, `AttributeLocation`, and attribute CRUD; `src/attributes/catalog.sl` holds `EnumAttribute`; `src/attributes/attribute.sl` holds creation and queries; `src/attributes/editing.sl` holds validated function, parameter, and call-site editing. |
 | `src/globals.sl` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat`; `src/globals/` holds creation, lookup, properties, initializers, deletion, and conversions. |
@@ -155,6 +162,8 @@ $ seal doc --project . --format json
 | `tests/structs.sl` | Consumer integration tests for literal and identified structs, named lookup, struct queries, bodies, recursion, and packed transitions. |
 | `tests/target_ext.sl` | Consumer integration tests for target-extension parameters, recognized-name count rules, queries, and validation errors. |
 | `tests/modules.sl` | Consumer integration tests for module ownership, metadata, validation, and drop safety. |
+| `tests/io.sl` | Consumer integration tests for `MemoryBuffer`, byte views, validation, and atomic file writes. |
+| `tests/module_output.sl` | Consumer integration tests for module IR/bitcode output, atomic preservation, and function verification. |
 | `tests/functions.sl` | Consumer integration tests for function declarations, names, lookups, parameters, and errors. |
 | `tests/blocks.sl` | Consumer integration tests for basic blocks, verification failures, and module IR printing. |
 | `tests/values.sl` | Consumer integration tests for typed value handles, names, types, integer views, and validation errors. |
@@ -194,7 +203,9 @@ documents context creation, options, and diagnostic capture.
 [types.md](types.md) documents the borrowed type handles, constructors,
 `TypeKind`, classification, and queries.
 [modules.md](modules.md) documents module ownership, metadata, data layout
-validation, verification, and printing. [functions.md](functions.md) documents
+validation, verification, printing, and IR/bitcode output.
+[io.md](io.md) documents memory buffers, atomic file writes, and the complete
+text output surface. [functions.md](functions.md) documents
 function declarations, parameters, properties, and naming. [blocks.md](blocks.md)
 documents basic blocks, editing, queries, deletion epochs, and
 declaration/definition transitions. [values.md](values.md) documents typed

@@ -102,6 +102,17 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     Type::from_raw(raw_type, (*self).context)
   }
 
+  /// Verifies this function with LLVM's verifier.
+  ///
+  /// Returns `ErrorKind::VerifyFailed` when the function is invalid. The error
+  /// carries a copy of LLVM's module-verifier diagnostic when one is available.
+  /// Verification does not invoke the owning context's diagnostic handler, so
+  /// its handler, payload, and buffered diagnostics stay unchanged. It does not
+  /// modify the function or consume handles.
+  public func verify(self: *Function<'m, 'ctx>) -> Result<(), Error> {
+    ffi::raw_verify_function(self.raw_handle(), self.raw_context())
+  }
+
   /// Returns this function as a reusable [`FunctionValue`] handle.
   public func as_value(
     self: *Function<'m, 'ctx>,

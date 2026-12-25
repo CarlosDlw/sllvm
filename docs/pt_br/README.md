@@ -17,7 +17,9 @@ expressões, localizações, registros de debug e anexo de subprogramas. O slice
 derivados, compostos, enumeração, subrange, string e array de tipos),
 substituição de composto substituível, flags de debug de módulo tipadas,
 remoção de informação de debug e verificação de módulo de debug de ponta a
-ponta. O sllvm fornece atualmente:
+ponta. O slice 5a da Fase 5 adiciona buffers de memória com dono, saída atômica
+de arquivos, saída de IR e bitcode do módulo e verificação de funções. O sllvm
+fornece atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
@@ -43,12 +45,15 @@ ponta. O sllvm fornece atualmente:
   parâmetros de target extension, com erros tipados para categorias erradas;
 - `Module` para posse de um módulo do LLVM, consulta do contexto, leitura ou
   escrita de identificador, nome do arquivo fonte, triple de destino e data
-  layout validado, verificação da IR e impressão de texto de IR do LLVM;
-- `Function`, `Parameter` e `BasicBlock` para declarar funções, inspecionar
-  parâmetros, anexar, inserir, mover, excluir, nomear e buscar blocos básicos,
-  verificar declaração/definição e ler propriedades de função (linkage,
-  visibility, DLL storage, unnamed address, alinhamento, seção, convenção de
-  chamada, nome de GC, personalidade e comdat);
+  layout validado, verificação da IR, impressão de texto de IR do LLVM, escrita
+  de IR e bitcode em arquivos e produção de buffers de memória com bitcode;
+- `Function`, `Parameter` e `BasicBlock` para declarar funções, verificar
+  funções, inspecionar parâmetros, anexar, inserir, mover, excluir, nomear e
+  buscar blocos básicos, verificar declaração/definição e ler propriedades de
+  função (linkage, visibility, DLL storage, unnamed address, alinhamento,
+  seção, convenção de chamada, nome de GC, personalidade e comdat);
+- `MemoryBuffer`, `write_file_atomic` e o módulo `io` para buffers de memória do
+  LLVM com dono e saída atômica de arquivos com falhas de I/O tipadas;
 - `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`,
   `ThreadLocalMode` e `ComdatSelectionKind` como enums tipados com preservação
   de códigos desconhecidos;
@@ -109,11 +114,11 @@ ponta. O sllvm fornece atualmente:
 Os módulos públicos são `sllvm`, `sllvm::error`, `sllvm::support`,
 `sllvm::targets`, `sllvm::context`, `sllvm::types`, `sllvm::modules`,
 `sllvm::functions`, `sllvm::blocks`, `sllvm::values`, `sllvm::builder`,
-`sllvm::metadata`, `sllvm::debug`, `sllvm::enums`, `sllvm::globals` e
-`sllvm::attributes`. A camada interna `ffi` não é exposta. APIs posteriores de
-máquina de destino, passes e I/O de módulos ainda não estão implementadas;
-[architecture.md](architecture.md) explica a camada e o modelo de segurança
-sobre os quais elas serão construídas.
+`sllvm::metadata`, `sllvm::debug`, `sllvm::enums`, `sllvm::globals`,
+`sllvm::attributes` e `sllvm::io`. A camada interna `ffi` não é exposta. APIs
+posteriores de máquina de destino, passes e composição de módulos ainda não
+estão implementadas; [architecture.md](architecture.md) explica a camada e o
+modelo de segurança sobre os quais elas serão construídas.
 
 ## Requisitos
 
@@ -142,8 +147,9 @@ $ seal doc --project . --format json
 | `src/targets.sl` | Inicialização do registro de targets. |
 | `src/context.sl` | Posse de `Context`, opções e captura de diagnósticos. |
 | `src/types.sl` | Handles emprestados `Type`; `src/types/scalars.sl`, `src/types/special.sl` e `src/types/compound.sl` contêm os construtores em `Context`; `src/types/structs.sl` contém busca nomeada, consultas de struct e atualização de corpo; `src/types/target_ext.sl` contém construção e consultas de target extension; `src/types/kind.sl` contém `TypeKind`; `src/types/queries.sl` contém classificação e consultas de estrutura. |
-| `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação e impressão. |
-| `src/functions.sl` | Handles emprestados `Function` e `Parameter`, criação de funções, buscas, acesso a parâmetros; `src/functions/properties.sl` adiciona propriedades de função. |
+| `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação, impressão e métodos de saída em `src/modules/io.sl`. |
+| `src/io.sl` | `MemoryBuffer` com dono e escritor atômico de arquivos; `src/io/buffer.sl` adiciona operações de buffer e validação de texto; `src/io/atomic.sl` adiciona `write_file_atomic`. |
+| `src/functions.sl` | Handles emprestados `Function` e `Parameter`, criação de funções, verificação, buscas, acesso a parâmetros; `src/functions/properties.sl` adiciona propriedades de função. |
 | `src/enums.sl` | Enums de propriedades (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), predicados de comparação (`IntPredicate`, `RealPredicate`) e enums atômicos/tail-call (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`) com helpers de código/nome e preservação de códigos desconhecidos. |
 | `src/attributes.sl` | `Attribute`, `AttributeKind`, `AttributeLocation` e CRUD de atributos; `src/attributes/catalog.sl` contém `EnumAttribute`; `src/attributes/attribute.sl` contém criação e consultas; `src/attributes/editing.sl` contém edição validada de função, parâmetro e call site. |
 | `src/globals.sl` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc` e `Comdat`; `src/globals/` contém criação, busca, propriedades, inicializadores, exclusão e conversões. |
@@ -161,6 +167,8 @@ $ seal doc --project . --format json
 | `tests/structs.sl` | Testes de integração de consumidor para structs literais e identificados, busca nomeada, consultas, corpos, recursão e transições de packed. |
 | `tests/target_ext.sl` | Testes de integração de consumidor para parâmetros de target extension, regras de contagem de nomes reconhecidos, consultas e erros de validação. |
 | `tests/modules.sl` | Testes de integração de consumidor para posse de módulo, metadados, validação e segurança no drop. |
+| `tests/io.sl` | Testes de integração de consumidor para `MemoryBuffer`, visões de bytes, validação e escrita atômica de arquivos. |
+| `tests/module_output.sl` | Testes de integração de consumidor para saída de IR/bitcode do módulo, preservação atômica e verificação de funções. |
 | `tests/functions.sl` | Testes de integração de consumidor para declarações de funções, nomes, buscas, parâmetros e erros. |
 | `tests/blocks.sl` | Testes de integração de consumidor para blocos básicos, falhas de verificação e impressão de IR do módulo. |
 | `tests/values.sl` | Testes de integração de consumidor para handles tipados de valor, nomes, tipos, visões inteiras e erros de validação. |
@@ -200,7 +208,9 @@ documenta a criação de contexto, opções e captura de diagnósticos.
 [types.md](types.md) documenta os handles de tipo emprestados, construtores,
 `TypeKind`, classificação e consultas.
 [modules.md](modules.md) documenta a posse de módulos, metadados, validação de
-data layout, verificação e impressão. [functions.md](functions.md) documenta
+data layout, verificação, impressão e saída de IR/bitcode. [io.md](io.md)
+documenta buffers de memória, escrita atômica de arquivos e a superfície
+completa de saída de texto. [functions.md](functions.md) documenta
 declarações de funções, parâmetros, propriedades e nomes. [blocks.md](blocks.md)
 documenta blocos básicos, edição, consultas, epochs de exclusão e transições
 entre declaração e definição. [values.md](values.md) documenta handles tipados

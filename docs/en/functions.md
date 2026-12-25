@@ -69,6 +69,24 @@ let signature = function.function_type()?;
 assert_eq!(signature.print_to_string()?.as_str(), "i32 (i32, ptr)");
 ```
 
+## Verification
+
+`function.verify()` validates one function with `LLVMVerifyFunction` and
+returns `Result<(), Error>`:
+
+```seal
+function.verify()?;
+```
+
+A valid function returns `Ok(())`. An invalid function returns
+`ErrorKind::VerifyFailed`; when LLVM's module verifier produces a message for
+the owning module, its text is copied into the error. Because
+`LLVMVerifyFunction` has no message output and suppresses diagnostics with
+`LLVMReturnStatusAction`, sllvm obtains the message through `LLVMVerifyModule`
+only after the function status fails. Neither call invokes the context
+diagnostic handler, so the context's handler, payload, and buffered diagnostics
+stay unchanged. Verification does not modify the function or consume handles.
+
 ## Parameters
 
 `function.param_count()` returns the number of parameters in the signature.

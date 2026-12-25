@@ -39,7 +39,7 @@ The current public modules are `sllvm` (root facade and re-exports),
 `sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::context`,
 `sllvm::types`, `sllvm::modules`, `sllvm::functions`, `sllvm::blocks`,
 `sllvm::values`, `sllvm::builder`, `sllvm::metadata`, `sllvm::debug`,
-`sllvm::enums`, `sllvm::globals`, and `sllvm::attributes`.
+`sllvm::enums`, `sllvm::globals`, `sllvm::attributes`, and `sllvm::io`.
 
 ### Internal safe helpers
 
@@ -75,13 +75,15 @@ Its files are:
 | `ffi/raw.sl` | Safe internal wrappers around the unsafe version and initialization calls. |
 | `ffi/strings.sl` | C string conversion, UTF-8 handling, error references, and owned LLVM messages. |
 | `ffi/target.sl` | Target lookup and target name conversion. |
-| `ffi/memory_buffer.sl` | Owning `RawMemoryBuffer` wrapper with `Drop`. |
-| `ffi/context.sl` | Context creation, configuration, diagnostic callback, and owned diagnostic sink. |
+| `ffi/memory_buffer.sl` | Internal owning `RawMemoryBuffer` wrapper with from-file loading, byte views, and `Drop`. |
+| `ffi/context.sl` | Context creation, configuration, diagnostic callback, owned diagnostic sink, and scoped diagnostic handler capture. |
 | `ffi/types.sl` | Raw type constructors, type-kind validation, owner checks, and type printing. |
 | `ffi/type_queries.sl` | Raw type-category queries for bit widths, address spaces, element types, array and vector lengths, function return types, and contained-type traversal for recursion checks. |
 | `ffi/special_types.sl` | Raw scalable-vector creation and target-extension creation, parameter validation, and queries. |
 | `ffi/structs.sl` | Raw named-type lookup, struct queries, and validated body updates for identified structs. |
 | `ffi/modules.sl` | Raw module creation, disposal, metadata access, verification, printing, and data layout validation. |
+| `ffi/module_output.sl` | Raw bitcode-to-memory-buffer writer. |
+| `ffi/analysis.sl` | Raw function verification with module-verifier message retrieval. |
 | `ffi/functions.sl` | Raw function creation, lookup, naming, value types, and parameter access. |
 | `ffi/core_globals.sl` | LLVM 23.1 C declarations for global values, globals, aliases, IFuncs, comdats, and temporal/use queries. |
 | `ffi/core_blocks.sl` | LLVM 23.1 C declarations for function properties, basic-block editing, instruction iteration, and terminator successors. |
@@ -122,6 +124,7 @@ Its files are:
 | `ffi/core_ops.sl` | Shared raw validation and naming helpers for 3c builders and typed handles. |
 | `ffi/tests.sl` | Unit tests for the private FFI layer. |
 | `ffi/context_tests.sl` | Unit tests for context FFI and the diagnostic sink. |
+| `ffi/io_tests.sl` | Unit tests for memory-buffer loading, byte views, atomic write failures, bitcode output, function verification, and scoped diagnostic capture. |
 | `ffi/types_tests.sl` | Unit tests for type FFI wrappers and validation helpers. |
 | `ffi/type_queries_tests.sl` | Unit tests for type-query FFI wrappers, byte bounds, and wrong-kind errors. |
 | `ffi/special_types_tests.sl` | Unit tests for scalable-vector and target-extension FFI wrappers, parameter-count rules, and wrong-kind errors. |
@@ -147,14 +150,15 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `DIDerivedType`, `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`, `DISubrangeType`, `DIStringType`, `DEBUG_METADATA_VERSION`, `debug_metadata_version`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
-| `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `MemoryBuffer`, `write_file_atomic`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `DIDerivedType`, `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`, `DISubrangeType`, `DIStringType`, `DEBUG_METADATA_VERSION`, `debug_metadata_version`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
+| `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `IoFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize`, returning `Result<(), Error>`. |
 | `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `sync_scope_id`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
 | `types` | `Type` with `context`, `is_same`, `print_to_string`, `kind`, classification predicates, detailed queries, `set_struct_body`, struct queries, and target-extension queries; `TypeKind` with `name`, `label`, and formatted output; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, `vector_type`, `scalable_vector_type`, and `target_ext_type`, plus `named_type` lookup. |
-| `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, and `print_to_string`. |
-| `functions` | `Function` with `name`, `set_name`, `function_type`, `is_declaration`, `is_definition`, `is_same`, `param_count`, `param`, `to_value`, linkage/visibility/DLL/unnamed/alignment/section/calling-convention/GC/personality/comdat properties, and `Value` property access; `Parameter` with `name`, `set_name`, `param_type`, `is_same`, and `to_value`; `Module` methods `add_function`, `function_count`, `function_at`, and `named_function`. |
+| `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, `print_to_string`, `write_ir_to_file`, `write_bitcode_to_memory_buffer`, and `write_bitcode_to_file`. |
+| `io` | `MemoryBuffer` with `from_bytes`, `from_file`, `len`, `is_empty`, `bytes`, and `to_vec`; `write_file_atomic`. |
+| `functions` | `Function` with `name`, `set_name`, `function_type`, `verify`, `is_declaration`, `is_definition`, `is_same`, `param_count`, `param`, `to_value`, linkage/visibility/DLL/unnamed/alignment/section/calling-convention/GC/personality/comdat properties, and `Value` property access; `Parameter` with `name`, `set_name`, `param_type`, `is_same`, and `to_value`; `Module` methods `add_function`, `function_count`, `function_at`, and `named_function`. |
 | `enums` | `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, and `TailCallKind` with `code`, `name`, equality including `Unknown(u32)`, and `Format`. |
 | `attributes` | `Attribute`, `AttributeKind`, `AttributeLocation`, and `EnumAttribute`; context constructors; queries; and validated CRUD on functions, parameters, returns, and call sites. |
 | `globals` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat`; module creation, lookup, count/at iteration, address spaces, properties, initializers, thread-local/externally-initialized state, aliasee/resolver access, validated deletion, and `Value` conversions. |
@@ -181,9 +185,11 @@ borrowed handles tied to their module and context regions. `IntValue<'m, 'ctx>`,
 `FunctionValue<'m, 'ctx>`, `InstructionValue<'m, 'ctx>`, `Value<'m, 'ctx>`,
 `GlobalVariable<'m, 'ctx>`, `GlobalAlias<'m, 'ctx>`,
 `GlobalIFunc<'m, 'ctx>`, and `Comdat<'m, 'ctx>` are `Copy` and `Clone`
-borrowed handles tied to their module and context regions. Property enums are
-`Copy` values with `PartialEq` and `Eq`. `Builder<'m, 'ctx>` owns its LLVM
-builder, borrows the module, and implements `Drop`.
+borrowed handles tied to their module and context regions. `MemoryBuffer`
+owns one LLVM memory buffer independently of every context and implements
+`Drop`. Property enums are `Copy` values with `PartialEq` and `Eq`.
+`Builder<'m, 'ctx>` owns its LLVM builder, borrows the module, and implements
+`Drop`.
 
 All version-specific FFI declarations are gated by the default package feature
 `llvm_23_1`.
@@ -209,7 +215,10 @@ C string conversions reject an interior NUL with `NulInString` and the message
 with the message `invalid UTF-8 at byte N`. A null C string or null LLVM error
 reference returns `NullHandle`. An LLVM error reference becomes `LlvmMessage`
 with its copied message; a target lookup failure becomes `InvalidArgument`
-with the copied LLVM message when one is present.
+with the copied LLVM message when one is present. Memory-buffer and file
+failures become `IoFailed` with the operation, path, OS message, and raw OS
+code when available; invalid paths and buffer names use `InvalidArgument`, and
+interior NUL bytes use `NulInString`.
 
 Caller mistakes never become undefined behavior, LLVM assertions, or silent
 fallbacks. Public methods in this foundation return errors for invalid input
@@ -228,8 +237,17 @@ LLVM allocations and Seal allocations are separate contracts:
 - `LLVMGetErrorMessage` consumes the LLVM error reference and returns an owned
   message that is copied before disposal.
 - LLVM memory buffers are held by the private `RawMemoryBuffer` owner, which
-  releases them with `LLVMDisposeMemoryBuffer` on drop; callers receive a
-  copied `Vec<u8>`.
+  releases them with `LLVMDisposeMemoryBuffer` on drop. Public `MemoryBuffer`
+  owns one raw buffer, returns either a borrowed byte view or a copied
+  `Vec<u8>`, and disposes exactly once.
+- Atomic file output writes a sibling `path.sllvm-tmp.N` with exclusive
+  creation, syncs it, closes it, renames it over the destination, and removes
+  it on failure while preserving the previous destination. Bitcode is always
+  generated into a memory buffer and copied before atomic output; the
+  path-based LLVM writer is not used.
+- A scoped diagnostic capture saves the context handler and payload, installs
+  an internal sink, and restores both on finish or drop without disturbing
+  buffered diagnostics.
 - Allocation failures in Seal conversions are mapped to `AllocationFailed`.
 - Empty C strings and empty memory buffers are valid; interior NUL bytes are
   rejected before reaching LLVM.
@@ -264,6 +282,27 @@ signature, or alias.
 The sink pointer stays stable because it is a separate heap allocation; a
 context value can move without invalidating an installed callback payload.
 Diagnostics are opt-in, so a default context keeps LLVM's normal handler.
+The internal `DiagnosticCapture` helper saves the current handler and payload,
+installs a temporary sink, and restores both in `finish` or `Drop`; it is used
+by internal tests and later module parsing work.
+
+## Memory buffers and file output
+
+`MemoryBuffer` is independent of every LLVM context. `from_bytes` copies the
+input into an LLVM buffer, `from_file` reads a complete file, `bytes` borrows
+a view for the buffer borrow, `to_vec` copies all bytes, and `len`/`is_empty`
+report the size. Empty names and paths return `InvalidArgument`; interior NUL
+bytes return `NulInString`; file-open failures return `IoFailed`; allocation
+failures return `AllocationFailed`.
+
+`io::write_file_atomic(path, bytes)` writes a sibling temporary file with
+exclusive creation over a bounded search of `path.sllvm-tmp.0` through
+`path.sllvm-tmp.1023`, writes all bytes, calls `sync_all`, closes it, and renames
+it over `path`. Any failure removes the temporary and returns `IoFailed` with
+failed cleanup details when cleanup also fails. Parent directories are never
+created. Module IR output prints and writes atomically; bitcode output uses
+`LLVMWriteBitcodeToMemoryBuffer` and then copies into the atomic writer. These
+output methods never verify the module implicitly.
 
 ## Types
 
@@ -338,6 +377,10 @@ source filename both start as `name` (LLVM's constructor behavior).
   `Ok(())` or `VerifyFailed` with LLVM's copied message. It does not mutate the
   module. `print_to_string()` copies the owned string returned by
   `LLVMPrintModuleToString` and disposes the LLVM allocation on every path.
+- `write_ir_to_file` prints IR and writes it atomically;
+  `write_bitcode_to_memory_buffer` returns an owned independent buffer; and
+  `write_bitcode_to_file` copies bitcode into `io::write_file_atomic`. None of
+  these methods verifies the module implicitly.
 
 The context reference in `Module<'ctx>` prevents dropping or mutably borrowing
 the context while a module is live. After the module is dropped, the context is
@@ -362,7 +405,11 @@ handles by design.
   exact-name lookup. `function_at` returns `Option`; `named_function` returns
   `Result<Option<...>>` to report NUL names.
 - `Function::function_type` and `Parameter::param_type` return `Type<'ctx>` in
-  the same context. `Function::param` checks bounds and returns `InvalidArgument`
+  the same context. `Function::verify` calls `LLVMVerifyFunction` with
+  `LLVMReturnStatusAction`; on failure it obtains the copied message from
+  `LLVMVerifyModule` without invoking the context diagnostic handler. Both
+  calls leave the function, module, handler, payload, and buffered diagnostics
+  unchanged. `Function::param` checks bounds and returns `InvalidArgument`
   with `parameter index N is out of bounds` before calling LLVM.
 - `Function::append_basic_block` creates blocks; the first block turns a
   declaration into a definition and becomes `entry_block()`. `basic_block_count`,
