@@ -14,47 +14,60 @@ mutable global state.
 
 ## Status
 
-The phase 0 foundation, the core IR slice of phase 1, phase 2, and phase 3
-slice 3a (enums, function properties, globals, aliases, IFuncs, comdats,
-block editing, and the generic `Value` handle) are implemented and tested.
+Phases 0 through 5 are implemented and verified, including slices 5a and 5b.
 Current public capabilities:
 
-- `Error` and `ErrorKind` for typed, fallible operations with LLVM messages;
+- `Error` and `ErrorKind` for typed, fallible operations with LLVM messages,
+  including `IoFailed` and `LinkFailed`;
 - LLVM version checks and idempotent target-registry initialization;
 - `Context` ownership with options and opt-in diagnostic capture;
-- `Type` handles, `TypeKind`, type constructors for integers, bytes, half and
-  bfloat floats, float formats, pointers, functions, literal and identified
-  structs with named lookup and body updates, arrays, fixed and scalable
-  vectors, target extension types, label, metadata, token, and x86_amx, plus
-  classification, struct, and target-extension queries;
-- `Module` ownership, metadata, validated data layout, IR verification, and
-  IR text printing;
+- `Type` handles, `TypeKind`, type constructors for integers, bytes, floating
+  formats, pointers, functions, literal and identified structs with named
+  lookup and body updates, arrays, fixed and scalable vectors, target
+  extension types, label, metadata, token, and x86_amx, plus classification,
+  struct, and target-extension queries;
+- `Module` ownership, metadata, validated data layout, IR verification, IR
+  text printing, IR and bitcode parsing from text, bytes, files, and buffers,
+  cloning, linking, module inline assembly, IR and bitcode file output, and
+  bitcode memory buffers;
 - `Function`, `Parameter`, and `BasicBlock` declarations, lookups, naming,
   basic-block creation, insertion, movement, validated deletion, neighbor and
-  terminator queries, predecessors, instruction iteration, and function
-  properties (linkage, visibility, DLL storage, unnamed address, calling
-  convention, alignment, section, GC name, personality, and comdat);
+  terminator queries, predecessors, instruction iteration, verification, and
+  function properties;
 - typed property enums `Linkage`, `Visibility`, `DLLStorageClass`,
-  `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, and `ComdatSelectionKind`;
+  `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`,
+  `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, and
+  `TailCallKind`;
 - `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat` creation,
   lookup, iteration, properties, initializers, thread-local modes, validated
   deletion, and module epochs that reject stale handles;
 - `Value` as a universal module value handle with kind, type, name, printing,
   constant checks, typed conversions, and `Module::value_of_constant`;
-- `IntValue`, `FunctionValue`, and `InstructionValue` typed value handles;
+- typed value handles for integers, floats, pointers, structs, arrays,
+  vectors, functions, and instructions, with instruction utilities;
+- `Attribute`, `AttributeKind`, `AttributeLocation`, and `EnumAttribute` for
+  enum and string attributes and function, parameter, return, and call-site
+  editing;
 - `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, and `RealConstant`
   for scalar, string, aggregate, data-array, vector, pointer-auth, size, and
   constant-expression constructors, queries, and printing;
 - `InlineAsmValue` and `InlineAsmDialect` for inline assembly;
 - `BlockAddressValue` for module-owned block addresses;
-- `Metadata` and `MetadataValue` for metadata strings, nodes, and
-  metadata-as-value handles;
-- `Builder` for insertion positions, integer constants, integer arithmetic,
-  direct and vararg calls, branches, returns, and unreachable terminators.
+- `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, and
+  `ModuleFlag` for metadata strings, nodes, named metadata, module flags, and
+  metadata attachments;
+- `DIBuilder` and debug handles for scopes, compile units, subprograms,
+  variables, expressions, locations, debug records, types, and end-to-end
+  debug modules, plus debug version and stripping helpers;
+- `MemoryBuffer` and `write_file_atomic` for owned LLVM memory buffers and
+  atomic file output;
+- `Builder` for insertion positions, integer and floating-point constants,
+  arithmetic with flags, comparisons, casts, memory and atomic operations,
+  GEP, memory intrinsics, aggregate and vector operations, calls, and all
+  terminators.
 
-Not yet implemented: attributes and the remaining builder instruction families,
-optimization passes, target machines and code generation, full metadata and
-debug information, IR parsing and bitcode, module linking, and JIT execution.
+Not yet implemented: target machines, optimization pass pipelines, native code
+emission, and JIT execution.
 
 ## Example
 
@@ -90,8 +103,9 @@ returns `i32 42`.
 - [Documentação em português do Brasil](docs/pt_br/README.md)
 
 Guides cover the context, types, constants and constant expressions, modules,
-functions, globals and property enums, basic blocks, typed values, generic
-`Value`, and builder in both languages.
+I/O, functions, globals and property enums, basic blocks, typed values, generic
+`Value`, attributes, builder, metadata, and debug information in both
+languages.
 
 ## Project layout
 
