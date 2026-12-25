@@ -21,7 +21,9 @@
 //!   errors for wrong type categories;
 //! - [`Module`] for owning an LLVM module, querying its context, reading or
 //!   writing its identifier, source filename, target triple, and data layout,
-//!   verifying its IR, and printing, file-writing, or bitcode-writing its IR;
+//!   verifying its IR, parsing IR and bitcode from text, bytes, files, and
+//!   buffers, cloning and linking modules, editing module inline assembly, and
+//!   printing, file-writing, or bitcode-writing its IR;
 //! - [`Function`], [`Parameter`], and [`BasicBlock`] for declaring or defining
 //!   functions, verifying functions, inspecting parameters, setting function
 //!   properties, and creating, inserting, moving, deleting, and querying basic

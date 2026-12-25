@@ -5,13 +5,16 @@
 //! the context while a module is live is a compile error. Module metadata
 //! (identifier, source filename, target triple, and data layout) is copied into
 //! owned Seal `String` values on read and validated before reaching LLVM on
-//! write. The module also verifies its IR and prints textual LLVM IR, both as
-//! fallible Seal operations that dispose LLVM-owned message memory.
+//! write. The module also verifies its IR, prints textual LLVM IR, parses IR
+//! and bitcode, clones and links modules, and reads or edits module inline
+//! assembly, all as fallible Seal operations that dispose LLVM-owned message
+//! memory and keep caller diagnostics isolated.
 
 module modules;
 
 use context::Context;
 use error::Error;
+use error::ErrorKind;
 use std::result::Result;
 use std::string::String;
 
@@ -125,6 +128,45 @@ impl<'ctx> Module<'ctx> {
     })
   }
 
+  /// Adopts a newly owned raw module and allocates its private epoch state.
+  ///
+  /// A null raw handle returns `NullHandle`. If state allocation fails, the
+  /// owned raw module is disposed before the error is returned.
+  internal func from_owned_raw(
+    context: *'ctx Context,
+    raw: ffi::LLVMModuleRef,
+  ) -> Result<Module<'ctx>, Error> {
+    if raw.is_null() {
+      return Result::Err(Error::new(ErrorKind::NullHandle));
+    }
+    let state = match ffi::raw_state_new() {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        ffi::raw_dispose_module(raw);
+        return Result::Err(error);
+      }
+    };
+    Result::Ok(Module {
+      raw: raw,
+      owner: context,
+      state: state,
+    })
+  }
+
+  /// Releases ownership of the raw module and its private state.
+  ///
+  /// Used when another LLVM operation consumes the module handle, such as
+  /// module linking. The caller receives the live handle and owns its disposal.
+  internal func take_raw(self: *mut Module<'ctx>) -> ffi::LLVMModuleRef {
+    let raw = (*self).raw;
+    (*self).raw = 0usize as ffi::LLVMModuleRef;
+    if !(*self).state.is_null() {
+      ffi::raw_state_free((*self).state);
+      (*self).state = 0usize as *raw mut ffi::RawModuleState;
+    }
+    raw
+  }
+
   /// Returns the context that owns this module.
   public func context(self: *Module<'ctx>) -> *'ctx Context {
     (*self).owner
@@ -226,12 +268,13 @@ impl<'ctx> Module<'ctx> {
 
 impl<'ctx> Drop for Module<'ctx> {
   func drop(self: *mut Module<'ctx>) {
-    if (*self).raw.is_null() {
-      return;
+    if !(*self).raw.is_null() {
+      ffi::raw_dispose_module((*self).raw);
+      (*self).raw = 0usize as ffi::LLVMModuleRef;
     }
-    ffi::raw_dispose_module((*self).raw);
-    (*self).raw = 0usize as ffi::LLVMModuleRef;
-    ffi::raw_state_free((*self).state);
-    (*self).state = 0usize as *raw mut ffi::RawModuleState;
+    if !(*self).state.is_null() {
+      ffi::raw_state_free((*self).state);
+      (*self).state = 0usize as *raw mut ffi::RawModuleState;
+    }
   }
 }

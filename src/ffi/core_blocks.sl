@@ -49,4 +49,24 @@ extern "c" {
     terminator: LLVMValueRef,
     index: c_uint,
   ) -> LLVMBasicBlockRef;
+
+  // llvm-c/Core.h — instruction debug records
+  func LLVMGetFirstDbgRecord(instruction: LLVMValueRef) -> LLVMDbgRecordRef;
+  func LLVMGetNextDbgRecord(record: LLVMDbgRecordRef) -> LLVMDbgRecordRef;
+  func LLVMDbgRecordGetKind(
+    record: LLVMDbgRecordRef,
+  ) -> LLVMDbgRecordKind;
+  func LLVMDbgRecordGetDebugLoc(
+    record: LLVMDbgRecordRef,
+  ) -> LLVMMetadataRef;
+  func LLVMDbgVariableRecordGetValue(
+    record: LLVMDbgRecordRef,
+    index: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMDbgVariableRecordGetVariable(
+    record: LLVMDbgRecordRef,
+  ) -> LLVMMetadataRef;
+  func LLVMDbgVariableRecordGetExpression(
+    record: LLVMDbgRecordRef,
+  ) -> LLVMMetadataRef;
 }

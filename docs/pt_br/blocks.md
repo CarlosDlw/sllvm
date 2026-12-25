@@ -78,10 +78,14 @@ function`; um bloco obsoleto retorna `ErrorKind::InvalidArgument` com
 
 Excluir um bloco rejeita um valor de bloco ou de instrução usado fora do bloco
 com `basic block is still used`, e rejeita um bloco referenciado por constante
-de endereço de bloco com `basic block has a block address`. As duas verificações
-rodam antes do LLVM, então uma exclusão rejeitada deixa a função inalterada.
-Excluir o único bloco deixa uma declaração de função. O LLVM 23.1 não tem
-exclusão segura de bloco destacado, então a exclusão é atômica.
+de endereço de bloco com `basic block has a block address`. A verificação de
+endereço de bloco cobre constantes em inicializadores de globais, aliases,
+resolvers de IFunc, personalidades de função, operandos de instrução, registros
+de debug, anexos de metadados e metadados nomeados, incluindo módulos
+parseados, clonados e linkados. As duas verificações rodam antes do LLVM, então
+uma exclusão rejeitada deixa a função inalterada. Excluir o único bloco deixa
+uma declaração de função. O LLVM 23.1 não tem exclusão segura de bloco
+destacado, então a exclusão é atômica.
 
 ## Consultas de blocos e instruções
 

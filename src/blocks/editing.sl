@@ -162,11 +162,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   /// Deletes `block` from this function and frees its instructions.
   ///
   /// The block must belong to this function and be current. A block referenced
-  /// by a block-address constant returns `ErrorKind::InvalidArgument` with
-  /// `basic block has a block address`; a block or instruction value used
-  /// outside the block returns `ErrorKind::InvalidArgument` with
-  /// `basic block is still used`. Both checks run before LLVM is called, so a
-  /// rejected deletion leaves the function unchanged. On success every
+  /// by a block-address constant anywhere in the module returns
+  /// `ErrorKind::InvalidArgument` with `basic block has a block address`; a
+  /// block or instruction value used outside the block returns
+  /// `ErrorKind::InvalidArgument` with `basic block is still used`. Both checks
+  /// cover parsed, cloned, and linked modules and run before LLVM is called, so
+  /// a rejected deletion leaves the function unchanged. On success every
   /// existing block and instruction handle becomes stale and is rejected by
   /// the epoch checks. Deleting the sole block leaves a function declaration.
   public func delete_basic_block(
@@ -185,6 +186,21 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
         ErrorKind::InvalidArgument,
         "basic block has a block address",
       ));
+    }
+    match ffi::raw_module_block_has_address(
+      module.raw_handle(),
+      block.raw_handle(),
+    ) {
+      Result::Ok(true) => {
+        return Result::Err(Error::with_message(
+          ErrorKind::InvalidArgument,
+          "basic block has a block address",
+        ));
+      }
+      Result::Ok(false) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
     }
     match ffi::raw_block_has_external_uses(block.raw_handle()) {
       Result::Ok(true) => {

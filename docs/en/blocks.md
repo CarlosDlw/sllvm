@@ -78,10 +78,13 @@ function`; a stale block returns `ErrorKind::InvalidArgument` with
 
 Deleting a block rejects a block value or instruction value used outside the
 block with `basic block is still used`, and rejects a block referenced by a
-block-address constant with `basic block has a block address`. Both checks run
-before LLVM, so a rejected deletion leaves the function unchanged. Deleting the
-sole block leaves a function declaration. LLVM 23.1 has no safe detached-block
-delete, so deletion is atomic.
+block-address constant with `basic block has a block address`. The block-address
+check covers constants in global initializers, aliases, IFunc resolvers,
+function personalities, instruction operands, debug records, metadata
+attachments, and named metadata, including parsed, cloned, and linked modules.
+Both checks run before LLVM, so a rejected deletion leaves the function
+unchanged. Deleting the sole block leaves a function declaration. LLVM 23.1 has
+no safe detached-block delete, so deletion is atomic.
 
 ## Block and instruction queries
 

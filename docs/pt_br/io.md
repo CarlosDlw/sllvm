@@ -1,8 +1,10 @@
-# Buffers de memória e saída atômica de arquivos
+# Buffers de memória, entrada de módulos e saída atômica de arquivos
 
 `sllvm::io` é dono de buffers de memória do LLVM e da saída atômica de bytes em
-arquivos. O módulo raiz reexporta `MemoryBuffer` e `write_file_atomic`. A API é
-Seal puro: nunca expõe handles raw nem exige `unsafe`.
+arquivos. O módulo raiz reexporta `MemoryBuffer` e `write_file_atomic`. O tipo
+`Module` adiciona operações de parsing, clonagem, link e assembly inline de
+módulo que usam esses buffers. A API é Seal puro: nunca expõe handles raw nem
+exige `unsafe`.
 
 ## MemoryBuffer
 
@@ -109,6 +111,96 @@ tipados do escritor atômico e preservam um destino existente. Falhas de
 impressão, geração de bitcode ou alocação retornam seus próprios erros tipados
 sem tocar no caminho. Esses métodos não verificam o módulo implicitamente;
 chame `verify()` antes quando a saída precisar ser IR válida.
+
+## Métodos de entrada do módulo
+
+`Module` fornece seis construtores de parsing. Módulos parseados emprestam o
+`Context` fornecido e ficam independentes do buffer de entrada depois da
+chamada.
+
+| Método | Resultado | Significado |
+|--------|-----------|-------------|
+| `Module::parse_ir(context, ir)` | `Result<Module, Error>` | Faz parsing de texto IR em um módulo. |
+| `Module::parse_ir_file(context, path)` | `Result<Module, Error>` | Lê um arquivo e faz parsing da IR textual. |
+| `Module::parse_ir_buffer(context, buffer)` | `Result<Module, Error>` | Faz parsing de IR textual de um `MemoryBuffer` emprestado. |
+| `Module::parse_bitcode(context, bytes)` | `Result<Module, Error>` | Faz parsing de bytes de bitcode arbitrários em um módulo. |
+| `Module::parse_bitcode_file(context, path)` | `Result<Module, Error>` | Lê um arquivo e faz parsing do bitcode. |
+| `Module::parse_bitcode_buffer(context, buffer)` | `Result<Module, Error>` | Faz parsing de bitcode de um `MemoryBuffer` emprestado. |
+
+```seal
+let ir = module.print_to_string()?;
+let from_text = Module::parse_ir(&context, ir.as_str())?;
+let from_bytes = Module::parse_bitcode(&context, bitcode.as_slice())?;
+let from_buffer = Module::parse_ir_buffer(&context, &buffer)?;
+let from_file = Module::parse_ir_file(&context, "input.ll")?;
+```
+
+O parsing de IR usa `LLVMParseIRInContext2`; o parsing de bitcode usa
+`LLVMParseBitcodeInContext2`. Os dois leitores não consomem a entrada: o buffer
+só precisa permanecer vivo durante a chamada de parsing. A entrada de bitcode
+aceita bytes arbitrários, incluindo entrada vazia e bytes zero internos. O
+texto IR rejeita byte zero interno com `ErrorKind::NulInString` antes do
+parsing. IR ou bitcode inválido retorna `ErrorKind::InvalidArgument` com o
+diagnóstico copiado do LLVM quando disponível; falha ao abrir arquivo retorna
+`ErrorKind::IoFailed`; caminho vazio retorna `ErrorKind::InvalidArgument`; e
+bytes NUL internos em caminhos retornam `ErrorKind::NulInString`.
+
+O identificador do módulo parseado começa como o nome do buffer de memória:
+`sllvm-parse-ir` para `parse_ir`, `sllvm-parse-bitcode` para `parse_bitcode`,
+o caminho do arquivo para leitores de arquivo e o nome do buffer fornecido
+para leitores de buffer. O `source_filename` da IR é preservado quando existe.
+Use `set_identifier` para restaurar um identificador preferido depois de uma
+ida e volta por texto IR ou arquivo. Falhas de parsing nunca mudam o handler de
+diagnóstico, o payload, a flag de ativação nem os diagnósticos em buffer do
+chamador: o parsing roda com um sink de captura privado e delimitado e restaura
+o estado anterior em sucesso e em falha.
+
+## Clonagem, link e assembly inline
+
+`module.clone()` retorna um módulo independente no mesmo contexto. O clone tem
+estado privado de epochs novo e handles novos; modificar o clone não altera o
+original. Uma falha de alocação retorna `ErrorKind::AllocationFailed`.
+
+`module.link_from(source)` faz link de `source` no destino e consome `source`
+por valor, porque `LLVMLinkModules2` destrói o módulo fonte em sucesso e em
+falha. Uma fonte de outro contexto retorna `ErrorKind::WrongOwner` com
+`source module belongs to a different LLVM context`; o destino permanece
+inalterado e a fonte ainda é consumida. Um erro de link retorna
+`ErrorKind::LinkFailed` com o diagnóstico capturado do LLVM quando disponível.
+O link pode substituir ou remover símbolos do destino, então todos os epochs de
+handles de global, bloco e instrução do destino avançam antes de a chamada
+retornar, em sucesso e em falha. O destino não é transacional depois de um link
+com falha; os chamadores devem recarregar handles e verificar o módulo.
+Diagnósticos de link usam um sink privado e delimitado, então o handler, o
+payload e os diagnósticos em buffer do chamador permanecem inalterados.
+
+```seal
+let mut destination = Module::new(&context, "destination")?;
+destination.link_from(source)?;
+destination.verify()?;
+```
+
+O assembly inline de módulo é texto de módulo, separado do `InlineAsmValue`
+de valor:
+
+| Método | Resultado | Significado |
+|--------|-----------|-------------|
+| `inline_asm()` | `Result<String, Error>` | Retorna uma cópia com dono do assembly inline armazenado. |
+| `set_inline_asm(text)` | `Result<(), Error>` | Substitui o assembly inline; texto vazio limpa. |
+| `append_inline_asm(text)` | `Result<(), Error>` | Anexa texto não vazio; texto vazio não faz nada. |
+
+```seal
+module.set_inline_asm("nop")?;
+module.append_inline_asm("int3")?;
+let asm = module.inline_asm()?;
+assert_eq!(asm.as_str(), "nop\nint3\n");
+module.set_inline_asm("")?;
+```
+
+Os três métodos rejeitam bytes zero internos com `ErrorKind::NulInString` e
+mantêm o texto anterior inalterado em erro. O LLVM pode normalizar texto não
+vazio com quebras de linha finais ou separadoras; `inline_asm()` retorna o
+texto armazenado pelo LLVM, e a IR impressa emite linhas `module asm`.
 
 ## Superfície de saída de texto
 

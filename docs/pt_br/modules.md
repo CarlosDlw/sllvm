@@ -124,6 +124,55 @@ retornam `NulInString`. Nenhum desses métodos verifica o módulo implicitamente
 Veja [io.md](io.md) para `MemoryBuffer`, regras de escrita atômica e a
 superfície completa de saída.
 
+## Parsing, clonagem, link e assembly inline
+
+`Module::parse_ir(context, ir)`, `Module::parse_ir_file(context, path)` e
+`Module::parse_ir_buffer(context, buffer)` fazem parsing de IR textual do LLVM.
+`Module::parse_bitcode(context, bytes)`, `Module::parse_bitcode_file(context,
+path)` e `Module::parse_bitcode_buffer(context, buffer)` fazem parsing de
+bitcode do LLVM. Módulos parseados emprestam o contexto fornecido. Buffers de
+memória são emprestados só durante a chamada de parsing e nunca são
+consumidos; bytes de bitcode arbitrários, incluindo entrada vazia e bytes zero
+internos, são aceitos. Texto IR e assembly inline rejeitam bytes NUL internos
+com `NulInString`; IR ou bitcode inválido retorna `InvalidArgument` com o
+diagnóstico copiado do parsing; falhas de arquivo retornam `IoFailed`. O
+parsing captura diagnósticos do LLVM em um sink privado e delimitado e deixa o
+handler de diagnóstico, o payload, a flag de ativação e os diagnósticos em
+buffer do chamador inalterados. O identificador do módulo parseado começa como
+o nome do buffer de memória (`sllvm-parse-ir`, `sllvm-parse-bitcode`, o caminho
+do arquivo ou o nome do buffer fornecido); `source_filename` é preservado
+quando existe.
+
+`module.clone()` retorna um módulo independente no mesmo contexto com estado de
+epochs e handles novos. `module.link_from(source)` consome `source` por valor
+porque o LLVM o destrói em todos os resultados. Uma fonte de outro contexto
+retorna `WrongOwner` com `source module belongs to a different LLVM context` e
+deixa o destino inalterado. Um erro de link retorna `LinkFailed` com o
+diagnóstico capturado. O link avança todos os epochs de global, bloco e
+instrução do destino antes de retornar, em sucesso e em falha; o destino não é
+transacional depois de um link com falha, então recarregue handles e verifique
+o módulo. Diagnósticos de link usam a mesma captura privada e delimitada e
+deixam os diagnósticos do chamador inalterados.
+
+Constantes de endereço de bloco importadas por parsing, clonagem ou link
+continuam visíveis para `Function::delete_basic_block`, que rejeita excluir o
+bloco alvo mesmo quando as constantes aparecem em metadados ou registros de
+debug.
+
+`module.inline_asm()` retorna um `String` com dono; `module.set_inline_asm(text)`
+substitui o assembly inline de módulo (texto vazio limpa); e
+`module.append_inline_asm(text)` anexa texto não vazio (texto vazio não faz
+nada). Todos rejeitam bytes NUL internos com `NulInString`. O LLVM pode
+normalizar texto não vazio com quebras de linha, e a IR impressa emite linhas
+`module asm`.
+
+```seal
+let parsed = Module::parse_ir(&context, ir.as_str())?;
+let mut clone = parsed.clone()?;
+clone.set_inline_asm("nop")?;
+destination.link_from(clone)?;
+```
+
 ## Ciclo de vida e segurança
 
 `Module` é dono do handle do módulo do LLVM e o libera exatamente uma vez no

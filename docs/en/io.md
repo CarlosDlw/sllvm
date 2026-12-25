@@ -1,8 +1,10 @@
-# Memory buffers and atomic file output
+# Memory buffers, module input, and atomic file output
 
 `sllvm::io` owns LLVM memory buffers and atomic byte-file output. It is
 re-exported by the root module as `MemoryBuffer` and `write_file_atomic`. The
-API is pure Seal: it never exposes raw handles or requires `unsafe`.
+`Module` type adds parsing, cloning, linking, and inline-assembly operations
+that use these buffers. The API is pure Seal: it never exposes raw handles or
+requires `unsafe`.
 
 ## MemoryBuffer
 
@@ -107,6 +109,95 @@ writer and preserve an existing destination. Printing, bitcode generation, or
 allocation failures return their own typed errors without touching the path.
 These methods do not verify the module implicitly; call `verify()` first when
 the output must be valid IR.
+
+## Module input methods
+
+`Module` provides six parsing constructors. Parsed modules borrow the supplied
+`Context` and are independent of the input buffer after the call.
+
+| Method | Result | Meaning |
+|--------|--------|---------|
+| `Module::parse_ir(context, ir)` | `Result<Module, Error>` | Parses IR text into a module. |
+| `Module::parse_ir_file(context, path)` | `Result<Module, Error>` | Reads a file and parses its IR text. |
+| `Module::parse_ir_buffer(context, buffer)` | `Result<Module, Error>` | Parses IR text from a borrowed `MemoryBuffer`. |
+| `Module::parse_bitcode(context, bytes)` | `Result<Module, Error>` | Parses arbitrary bitcode bytes into a module. |
+| `Module::parse_bitcode_file(context, path)` | `Result<Module, Error>` | Reads a file and parses its bitcode. |
+| `Module::parse_bitcode_buffer(context, buffer)` | `Result<Module, Error>` | Parses bitcode from a borrowed `MemoryBuffer`. |
+
+```seal
+let ir = module.print_to_string()?;
+let from_text = Module::parse_ir(&context, ir.as_str())?;
+let from_bytes = Module::parse_bitcode(&context, bitcode.as_slice())?;
+let from_buffer = Module::parse_ir_buffer(&context, &buffer)?;
+let from_file = Module::parse_ir_file(&context, "input.ll")?;
+```
+
+IR parsing uses `LLVMParseIRInContext2`; bitcode parsing uses
+`LLVMParseBitcodeInContext2`. Both readers are non-consuming: the input buffer
+only needs to stay live for the parse call. Bitcode input accepts arbitrary
+bytes, including empty input and embedded zero bytes. IR text rejects an
+interior zero byte with `ErrorKind::NulInString` before parsing. Invalid IR or
+bitcode returns `ErrorKind::InvalidArgument` with the copied LLVM diagnostic
+when one is available; file-open failures return `ErrorKind::IoFailed`; empty
+paths return `ErrorKind::InvalidArgument`; and interior NUL bytes in paths
+return `ErrorKind::NulInString`.
+
+The parsed module identifier starts as the memory buffer name: `sllvm-parse-ir`
+for `parse_ir`, `sllvm-parse-bitcode` for `parse_bitcode`, the file path for
+file readers, and the supplied buffer name for buffer readers. The IR
+`source_filename` is preserved when present. Use `set_identifier` to restore a
+preferred identifier after an IR text or file round trip. Parse failures never
+change the caller's diagnostic handler, payload, enabled flag, or buffered
+diagnostics: parsing runs with a private scoped capture sink and restores the
+previous state on success and failure.
+
+## Cloning, linking, and inline assembly
+
+`module.clone()` returns an independent module in the same context. The clone
+has fresh private epoch state and fresh handles; modifying the clone does not
+change the original. An allocation failure returns `ErrorKind::AllocationFailed`.
+
+`module.link_from(source)` links `source` into the destination and consumes
+`source` by value, because `LLVMLinkModules2` destroys the source module on
+success and failure. A source from another context returns
+`ErrorKind::WrongOwner` with
+`source module belongs to a different LLVM context`; the destination stays
+unchanged and the source is still consumed. A link error returns
+`ErrorKind::LinkFailed` with the captured LLVM diagnostic when one is available.
+Linking can replace or remove destination symbols, so all destination global,
+block, and instruction handle epochs advance before the call returns, on
+success and failure. The destination is not transactional after a failed link;
+callers must reload handles and verify it. Link diagnostics use a private
+scoped sink, so the caller's handler, payload, and buffered diagnostics stay
+unchanged.
+
+```seal
+let mut destination = Module::new(&context, "destination")?;
+destination.link_from(source)?;
+destination.verify()?;
+```
+
+Module-level inline assembly is module text, separate from value-level
+`InlineAsmValue`:
+
+| Method | Result | Meaning |
+|--------|--------|---------|
+| `inline_asm()` | `Result<String, Error>` | Returns an owned copy of the stored inline assembly. |
+| `set_inline_asm(text)` | `Result<(), Error>` | Replaces the inline assembly; empty text clears it. |
+| `append_inline_asm(text)` | `Result<(), Error>` | Appends non-empty text; empty text is a no-op. |
+
+```seal
+module.set_inline_asm("nop")?;
+module.append_inline_asm("int3")?;
+let asm = module.inline_asm()?;
+assert_eq!(asm.as_str(), "nop\nint3\n");
+module.set_inline_asm("")?;
+```
+
+All three methods reject interior zero bytes with `ErrorKind::NulInString` and
+leave the previous text unchanged on error. LLVM may normalize non-empty text
+with trailing or separating newlines; `inline_asm()` returns LLVM's stored
+text, and printed IR emits `module asm` lines.
 
 ## Text output surface
 

@@ -7,6 +7,23 @@ use error::ErrorKind;
 use std::result::Result;
 use std::vec::Vec;
 
+/// Validates that `value` has no interior zero byte before text reaches LLVM.
+///
+/// An interior zero byte returns `NulInString` with the byte offset, matching
+/// the FFI string conversion error. Empty values are accepted.
+internal func validate_text_no_nul(value: *str) -> Result<(), Error> {
+  let bytes = value.as_bytes();
+  let mut index = 0usize;
+  while index < bytes.len() {
+    if bytes[index] == 0u8 {
+      let message = format!("interior zero byte at position {}", index);
+      return Result::Err(Error::with_message(ErrorKind::NulInString, message.as_str()));
+    }
+    index += 1usize;
+  }
+  Result::Ok(())
+}
+
 /// Validates a required text argument before it reaches LLVM or the OS.
 ///
 /// An empty value returns `InvalidArgument` with `empty_message`. An interior
@@ -19,16 +36,7 @@ internal func validate_required_text(
   if value.is_empty() {
     return Result::Err(Error::with_message(ErrorKind::InvalidArgument, empty_message));
   }
-  let bytes = value.as_bytes();
-  let mut index = 0usize;
-  while index < bytes.len() {
-    if bytes[index] == 0u8 {
-      let message = format!("interior zero byte at position {}", index);
-      return Result::Err(Error::with_message(ErrorKind::NulInString, message.as_str()));
-    }
-    index += 1usize;
-  }
-  Result::Ok(())
+  validate_text_no_nul(value)
 }
 
 /// Owns one LLVM memory buffer and copies or borrows its bytes.
@@ -90,6 +98,11 @@ impl MemoryBuffer {
   /// Wraps an already owned raw buffer for internal module output methods.
   internal func from_raw(raw: ffi::RawMemoryBuffer) -> MemoryBuffer {
     MemoryBuffer { raw: raw }
+  }
+
+  /// Returns the private LLVM buffer handle for synchronous module parsers.
+  internal func raw_handle(self: *MemoryBuffer) -> ffi::LLVMMemoryBufferRef {
+    (*self).raw.raw_handle()
   }
 
   /// Returns the number of bytes stored in the buffer.

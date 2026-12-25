@@ -34,6 +34,8 @@ public enum ErrorKind {
   EmitFailed,
   /// A file read or write failed.
   IoFailed,
+  /// Linking a source module into a destination module failed.
+  LinkFailed,
   /// A pass pipeline could not be parsed or executed.
   PassPipelineFailed,
   /// The loaded LLVM version is not compatible with this build.
@@ -72,6 +74,7 @@ impl ErrorKind {
       ErrorKind::VerifyFailed => "VerifyFailed",
       ErrorKind::EmitFailed => "EmitFailed",
       ErrorKind::IoFailed => "IoFailed",
+      ErrorKind::LinkFailed => "LinkFailed",
       ErrorKind::PassPipelineFailed => "PassPipelineFailed",
       ErrorKind::UnsupportedVersion => "UnsupportedVersion",
       ErrorKind::LlvmMessage => "LlvmMessage",

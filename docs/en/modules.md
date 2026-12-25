@@ -119,6 +119,51 @@ destination; empty paths return `InvalidArgument` and interior NUL bytes return
 See [io.md](io.md) for `MemoryBuffer`, atomic write rules, and the complete
 output surface.
 
+## Parsing, cloning, linking, and inline assembly
+
+`Module::parse_ir(context, ir)`, `Module::parse_ir_file(context, path)`, and
+`Module::parse_ir_buffer(context, buffer)` parse textual LLVM IR.
+`Module::parse_bitcode(context, bytes)`, `Module::parse_bitcode_file(context,
+path)`, and `Module::parse_bitcode_buffer(context, buffer)` parse LLVM bitcode.
+Parsed modules borrow the supplied context. Memory buffers are borrowed for the
+parse call only and are never consumed; arbitrary bitcode bytes, including
+empty input and embedded zero bytes, are accepted. IR text and inline assembly
+reject interior NUL bytes with `NulInString`; invalid IR or bitcode returns
+`InvalidArgument` with the copied parse diagnostic; file failures return
+`IoFailed`. Parsing captures LLVM diagnostics in a private scoped sink and
+leaves the caller's diagnostic handler, payload, enabled flag, and buffered
+diagnostics unchanged. The parsed module identifier starts as the memory buffer
+name (`sllvm-parse-ir`, `sllvm-parse-bitcode`, the file path, or the supplied
+buffer name); `source_filename` is preserved when present.
+
+`module.clone()` returns an independent module in the same context with fresh
+epoch state and handles. `module.link_from(source)` consumes `source` by value
+because LLVM destroys it on every outcome. A foreign-context source returns
+`WrongOwner` with `source module belongs to a different LLVM context` and
+leaves the destination unchanged. A link error returns `LinkFailed` with the
+captured diagnostic. Linking bumps all destination global, block, and
+instruction epochs before returning, on success and failure; the destination is
+not transactional after a failed link, so reload handles and verify it. Link
+diagnostics use the same private scoped capture and leave caller diagnostics
+unchanged.
+
+Block-address constants imported by parsing, cloning, or linking remain visible
+to `Function::delete_basic_block`, which rejects deleting their target block even
+when the constants appear in metadata or debug records.
+
+`module.inline_asm()` returns an owned `String`; `module.set_inline_asm(text)`
+replaces the module inline assembly (empty text clears it); and
+`module.append_inline_asm(text)` appends non-empty text (empty text is a
+no-op). All reject interior NUL bytes with `NulInString`. LLVM may normalize
+non-empty text with newlines, and printed IR emits `module asm` lines.
+
+```seal
+let parsed = Module::parse_ir(&context, ir.as_str())?;
+let mut clone = parsed.clone()?;
+clone.set_inline_asm("nop")?;
+destination.link_from(clone)?;
+```
+
 ## Lifecycle and safety
 
 `Module` owns the LLVM module handle and disposes it exactly once in `Drop`.

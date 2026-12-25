@@ -105,6 +105,11 @@ impl RawMemoryBuffer {
     Result::Ok(RawMemoryBuffer { raw: raw })
   }
 
+  /// Returns the private LLVM buffer handle for a synchronous reader call.
+  internal func raw_handle(self: *RawMemoryBuffer) -> LLVMMemoryBufferRef {
+    (*self).raw
+  }
+
   /// Returns the number of bytes stored in the buffer.
   internal func len(self: *RawMemoryBuffer) -> usize {
     // The handle is non-null by construction and stays alive while `self` is

@@ -18,8 +18,11 @@ derivados, compostos, enumeração, subrange, string e array de tipos),
 substituição de composto substituível, flags de debug de módulo tipadas,
 remoção de informação de debug e verificação de módulo de debug de ponta a
 ponta. O slice 5a da Fase 5 adiciona buffers de memória com dono, saída atômica
-de arquivos, saída de IR e bitcode do módulo e verificação de funções. O sllvm
-fornece atualmente:
+de arquivos, saída de IR e bitcode do módulo e verificação de funções. O slice
+5b da Fase 5 adiciona parsing de IR e bitcode a partir de texto, bytes,
+arquivos e buffers, clonagem de módulo, link com erros tipados de conflito,
+assembly inline de módulo e `ErrorKind::LinkFailed`. O sllvm fornece
+atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
@@ -45,8 +48,11 @@ fornece atualmente:
   parâmetros de target extension, com erros tipados para categorias erradas;
 - `Module` para posse de um módulo do LLVM, consulta do contexto, leitura ou
   escrita de identificador, nome do arquivo fonte, triple de destino e data
-  layout validado, verificação da IR, impressão de texto de IR do LLVM, escrita
-  de IR e bitcode em arquivos e produção de buffers de memória com bitcode;
+  layout validado, verificação da IR, impressão de texto de IR do LLVM, parsing
+  de IR e bitcode a partir de texto, bytes, arquivos e buffers de memória,
+  clonagem e link de módulos, leitura e edição do assembly inline de módulo,
+  escrita de IR e bitcode em arquivos e produção de buffers de memória com
+  bitcode;
 - `Function`, `Parameter` e `BasicBlock` para declarar funções, verificar
   funções, inspecionar parâmetros, anexar, inserir, mover, excluir, nomear e
   buscar blocos básicos, verificar declaração/definição e ler propriedades de
@@ -116,9 +122,9 @@ Os módulos públicos são `sllvm`, `sllvm::error`, `sllvm::support`,
 `sllvm::functions`, `sllvm::blocks`, `sllvm::values`, `sllvm::builder`,
 `sllvm::metadata`, `sllvm::debug`, `sllvm::enums`, `sllvm::globals`,
 `sllvm::attributes` e `sllvm::io`. A camada interna `ffi` não é exposta. APIs
-posteriores de máquina de destino, passes e composição de módulos ainda não
-estão implementadas; [architecture.md](architecture.md) explica a camada e o
-modelo de segurança sobre os quais elas serão construídas.
+posteriores de máquina de destino e pipelines de passes ainda não estão
+implementadas; [architecture.md](architecture.md) explica a camada e o modelo
+de segurança sobre os quais elas serão construídas.
 
 ## Requisitos
 
@@ -147,7 +153,7 @@ $ seal doc --project . --format json
 | `src/targets.sl` | Inicialização do registro de targets. |
 | `src/context.sl` | Posse de `Context`, opções e captura de diagnósticos. |
 | `src/types.sl` | Handles emprestados `Type`; `src/types/scalars.sl`, `src/types/special.sl` e `src/types/compound.sl` contêm os construtores em `Context`; `src/types/structs.sl` contém busca nomeada, consultas de struct e atualização de corpo; `src/types/target_ext.sl` contém construção e consultas de target extension; `src/types/kind.sl` contém `TypeKind`; `src/types/queries.sl` contém classificação e consultas de estrutura. |
-| `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação, impressão e métodos de saída em `src/modules/io.sl`. |
+| `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação e impressão; `src/modules/io.sl` adiciona saída de IR/bitcode, `src/modules/input.sl` adiciona parsing de IR/bitcode, `src/modules/composition.sl` adiciona clonagem e link, e `src/modules/inline_asm.sl` adiciona assembly inline de módulo. |
 | `src/io.sl` | `MemoryBuffer` com dono e escritor atômico de arquivos; `src/io/buffer.sl` adiciona operações de buffer e validação de texto; `src/io/atomic.sl` adiciona `write_file_atomic`. |
 | `src/functions.sl` | Handles emprestados `Function` e `Parameter`, criação de funções, verificação, buscas, acesso a parâmetros; `src/functions/properties.sl` adiciona propriedades de função. |
 | `src/enums.sl` | Enums de propriedades (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), predicados de comparação (`IntPredicate`, `RealPredicate`) e enums atômicos/tail-call (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`) com helpers de código/nome e preservação de códigos desconhecidos. |
@@ -169,6 +175,8 @@ $ seal doc --project . --format json
 | `tests/modules.sl` | Testes de integração de consumidor para posse de módulo, metadados, validação e segurança no drop. |
 | `tests/io.sl` | Testes de integração de consumidor para `MemoryBuffer`, visões de bytes, validação e escrita atômica de arquivos. |
 | `tests/module_output.sl` | Testes de integração de consumidor para saída de IR/bitcode do módulo, preservação atômica e verificação de funções. |
+| `tests/module_input.sl` | Testes de integração de consumidor para parsing de IR e bitcode a partir de texto, bytes, arquivos e buffers, erros de parsing tipados e independência de contexto. |
+| `tests/module_composition.sl` | Testes de integração de consumidor para clonagem de módulo, link, diagnósticos de símbolo duplicado, invalidação de epochs, assembly inline, isolamento de diagnósticos do chamador e segurança de exclusão de bloco com endereço de bloco após parsing e clonagem. |
 | `tests/functions.sl` | Testes de integração de consumidor para declarações de funções, nomes, buscas, parâmetros e erros. |
 | `tests/blocks.sl` | Testes de integração de consumidor para blocos básicos, falhas de verificação e impressão de IR do módulo. |
 | `tests/values.sl` | Testes de integração de consumidor para handles tipados de valor, nomes, tipos, visões inteiras e erros de validação. |
@@ -208,8 +216,9 @@ documenta a criação de contexto, opções e captura de diagnósticos.
 [types.md](types.md) documenta os handles de tipo emprestados, construtores,
 `TypeKind`, classificação e consultas.
 [modules.md](modules.md) documenta a posse de módulos, metadados, validação de
-data layout, verificação, impressão e saída de IR/bitcode. [io.md](io.md)
-documenta buffers de memória, escrita atômica de arquivos e a superfície
+data layout, verificação, impressão, saída de IR/bitcode, parsing, clonagem,
+link e assembly inline. [io.md](io.md) documenta buffers de memória, métodos de
+entrada e composição de módulos, escrita atômica de arquivos e a superfície
 completa de saída de texto. [functions.md](functions.md) documenta
 declarações de funções, parâmetros, propriedades e nomes. [blocks.md](blocks.md)
 documenta blocos básicos, edição, consultas, epochs de exclusão e transições

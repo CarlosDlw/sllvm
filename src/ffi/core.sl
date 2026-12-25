@@ -72,6 +72,21 @@ extern "c" {
   func LLVMGetDataLayoutStr(module: LLVMModuleRef) -> *raw c_char;
   func LLVMSetDataLayout(module: LLVMModuleRef, layout: *raw c_char);
   func LLVMPrintModuleToString(module: LLVMModuleRef) -> *raw mut c_char;
+  func LLVMCloneModule(module: LLVMModuleRef) -> LLVMModuleRef;
+  func LLVMGetModuleInlineAsm(
+    module: LLVMModuleRef,
+    length: *raw mut size_t,
+  ) -> *raw c_char;
+  func LLVMSetModuleInlineAsm2(
+    module: LLVMModuleRef,
+    text: *raw c_char,
+    length: size_t,
+  );
+  func LLVMAppendModuleInlineAsm(
+    module: LLVMModuleRef,
+    text: *raw c_char,
+    length: size_t,
+  );
 
   // llvm-c/Core.h — values, functions, parameters, and basic blocks
   func LLVMAddFunction(
@@ -331,6 +346,11 @@ extern "c" {
   ) -> LLVMValueRef;
   func LLVMGetAggregateElement(
     constant: LLVMValueRef,
+    index: c_uint,
+  ) -> LLVMValueRef;
+  func LLVMGetNumOperands(value: LLVMValueRef) -> c_int;
+  func LLVMGetOperand(
+    value: LLVMValueRef,
     index: c_uint,
   ) -> LLVMValueRef;
   func LLVMIsConstantString(constant: LLVMValueRef) -> LLVMBool;
@@ -1064,6 +1084,19 @@ extern "c" {
     buffer: LLVMMemoryBufferRef,
     out_module: *raw mut LLVMModuleRef,
     out_message: *raw mut *raw mut c_char,
+  ) -> LLVMBool;
+
+  // llvm-c/BitReader.h
+  func LLVMParseBitcodeInContext2(
+    context: LLVMContextRef,
+    buffer: LLVMMemoryBufferRef,
+    out_module: *raw mut LLVMModuleRef,
+  ) -> LLVMBool;
+
+  // llvm-c/Linker.h
+  func LLVMLinkModules2(
+    destination: LLVMModuleRef,
+    source: LLVMModuleRef,
   ) -> LLVMBool;
 
   // llvm-c/Error.h

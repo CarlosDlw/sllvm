@@ -16,7 +16,10 @@ complete debug type surface (derived, composite, enum, subrange, string, and
 type-array handles), replaceable composite replacement, typed module debug
 flags, debug-info stripping, and end-to-end debug module verification. Phase 5
 slice 5a adds owned memory buffers, atomic file output, module IR and bitcode
-file output, and function verification. sllvm currently provides:
+file output, and function verification. Phase 5 slice 5b adds IR and bitcode
+parsing from text, bytes, files, and buffers, module cloning, linking with
+typed conflict errors, module inline assembly, and `ErrorKind::LinkFailed`.
+sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -41,7 +44,9 @@ file output, and function verification. sllvm currently provides:
   with typed errors for wrong type categories;
 - `Module` for owning an LLVM module, querying its context, reading or writing
   its identifier, source filename, target triple, and validated data layout,
-  verifying its IR, printing LLVM IR text, writing IR and bitcode to files, and
+  verifying its IR, printing LLVM IR text, parsing IR and bitcode from text,
+  bytes, files, and memory buffers, cloning and linking modules, reading and
+  editing module inline assembly, writing IR and bitcode to files, and
   producing bitcode memory buffers;
 - `Function`, `Parameter`, and `BasicBlock` for declaring functions, verifying
   functions, inspecting parameters, appending, inserting, moving, deleting,
@@ -111,10 +116,9 @@ Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
 `sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
 `sllvm::blocks`, `sllvm::values`, `sllvm::builder`, `sllvm::metadata`,
 `sllvm::debug`, `sllvm::enums`, `sllvm::globals`, `sllvm::attributes`, and
-`sllvm::io`. The internal `ffi` layer is not exposed. Later target-machine,
-pass, and module composition APIs are not implemented yet;
-[architecture.md](architecture.md) explains the layer and safety model they
-build on.
+`sllvm::io`. The internal `ffi` layer is not exposed. Later target-machine
+and pass pipeline APIs are not implemented yet; [architecture.md](architecture.md)
+explains the layer and safety model they build on.
 
 ## Requirements
 
@@ -142,7 +146,7 @@ $ seal doc --project . --format json
 | `src/targets.sl` | Target registry initialization. |
 | `src/context.sl` | `Context` ownership, options, and diagnostic capture. |
 | `src/types.sl` | `Type` borrowed handles; `src/types/scalars.sl`, `src/types/special.sl`, and `src/types/compound.sl` hold the `Context` constructors; `src/types/structs.sl` holds named lookup, struct queries, and body updates; `src/types/target_ext.sl` holds target-extension construction and queries; `src/types/kind.sl` holds `TypeKind`; `src/types/queries.sl` holds classification and structure queries. |
-| `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, printing, and output methods in `src/modules/io.sl`. |
+| `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing; `src/modules/io.sl` adds IR/bitcode output, `src/modules/input.sl` adds IR/bitcode parsing, `src/modules/composition.sl` adds cloning and linking, and `src/modules/inline_asm.sl` adds module inline assembly. |
 | `src/io.sl` | Owned `MemoryBuffer` and atomic file writer; `src/io/buffer.sl` adds buffer operations and text validation; `src/io/atomic.sl` adds `write_file_atomic`. |
 | `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, verification, lookups, parameter access; `src/functions/properties.sl` adds function properties. |
 | `src/enums.sl` | Property enums (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), comparison predicates (`IntPredicate`, `RealPredicate`), and atomic/tail-call enums (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`) with code/name helpers and unknown-code preservation. |
@@ -164,6 +168,8 @@ $ seal doc --project . --format json
 | `tests/modules.sl` | Consumer integration tests for module ownership, metadata, validation, and drop safety. |
 | `tests/io.sl` | Consumer integration tests for `MemoryBuffer`, byte views, validation, and atomic file writes. |
 | `tests/module_output.sl` | Consumer integration tests for module IR/bitcode output, atomic preservation, and function verification. |
+| `tests/module_input.sl` | Consumer integration tests for IR and bitcode parsing from text, bytes, files, and buffers, typed parse errors, and context independence. |
+| `tests/module_composition.sl` | Consumer integration tests for module cloning, linking, duplicate-symbol diagnostics, epoch invalidation, inline assembly, caller diagnostic isolation, and block-address deletion safety after parsing and cloning. |
 | `tests/functions.sl` | Consumer integration tests for function declarations, names, lookups, parameters, and errors. |
 | `tests/blocks.sl` | Consumer integration tests for basic blocks, verification failures, and module IR printing. |
 | `tests/values.sl` | Consumer integration tests for typed value handles, names, types, integer views, and validation errors. |
@@ -203,9 +209,10 @@ documents context creation, options, and diagnostic capture.
 [types.md](types.md) documents the borrowed type handles, constructors,
 `TypeKind`, classification, and queries.
 [modules.md](modules.md) documents module ownership, metadata, data layout
-validation, verification, printing, and IR/bitcode output.
-[io.md](io.md) documents memory buffers, atomic file writes, and the complete
-text output surface. [functions.md](functions.md) documents
+validation, verification, printing, IR/bitcode output, parsing, cloning,
+linking, and inline assembly. [io.md](io.md) documents memory buffers, module
+input and composition methods, atomic file writes, and the complete text output
+surface. [functions.md](functions.md) documents
 function declarations, parameters, properties, and naming. [blocks.md](blocks.md)
 documents basic blocks, editing, queries, deletion epochs, and
 declaration/definition transitions. [values.md](values.md) documents typed
