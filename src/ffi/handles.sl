@@ -35,6 +35,10 @@ internal type LLVMModuleRef = *raw mut LLVMOpaqueModule;
 extern type LLVMOpaqueValue;
 internal type LLVMValueRef = *raw mut LLVMOpaqueValue;
 
+/// C `struct LLVMOpaqueOperandBundle *`, an owned operand-bundle handle.
+extern type LLVMOpaqueOperandBundle;
+internal type LLVMOperandBundleRef = *raw mut LLVMOpaqueOperandBundle;
+
 /// C `struct LLVMOpaqueBasicBlock *`, a function-owned block handle.
 extern type LLVMOpaqueBasicBlock;
 internal type LLVMBasicBlockRef = *raw mut LLVMOpaqueBasicBlock;

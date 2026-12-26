@@ -1,0 +1,12 @@
+[project]
+name = "error-handling"
+language = "0.1"
+
+[package]
+name = "error-handling"
+version = "0.1.0"
+edition = "2026"
+description = "Typed error handling sample for sllvm"
+
+[dependencies]
+sllvm = { path = "../.." }

@@ -131,6 +131,16 @@ handle genérico de valor global anterior à exclusão fica obsoleto e retorna
 desreferenciar memória do LLVM. Métodos de busca novos retornam handles
 válidos. Handles de função não são excluídos por essas operações.
 
+Todo `Comdat` também registra a época do módulo. Um comdat obsoleto retorna
+`ErrorKind::InvalidArgument` com `comdat is no longer valid` em
+`selection_kind`, `set_selection_kind` ou quando passado a setters de comdat de
+função ou global; um comdat de outro módulo retorna `ErrorKind::WrongOwner`
+com `comdat belongs to a different LLVM module`. `is_same` compara os handles
+subjacentes e não faz validação de época.
+Handles de função, variável global, parâmetro e valor de função passados a
+setters validam primeiro suas próprias épocas e retornam a mensagem
+`... is no longer valid` de sua família.
+
 ## Exemplo
 
 ```seal

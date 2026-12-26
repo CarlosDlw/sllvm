@@ -8,9 +8,13 @@ use std::result::Result;
 
 /// DLL storage class of a global value, mirroring `LLVMDLLStorageClass`.
 public enum DLLStorageClass {
+  /// No DLL storage class.
   Default,
+  /// Imported from a DLL.
   DLLImport,
+  /// Exported from a DLL.
   DLLExport,
+  /// A storage class not defined by this LLVM baseline.
   Unknown(u32),
 }
 

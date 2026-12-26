@@ -8,11 +8,17 @@ use std::result::Result;
 
 /// Thread-local mode of a global variable, mirroring `LLVMThreadLocalMode`.
 public enum ThreadLocalMode {
+  /// Ordinary, non-thread-local global storage.
   NotThreadLocal,
+  /// General-dynamic thread-local storage model.
   GeneralDynamic,
+  /// Local-dynamic thread-local storage model.
   LocalDynamic,
+  /// Initial-exec thread-local storage model.
   InitialExec,
+  /// Local-exec thread-local storage model.
   LocalExec,
+  /// A thread-local mode not defined by this LLVM baseline.
   Unknown(u32),
 }
 

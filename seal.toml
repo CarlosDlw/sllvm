@@ -1,6 +1,7 @@
 [project]
 name = "sllvm"
 language = "0.1"
+members = ["examples/*"]
 
 [package]
 name = "sllvm"
@@ -15,3 +16,31 @@ llvm_23_1 = []
 
 [package.api]
 expose = ["root", "error", "support", "targets", "target_machine", "passes", "context", "types", "modules", "functions", "blocks", "values", "attributes", "builder", "metadata", "debug", "enums", "globals", "io"]
+
+[tasks.ci]
+description = "Run the release check, build, tests, docs, API snapshot, and FFI audit"
+steps = [
+  { program = "seal", args = ["check", "--release", "--offline", "--color=never"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+  { program = "seal", args = ["build", "--release", "--offline", "--color=never"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+  { program = "seal", args = ["test", "--release", "--offline", "--color=never", "-j", "1"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" }, timeout = 600 },
+  { program = "seal", args = ["doc", "--project", ".", "--format", "json"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+  { program = "seal", args = ["api", "--project", ".", "--json"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+  { program = "python3", args = ["tools/ffi_audit.py"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" }, timeout = 300 },
+]
+
+[tasks.examples]
+description = "Run every standalone example package in release mode"
+steps = [
+  { program = "seal", args = ["run", "-p", "minimal-ir", "--release", "--offline", "--color=never"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+  { program = "seal", args = ["run", "-p", "kaleidoscope", "--release", "--offline", "--color=never"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+  { program = "seal", args = ["run", "-p", "debug-info", "--release", "--offline", "--color=never"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+  { program = "seal", args = ["run", "-p", "target-layout", "--release", "--offline", "--color=never"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+  { program = "seal", args = ["run", "-p", "pass-pipeline", "--release", "--offline", "--color=never"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+  { program = "seal", args = ["run", "-p", "error-handling", "--release", "--offline", "--color=never"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" } },
+]
+
+[tasks.ffi_audit]
+description = "Audit private FFI prototypes against LLVM 23.1 headers and symbols"
+steps = [
+  { program = "python3", args = ["tools/ffi_audit.py"], env = { PATH = "/usr/local/bin:/usr/bin:/bin" }, timeout = 300 },
+]

@@ -278,7 +278,12 @@ impl<'m, 'ctx> Value<'m, 'ctx> {
         "value is not a function",
       ));
     }
-    Result::Ok(FunctionValue::from_raw(raw, (*self).owner, (*self).context))
+    Result::Ok(FunctionValue::from_raw(
+      raw,
+      (*self).owner,
+      (*self).context,
+      (*self).owner.global_epoch(),
+    ))
   }
 
   /// Converts this value to an [`InstructionValue`] when it is an instruction.

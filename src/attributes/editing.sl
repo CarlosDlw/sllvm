@@ -87,6 +87,12 @@ func function_attribute_slot<'m, 'ctx>(
   function: *Function<'m, 'ctx>,
   location: AttributeLocation,
 ) -> Result<u32, Error> {
+  match (*function).ensure_current() {
+    Result::Ok(_) => {}
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  }
   function_attribute_slot_raw(function.raw_handle(), location)
 }
 
@@ -418,6 +424,12 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
   func locate(
     self: *Parameter<'m, 'ctx>,
   ) -> Result<(Function<'m, 'ctx>, usize), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let located = match ffi::raw_parameter_index(self.raw_handle()) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -467,6 +479,12 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
     self: *Parameter<'m, 'ctx>,
     offset: usize,
   ) -> Result<Option<Attribute<'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let located = match ffi::raw_parameter_index(self.raw_handle()) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -502,6 +520,12 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
     self: *Parameter<'m, 'ctx>,
     kind: EnumAttribute,
   ) -> Result<Option<Attribute<'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let located = match ffi::raw_parameter_index(self.raw_handle()) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -547,6 +571,12 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
     self: *Parameter<'m, 'ctx>,
     key: *str,
   ) -> Result<Option<Attribute<'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let located = match ffi::raw_parameter_index(self.raw_handle()) {
       Result::Ok(value) => value,
       Result::Err(error) => {

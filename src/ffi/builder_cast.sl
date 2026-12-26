@@ -98,6 +98,8 @@ internal func raw_build_cast(
       )
     }
   } else {
+    // Invariant: `raw_build_cast` is internal and every caller passes one of
+    // the thirteen `CAST_*` constants handled above.
     panic("unknown cast builder operation")
   };
   ensure_built_value(built)

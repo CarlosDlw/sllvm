@@ -8,11 +8,17 @@ use std::result::Result;
 
 /// Selection kind of a comdat, mirroring `LLVMComdatSelectionKind`.
 public enum ComdatSelectionKind {
+  /// The linker may select any definition.
   Any,
+  /// Every definition must match exactly.
   ExactMatch,
+  /// The largest definition wins.
   Largest,
+  /// Definitions are not deduplicated.
   NoDeduplicate,
+  /// Definitions must have the same size.
   SameSize,
+  /// A selection kind not defined by this LLVM baseline.
   Unknown(u32),
 }
 

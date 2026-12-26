@@ -126,7 +126,11 @@ Validação:
 - byte zero embutido: `NulInString`;
 - metadados de outro contexto: `WrongOwner`;
 - operando que não é MDNode: `InvalidArgument` com
-  `named metadata operand must be an MDNode`.
+  `named metadata operand must be an MDNode`;
+- handles `NamedMetadata` obsoletos retornam `InvalidArgument` com
+  `named metadata is no longer valid` em `name`, `operand_count`, `operands`,
+  `operand`, `append`, `next` e `previous` antes de chamar o LLVM. `is_same`
+  compara os handles subjacentes sem validação de época.
 
 A API C do LLVM 23.1 não permite excluir um nó de metadados nomeados nem
 remover um operando. A API segura cobre consulta, criação, anexação, consulta

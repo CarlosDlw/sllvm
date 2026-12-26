@@ -132,8 +132,10 @@ impl<'m, 'ctx> BasicBlock<'m, 'ctx> {
 impl<'m, 'ctx> Function<'m, 'ctx> {
   /// Returns the number of basic blocks in this function.
   ///
-  /// A declaration has zero basic blocks.
+  /// A declaration has zero basic blocks. Infallible accessor: a stale handle
+  /// panics before LLVM is called.
   public func basic_block_count(self: *Function<'m, 'ctx>) -> usize {
+    self.ensure_current_or_panic();
     ffi::raw_basic_block_count((*self).raw_handle())
   }
 
@@ -147,6 +149,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     name: *str,
   ) -> Result<BasicBlock<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw = match ffi::raw_append_basic_block(
       (*self).raw_context(),
       (*self).raw_handle(),
@@ -165,6 +173,7 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func entry_block(
     self: *Function<'m, 'ctx>,
   ) -> Option<BasicBlock<'m, 'ctx>> {
+    self.ensure_current_or_panic();
     let raw = ffi::raw_first_basic_block((*self).raw_handle());
     if raw.is_null() {
       return Option::None;
@@ -177,6 +186,7 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func last_basic_block(
     self: *Function<'m, 'ctx>,
   ) -> Option<BasicBlock<'m, 'ctx>> {
+    self.ensure_current_or_panic();
     let raw = ffi::raw_last_basic_block((*self).raw_handle());
     if raw.is_null() {
       return Option::None;
@@ -189,6 +199,7 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     index: usize,
   ) -> Option<BasicBlock<'m, 'ctx>> {
+    self.ensure_current_or_panic();
     let raw = ffi::raw_basic_block_at((*self).raw_handle(), index);
     if raw.is_null() {
       return Option::None;
@@ -204,6 +215,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     name: *str,
   ) -> Result<Option<BasicBlock<'m, 'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     match ffi::raw_find_basic_block((*self).raw_handle(), name) {
       Result::Ok(Option::Some(raw)) => {
         Result::Ok(Option::Some(BasicBlock::from_raw(raw, (*self).raw_module())))

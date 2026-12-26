@@ -1,7 +1,7 @@
 //! LLVM 23.1 C declarations for function properties, basic-block editing,
 //! predecessor queries, and instruction iteration.
 //!
-//! Prototypes use the exact C parameter names and types from the LLVM 23.1
+//! Prototypes use the exact C parameter and return types from the LLVM 23.1
 //! `llvm-c/Core.h` header. The library link directive lives in `ffi/core.sl`.
 
 @cfg(feature("llvm_23_1"))

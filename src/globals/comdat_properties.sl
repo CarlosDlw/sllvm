@@ -11,6 +11,12 @@ impl<'m, 'ctx> Comdat<'m, 'ctx> {
   public func selection_kind(
     self: *Comdat<'m, 'ctx>,
   ) -> Result<ComdatSelectionKind, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let code = match ffi::raw_get_comdat_selection_kind((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -25,6 +31,12 @@ impl<'m, 'ctx> Comdat<'m, 'ctx> {
     self: *Comdat<'m, 'ctx>,
     kind: ComdatSelectionKind,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let code = match kind.to_llvm_code() {
       Result::Ok(value) => value,
       Result::Err(error) => {

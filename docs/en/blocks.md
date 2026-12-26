@@ -44,6 +44,15 @@ existing definition can receive more blocks while handles remain live.
 from `append_basic_block`, `entry_block`, `basic_block_at`, or
 `named_basic_block` compares equal for the same LLVM block.
 
+The infallible function accessors `basic_block_count`, `entry_block`,
+`last_basic_block`, and `basic_block_at` validate the function epoch and panic
+with `function is no longer valid` for a stale function handle. Fallible block
+queries such as `append_basic_block`, `named_basic_block`, and block editing
+methods return `ErrorKind::InvalidArgument` with `function is no longer valid`
+for a stale function, `basic block is no longer valid` for a stale block, and
+`ErrorKind::WrongOwner` with
+`basic block belongs to a different LLVM module` for a foreign module.
+
 ## Block names
 
 `block.name()` returns an owned `Result<String, Error>` and is empty for an

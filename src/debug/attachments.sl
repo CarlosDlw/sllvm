@@ -11,6 +11,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func subprogram(
     self: *Function<'m, 'ctx>,
   ) -> Result<Option<DISubprogram<'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw = match ffi::raw_di_get_subprogram(self.raw_handle()) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -49,6 +55,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     subprogram: DISubprogram<'ctx>,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let owner_module = self.raw_module();
     match subprogram.node.require_for_module(
       self.raw_context_owner(),

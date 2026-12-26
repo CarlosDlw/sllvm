@@ -11,6 +11,12 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
   public func as_pointer_value(
     self: *Parameter<'m, 'ctx>,
   ) -> Result<PointerValue<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     PointerValue::from_raw((*self).raw_handle(), (*self).raw_module(), (*self).raw_context_owner())
   }
 
@@ -18,6 +24,12 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
   public func as_struct_value(
     self: *Parameter<'m, 'ctx>,
   ) -> Result<StructValue<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     StructValue::from_raw((*self).raw_handle(), (*self).raw_module(), (*self).raw_context_owner())
   }
 
@@ -25,6 +37,12 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
   public func as_array_value(
     self: *Parameter<'m, 'ctx>,
   ) -> Result<ArrayValue<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ArrayValue::from_raw((*self).raw_handle(), (*self).raw_module(), (*self).raw_context_owner())
   }
 
@@ -32,6 +50,12 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
   public func as_vector_value(
     self: *Parameter<'m, 'ctx>,
   ) -> Result<VectorValue<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     VectorValue::from_raw((*self).raw_handle(), (*self).raw_module(), (*self).raw_context_owner())
   }
 }

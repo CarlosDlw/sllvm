@@ -66,6 +66,8 @@ internal func raw_build_float_binary(
   } else if operation == FLOAT_OP_REM {
     unsafe { LLVMBuildFRem(builder, lhs, rhs, c_name.as_c_char_ptr()) }
   } else {
+    // Invariant: `raw_build_float_binary` is internal and every caller passes
+    // one of the five `FLOAT_OP_*` constants handled above.
     panic("unknown floating-point builder operation")
   };
   let instruction = match ensure_built_value(value) {

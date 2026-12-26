@@ -43,6 +43,7 @@ public struct NamedMetadata<'m, 'ctx> {
   raw: ffi::LLVMNamedMDNodeRef,
   owner: *'m Module<'ctx>,
   context: *'ctx Context,
+  epoch: u64,
 }
 
 impl<'m, 'ctx> Copy for NamedMetadata<'m, 'ctx> {}
@@ -64,7 +65,22 @@ impl<'m, 'ctx> NamedMetadata<'m, 'ctx> {
       raw: raw,
       owner: owner,
       context: context,
+      epoch: owner.global_epoch(),
     }
+  }
+
+  /// Rejects a named metadata handle created before a module mutation that
+  /// invalidated module-owned handles.
+  internal func ensure_current(
+    self: *NamedMetadata<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    if (*self).epoch != (*self).owner.global_epoch() {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "named metadata is no longer valid",
+      ));
+    }
+    Result::Ok(())
   }
 
   /// Returns the private LLVM named metadata handle.
@@ -81,6 +97,12 @@ impl<'m, 'ctx> NamedMetadata<'m, 'ctx> {
 
   /// Returns the name of this named metadata node without the leading `!`.
   public func name(self: *NamedMetadata<'m, 'ctx>) -> Result<String, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_named_metadata_name((*self).raw)
   }
 
@@ -96,6 +118,12 @@ impl<'m, 'ctx> NamedMetadata<'m, 'ctx> {
   public func operand_count(
     self: *NamedMetadata<'m, 'ctx>,
   ) -> Result<usize, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_named_metadata_node_operand_count(
       (*self).owner.raw_handle(),
       (*self).raw,
@@ -106,6 +134,12 @@ impl<'m, 'ctx> NamedMetadata<'m, 'ctx> {
   public func operands(
     self: *NamedMetadata<'m, 'ctx>,
   ) -> Result<Vec<Metadata<'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw_operands = match ffi::raw_named_metadata_node_operands(
       (*self).owner.raw_handle(),
       (*self).raw,
@@ -155,6 +189,12 @@ impl<'m, 'ctx> NamedMetadata<'m, 'ctx> {
     self: *NamedMetadata<'m, 'ctx>,
     metadata: Metadata<'ctx>,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let context = (*self).context;
     match require_metadata_context(context, metadata) {
       Result::Ok(_) => {}
@@ -179,6 +219,12 @@ impl<'m, 'ctx> NamedMetadata<'m, 'ctx> {
   public func next(
     self: *NamedMetadata<'m, 'ctx>,
   ) -> Result<Option<NamedMetadata<'m, 'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw = match ffi::raw_named_metadata_next((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -199,6 +245,12 @@ impl<'m, 'ctx> NamedMetadata<'m, 'ctx> {
   public func previous(
     self: *NamedMetadata<'m, 'ctx>,
   ) -> Result<Option<NamedMetadata<'m, 'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw = match ffi::raw_named_metadata_previous((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {

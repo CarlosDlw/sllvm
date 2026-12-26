@@ -8,23 +8,41 @@ use std::result::Result;
 
 /// Linkage of a global value, mirroring `LLVMLinkage` for LLVM 23.1.
 public enum Linkage {
+  /// The default externally visible linkage.
   External,
+  /// Available to the optimizer, discarded if unused.
   AvailableExternally,
+  /// Linked at most once; duplicate definitions are merged.
   LinkOnceAny,
+  /// Link-once with identical-definition merging.
   LinkOnceODR,
+  /// Link-once ODR linkage with hidden visibility.
   LinkOnceODRAutoHide,
+  /// Weak linkage; any definition may be used.
   WeakAny,
+  /// Weak linkage with identical-definition merging.
   WeakODR,
+  /// Definitions are concatenated in order.
   Appending,
+  /// Visible only inside the module.
   Internal,
+  /// Visible to the module's own definitions only.
   Private,
+  /// Imported from a DLL.
   DLLImport,
+  /// Exported from a DLL.
   DLLExport,
+  /// Weak linkage that may be replaced by a strong definition.
   ExternalWeak,
+  /// Linkage with no emitted symbol; only valid in aliases.
   Ghost,
+  /// Tentative common definition merged by the linker.
   Common,
+  /// Linker-private linkage.
   LinkerPrivate,
+  /// Weak linker-private linkage.
   LinkerPrivateWeak,
+  /// A linkage code not defined by this LLVM baseline.
   Unknown(u32),
 }
 

@@ -45,6 +45,16 @@ permanecem vivos.
 obtido por `append_basic_block`, `entry_block`, `basic_block_at` ou
 `named_basic_block` compara igual para o mesmo bloco do LLVM.
 
+Os acessores infalíveis de função `basic_block_count`, `entry_block`,
+`last_basic_block` e `basic_block_at` validam a época da função e entram em
+pânico com `function is no longer valid` para handle de função obsoleto.
+Consultas falíveis de bloco como `append_basic_block`, `named_basic_block` e
+métodos de edição retornam `ErrorKind::InvalidArgument` com
+`function is no longer valid` para função obsoleta,
+`basic block is no longer valid` para bloco obsoleto, e
+`ErrorKind::WrongOwner` com `basic block belongs to a different LLVM module`
+para módulo estrangeiro.
+
 ## Nomes de blocos
 
 `block.name()` retorna um `Result<String, Error>` com dono e é vazio para bloco

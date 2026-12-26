@@ -1,7 +1,7 @@
 //! LLVM 23.1 C declarations for global values, globals, aliases, IFuncs,
 //! comdats, and use-list iteration.
 //!
-//! Prototypes use the exact C parameter names and types from the LLVM 23.1
+//! Prototypes use the exact C parameter and return types from the LLVM 23.1
 //! `llvm-c/Core.h` and `llvm-c/Comdat.h` headers. The library link directive
 //! lives in `ffi/core.sl`.
 
@@ -31,11 +31,6 @@ extern "c" {
   func LLVMSetAlignment(value: LLVMValueRef, bytes: c_uint);
 
   // llvm-c/Core.h — global variables
-  func LLVMAddGlobal(
-    module: LLVMModuleRef,
-    ty: LLVMTypeRef,
-    name: *raw c_char,
-  ) -> LLVMValueRef;
   func LLVMAddGlobalInAddressSpace(
     module: LLVMModuleRef,
     ty: LLVMTypeRef,
@@ -46,20 +41,12 @@ extern "c" {
     module: LLVMModuleRef,
     name: *raw c_char,
   ) -> LLVMValueRef;
-  func LLVMGetNamedGlobalWithLength(
-    module: LLVMModuleRef,
-    name: *raw c_char,
-    length: size_t,
-  ) -> LLVMValueRef;
   func LLVMGetFirstGlobal(module: LLVMModuleRef) -> LLVMValueRef;
-  func LLVMGetLastGlobal(module: LLVMModuleRef) -> LLVMValueRef;
   func LLVMGetNextGlobal(global: LLVMValueRef) -> LLVMValueRef;
-  func LLVMGetPreviousGlobal(global: LLVMValueRef) -> LLVMValueRef;
   func LLVMDeleteGlobal(global: LLVMValueRef);
   func LLVMGetInitializer(global: LLVMValueRef) -> LLVMValueRef;
   func LLVMSetInitializer(global: LLVMValueRef, constant: LLVMValueRef);
   func LLVMIsThreadLocal(global: LLVMValueRef) -> LLVMBool;
-  func LLVMSetThreadLocal(global: LLVMValueRef, is_thread_local: LLVMBool);
   func LLVMIsGlobalConstant(global: LLVMValueRef) -> LLVMBool;
   func LLVMSetGlobalConstant(global: LLVMValueRef, is_constant: LLVMBool);
   func LLVMGetThreadLocalMode(
@@ -89,9 +76,7 @@ extern "c" {
     name_len: size_t,
   ) -> LLVMValueRef;
   func LLVMGetFirstGlobalAlias(module: LLVMModuleRef) -> LLVMValueRef;
-  func LLVMGetLastGlobalAlias(module: LLVMModuleRef) -> LLVMValueRef;
   func LLVMGetNextGlobalAlias(alias: LLVMValueRef) -> LLVMValueRef;
-  func LLVMGetPreviousGlobalAlias(alias: LLVMValueRef) -> LLVMValueRef;
   func LLVMAliasGetAliasee(alias: LLVMValueRef) -> LLVMValueRef;
   func LLVMAliasSetAliasee(alias: LLVMValueRef, aliasee: LLVMValueRef);
 
@@ -110,9 +95,7 @@ extern "c" {
     name_len: size_t,
   ) -> LLVMValueRef;
   func LLVMGetFirstGlobalIFunc(module: LLVMModuleRef) -> LLVMValueRef;
-  func LLVMGetLastGlobalIFunc(module: LLVMModuleRef) -> LLVMValueRef;
   func LLVMGetNextGlobalIFunc(ifunc: LLVMValueRef) -> LLVMValueRef;
-  func LLVMGetPreviousGlobalIFunc(ifunc: LLVMValueRef) -> LLVMValueRef;
   func LLVMGetGlobalIFuncResolver(ifunc: LLVMValueRef) -> LLVMValueRef;
   func LLVMSetGlobalIFuncResolver(
     ifunc: LLVMValueRef,
@@ -124,7 +107,6 @@ extern "c" {
   func LLVMGetFirstUse(value: LLVMValueRef) -> LLVMUseRef;
   func LLVMGetNextUse(use: LLVMUseRef) -> LLVMUseRef;
   func LLVMGetUser(use: LLVMUseRef) -> LLVMValueRef;
-  func LLVMGetUsedValue(use: LLVMUseRef) -> LLVMValueRef;
 
   // llvm-c/Comdat.h
   func LLVMGetOrInsertComdat(

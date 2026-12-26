@@ -54,6 +54,12 @@ assert!(function.is_declaration());
 handle do LLVM subjacente, então uma função obtida por índice, por nome ou
 guardada da criação compara igual.
 
+Os acessores infalíveis `is_declaration`, `is_definition`, `param_count`,
+`basic_block_count`, `entry_block`, `last_basic_block` e `basic_block_at`
+verificam a época da função e entram em pânico com `function is no longer
+valid` se o handle estiver obsoleto. Use acessores falíveis como
+`function.name()` quando um handle obsoleto for possível.
+
 ## Nomes e assinaturas
 
 `function.name()` retorna um `Result<String, Error>` com dono e é vazio para
@@ -93,10 +99,15 @@ função nem consome handles.
 
 `function.param_count()` retorna o número de parâmetros da assinatura.
 `function.param(index)` retorna um `Parameter<'m, 'ctx>` emprestado; os
-parâmetros são indexados a partir de zero.
+parâmetros são indexados a partir de zero. Um handle de função obsoleto
+retorna `ErrorKind::InvalidArgument` com `function is no longer valid`.
 
 Índice fora da faixa retorna `ErrorKind::InvalidArgument` com
-`parameter index N is out of bounds` antes de chamar o LLVM.
+`parameter index N is out of bounds` antes de chamar o LLVM. Acessores de
+parâmetro validam a época do parâmetro e retornam `ErrorKind::InvalidArgument`
+com `parameter is no longer valid` para parâmetro obsoleto; uso entre módulos
+retorna `ErrorKind::WrongOwner` com
+`parameter belongs to a different LLVM module`.
 
 | Método do parâmetro | Resultado | Significado |
 |---------------------|-----------|-------------|
@@ -137,7 +148,11 @@ module`; um comdat de outro módulo retorna `ErrorKind::WrongOwner` com
 `comdat belongs to a different LLVM module`. Alinhamentos inválidos retornam
 `ErrorKind::InvalidArgument` com `alignment must be a power of two or zero`;
 bytes NUL em nomes ou seções retornam `ErrorKind::NulInString`.
-`Parameter::to_value()` retorna o handle genérico de argumento.
+`Parameter::to_value()` retorna o handle genérico de argumento. Handles
+obsoletos de função, parâmetro, valor de função ou comdat retornam
+`ErrorKind::InvalidArgument` com `function is no longer valid`,
+`parameter is no longer valid`, `function value is no longer valid` ou
+`comdat is no longer valid` antes de chamar o LLVM.
 
 `add_target_dependent_attr(name, value)` envolve
 `LLVMAddTargetDependentFunctionAttr` para atributos como `target-cpu`,

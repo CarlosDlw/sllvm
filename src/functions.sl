@@ -88,27 +88,62 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     (*self).context
   }
 
+  /// Rejects a function handle whose module global-value epoch changed.
+  internal func ensure_current_or_panic(self: *Function<'m, 'ctx>) {
+    // Infallible accessors cannot return a typed error. A stale handle is a
+    // caller invariant violation; panic before dereferencing freed LLVM state.
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(_) => panic("function is no longer valid"),
+    }
+  }
+
   /// Returns the function name as an owned `String`.
   ///
-  /// An unnamed function returns an empty string.
+  /// A stale handle returns `ErrorKind::InvalidArgument` with
+  /// `function is no longer valid` before LLVM is called. An unnamed function
+  /// returns an empty string.
   public func name(self: *Function<'m, 'ctx>) -> Result<String, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_get_value_name((*self).raw)
   }
 
   /// Replaces the function name with `name`.
   ///
-  /// An interior zero byte returns `ErrorKind::NulInString` before LLVM is
-  /// called. When another function already has the name, LLVM assigns a
-  /// numeric suffix to keep symbols unique.
+  /// A stale handle returns `ErrorKind::InvalidArgument` with
+  /// `function is no longer valid` before LLVM is called. An interior zero
+  /// byte returns `ErrorKind::NulInString` before LLVM is called. When another
+  /// function already has the name, LLVM assigns a numeric suffix to keep
+  /// symbols unique.
   public func set_name(
     self: *Function<'m, 'ctx>,
     name: *str,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_set_value_name((*self).raw, name)
   }
 
   /// Returns the function signature as a [`Type`] in the owning context.
+  ///
+  /// A stale handle returns `ErrorKind::InvalidArgument` with
+  /// `function is no longer valid` before LLVM is called.
   public func function_type(self: *Function<'m, 'ctx>) -> Result<Type<'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw_type = match ffi::raw_function_type_of((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -126,6 +161,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   /// its handler, payload, and buffered diagnostics stay unchanged. It does not
   /// modify the function or consume handles.
   public func verify(self: *Function<'m, 'ctx>) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_verify_function(self.raw_handle(), self.raw_context())
   }
 
@@ -133,25 +174,39 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func as_value(
     self: *Function<'m, 'ctx>,
   ) -> FunctionValue<'m, 'ctx> {
-    FunctionValue::from_raw((*self).raw, (*self).owner, (*self).context)
+    FunctionValue::from_raw((*self).raw, (*self).owner, (*self).context, (*self).epoch)
   }
 
   /// Returns this function as a generic [`Value`] handle.
   public func to_value(
     self: *Function<'m, 'ctx>,
   ) -> Result<Value<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     self.as_value().to_value()
   }
 
   /// Reports whether this function is a declaration (has no basic blocks).
+  ///
+  /// Infallible accessor: a stale handle panics with `function is no longer
+  /// valid` before LLVM is called; use [`Function::name`] or another fallible
+  /// query when the handle may be stale.
   public func is_declaration(self: *Function<'m, 'ctx>) -> bool {
+    self.ensure_current_or_panic();
     ffi::raw_function_is_declaration((*self).raw)
   }
 
   /// Reports whether this function is a definition (has at least one basic
   /// block).
+  ///
+  /// Infallible accessor: a stale handle panics before LLVM is called.
   public func is_definition(self: *Function<'m, 'ctx>) -> bool {
-    !self.is_declaration()
+    self.ensure_current_or_panic();
+    ffi::raw_function_is_declaration((*self).raw) == false
   }
 
   /// Reports whether both handles name the same LLVM function.
@@ -160,7 +215,10 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   }
 
   /// Returns the number of parameters in this function.
+  ///
+  /// Infallible accessor: a stale handle panics before LLVM is called.
   public func param_count(self: *Function<'m, 'ctx>) -> usize {
+    self.ensure_current_or_panic();
     ffi::raw_function_param_count((*self).raw)
   }
 
@@ -172,6 +230,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     index: usize,
   ) -> Result<Parameter<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let count = ffi::raw_function_param_count((*self).raw);
     if index >= count {
       let message = format!("parameter index {} is out of bounds", index);
@@ -191,6 +255,7 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
       raw: raw,
       owner: (*self).owner,
       context: (*self).context,
+      epoch: (*self).epoch,
     })
   }
 }
@@ -203,6 +268,7 @@ public struct Parameter<'m, 'ctx> {
   raw: ffi::LLVMValueRef,
   owner: *'m Module<'ctx>,
   context: *'ctx Context,
+  epoch: u64,
 }
 
 impl<'m, 'ctx> Copy for Parameter<'m, 'ctx> {}
@@ -214,6 +280,20 @@ impl<'m, 'ctx> Clone for Parameter<'m, 'ctx> {
 }
 
 impl<'m, 'ctx> Parameter<'m, 'ctx> {
+  /// Rejects a parameter handle created before a module global-value epoch
+  /// change.
+  internal func ensure_current(
+    self: *Parameter<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    if (*self).epoch != (*self).owner.global_epoch() {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "parameter is no longer valid",
+      ));
+    }
+    Result::Ok(())
+  }
+
   /// Returns the private LLVM parameter value handle.
   internal func raw_handle(self: *Parameter<'m, 'ctx>) -> ffi::LLVMValueRef {
     (*self).raw
@@ -233,52 +313,102 @@ impl<'m, 'ctx> Parameter<'m, 'ctx> {
 
   /// Returns the parameter name as an owned `String`.
   ///
-  /// An unnamed parameter returns an empty string.
+  /// A stale handle returns `ErrorKind::InvalidArgument` with
+  /// `parameter is no longer valid` before LLVM is called. An unnamed
+  /// parameter returns an empty string.
   public func name(self: *Parameter<'m, 'ctx>) -> Result<String, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_get_value_name((*self).raw)
   }
 
   /// Replaces the parameter name with `name`.
   ///
-  /// An interior zero byte returns `ErrorKind::NulInString` before LLVM is
-  /// called; an empty string clears the name.
+  /// A stale handle returns `ErrorKind::InvalidArgument` with
+  /// `parameter is no longer valid` before LLVM is called. An interior zero
+  /// byte returns `ErrorKind::NulInString` before LLVM is called; an empty
+  /// string clears the name.
   public func set_name(
     self: *Parameter<'m, 'ctx>,
     name: *str,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_set_value_name((*self).raw, name)
   }
 
   /// Returns this parameter as an [`IntValue`] when its type is an integer.
   ///
-  /// A non-integer parameter returns `ErrorKind::InvalidArgument` with
-  /// `value is not an integer`.
+  /// A stale handle returns `ErrorKind::InvalidArgument` with
+  /// `parameter is no longer valid` before LLVM is called. A non-integer
+  /// parameter returns `ErrorKind::InvalidArgument` with `value is not an
+  /// integer`.
   public func as_int_value(
     self: *Parameter<'m, 'ctx>,
   ) -> Result<IntValue<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     IntValue::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
   /// Returns this parameter as a [`FloatValue`] when its type is
   /// floating-point.
   ///
-  /// A non-floating parameter returns `ErrorKind::InvalidArgument` with
-  /// `value is not a floating-point value`.
+  /// A stale handle returns `ErrorKind::InvalidArgument` with
+  /// `parameter is no longer valid` before LLVM is called. A non-floating
+  /// parameter returns `ErrorKind::InvalidArgument` with `value is not a
+  /// floating-point value`.
   public func as_float_value(
     self: *Parameter<'m, 'ctx>,
   ) -> Result<FloatValue<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     FloatValue::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
   /// Returns this parameter as a generic [`Value`] handle.
+  ///
+  /// A stale handle returns `ErrorKind::InvalidArgument` with
+  /// `parameter is no longer valid` before LLVM is called.
   public func to_value(
     self: *Parameter<'m, 'ctx>,
   ) -> Result<Value<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     Value::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
   /// Returns the parameter type as a [`Type`] in the owning context.
+  ///
+  /// A stale handle returns `ErrorKind::InvalidArgument` with
+  /// `parameter is no longer valid` before LLVM is called.
   public func param_type(self: *Parameter<'m, 'ctx>) -> Result<Type<'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw_type = match ffi::raw_value_type((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {

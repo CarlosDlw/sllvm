@@ -794,6 +794,42 @@ Fase 7.
   `Drop`, handles emprestados são `Copy` e regiões do Seal impedem uso depois
   que o dono é liberado.
 
+## Endurecimento de release (Fase 8)
+
+A passagem de endurecimento da Fase 8 estende a validação de épocas além de
+handles de módulo, bloco e instrução para `Function`, `Parameter`,
+`FunctionValue`, `Comdat`, `NamedMetadata` e `BlockAddressValue`. Todo método
+falível dessas famílias valida o handle antes do LLVM e retorna
+`ErrorKind::InvalidArgument` com mensagem `... is no longer valid` específica
+da família; uso por outro dono retorna `ErrorKind::WrongOwner`. Os acessores
+infalíveis estáveis de `Function` (`is_declaration`, `is_definition`,
+`param_count`, `basic_block_count`, `entry_block`, `last_basic_block`,
+`basic_block_at`) mantêm suas assinaturas e compartilham uma invariante de
+pânico documentada (`function is no longer valid`).
+
+A camada FFI privada é auditada por `tools/ffi_audit.py` (também
+`seal task ffi_audit`) contra os headers do LLVM 23.1 instalados e os símbolos
+do libLLVM. A auditoria reporta 684 declarações com zero declarações ausentes,
+zero divergências de tipo/aridade, zero duplicatas, zero símbolos não
+resolvidos e zero declarações não usadas; dois helpers usados apenas por testes
+são exercidos por testes unitários. O snapshot da API pública
+[`api/sllvm-api.json`](../api/sllvm-api.json) é gerado por
+`seal api --project . --json` e não contém ponteiros raw, `unsafe` nem itens
+públicos da camada FFI privada; o módulo `ffi` aparece como não exposto.
+
+`tests/hardening.sl` cobre loops de estresse de ciclo de vida de donos, módulos
+vazios e verificação repetida, larguras enormes e comprimentos zero, nomes
+Unicode longos, retargeting e buffers malformados, e famílias de handles
+obsoletos com erros tipados. `tests/examples_acceptance.sl` compila e executa
+os seis pacotes independentes em `examples/` em modo release via
+`seal run -p <package>` e verifica status de saída e marcadores de stdout. O
+Valgrind Memcheck reporta zero erros e zero vazamentos definitivos/indiretos
+para todos os testes de hardening e de aceitação de exemplos. As tarefas de CI
+em `seal.toml` (`ci`, `examples`, `ffi_audit`) tornam o gate de release
+reproduzível; o comportamento detalhado está em [safety.md](safety.md),
+[errors.md](errors.md), [compatibility.md](compatibility.md) e
+[examples.md](examples.md).
+
 ## Concorrência
 
 O Seal ainda não tem threads nem atômicos na versão atual da linguagem. O sllvm

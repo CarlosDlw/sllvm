@@ -195,6 +195,7 @@ public struct FunctionValue<'m, 'ctx> {
   raw: ffi::LLVMValueRef,
   owner: *'m Module<'ctx>,
   context: *'ctx Context,
+  epoch: u64,
 }
 
 impl<'m, 'ctx> Copy for FunctionValue<'m, 'ctx> {}
@@ -214,12 +215,28 @@ impl<'m, 'ctx> FunctionValue<'m, 'ctx> {
     raw: ffi::LLVMValueRef,
     owner: *'m Module<'ctx>,
     context: *'ctx Context,
+    epoch: u64,
   ) -> FunctionValue<'m, 'ctx> {
     FunctionValue {
       raw: raw,
       owner: owner,
       context: context,
+      epoch: epoch,
     }
+  }
+
+  /// Rejects a function value created before a module global-value epoch
+  /// change.
+  internal func ensure_current(
+    self: *FunctionValue<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    if (*self).epoch != (*self).owner.global_epoch() {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "function value is no longer valid",
+      ));
+    }
+    Result::Ok(())
   }
 
   /// Returns the private LLVM value handle for internal builder operations.
@@ -238,6 +255,12 @@ impl<'m, 'ctx> FunctionValue<'m, 'ctx> {
 
   /// Returns the function name as an owned `String`.
   public func name(self: *FunctionValue<'m, 'ctx>) -> Result<String, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_get_value_name((*self).raw)
   }
 
@@ -249,6 +272,12 @@ impl<'m, 'ctx> FunctionValue<'m, 'ctx> {
     self: *FunctionValue<'m, 'ctx>,
     name: *str,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_set_value_name((*self).raw, name)
   }
 
@@ -256,6 +285,12 @@ impl<'m, 'ctx> FunctionValue<'m, 'ctx> {
   public func to_value(
     self: *FunctionValue<'m, 'ctx>,
   ) -> Result<Value<'m, 'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     Value::from_raw((*self).raw, (*self).owner, (*self).context)
   }
 
@@ -263,6 +298,12 @@ impl<'m, 'ctx> FunctionValue<'m, 'ctx> {
   public func function_type(
     self: *FunctionValue<'m, 'ctx>,
   ) -> Result<Type<'ctx>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw_type = match ffi::raw_function_type_of((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {

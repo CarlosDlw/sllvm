@@ -89,7 +89,10 @@ valores não flutuantes com `ErrorKind::InvalidArgument` e a mensagem
 Renomear por `FunctionValue` atualiza o nome da função para
 `Module::named_function`: o nome antigo deixa de resolver e o novo encontra a
 mesma `Function`. Um byte zero interno retorna `ErrorKind::NulInString` sem
-alterar o nome.
+alterar o nome. Um `FunctionValue` obsoleto retorna
+`ErrorKind::InvalidArgument` com `function value is no longer valid` em
+`name`, `set_name`, `to_value` e `function_type`; `is_same` compara os handles
+subjacentes sem validação de época.
 
 ## InstructionValue
 
@@ -244,7 +247,10 @@ different LLVM context` para constante estrangeira. Epochs de exclusão são
 verificados antes do LLVM: valor global, bloco, instrução ou valor genérico
 obsoleto retorna `ErrorKind::InvalidArgument` com `global value is no longer
 valid`, `basic block is no longer valid`, `instruction is no longer valid` ou
-`value is no longer valid`.
+`value is no longer valid`. Conversões tipadas de `Parameter` obsoleto
+retornam `parameter is no longer valid`, conversões de valor de função
+retornam `function value is no longer valid`, e um `BlockAddressValue`
+obsoleto retorna `value is no longer valid`.
 
 ## Exemplo
 

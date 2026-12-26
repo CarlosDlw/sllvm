@@ -8,47 +8,89 @@ use std::result::Result;
 
 /// Calling convention of a function, mirroring `LLVMCallConv` for LLVM 23.1.
 public enum CallingConv {
+  /// The standard C calling convention.
   C,
+  /// The fast calling convention.
   Fast,
+  /// The cold calling convention.
   Cold,
+  /// The GHC calling convention.
   GHC,
+  /// The HiPE calling convention.
   HiPE,
+  /// The any-register calling convention.
   AnyReg,
+  /// Preserve most registers across the call.
   PreserveMost,
+  /// Preserve all registers across the call.
   PreserveAll,
+  /// The Swift calling convention.
   Swift,
+  /// The C++ fast-TLS calling convention.
   CXXFASTTLS,
+  /// The 32-bit x86 stdcall calling convention.
   X86Stdcall,
+  /// The 32-bit x86 fastcall calling convention.
   X86Fastcall,
+  /// The ARM APCS calling convention.
   ARM_APCS,
+  /// The ARM AAPCS calling convention.
   ARM_AAPCS,
+  /// The ARM AAPCS VFP calling convention.
   ARM_AAPCS_VFP,
+  /// The MSP430 interrupt calling convention.
   MSP430_INTR,
+  /// The 32-bit x86 thiscall calling convention.
   X86_ThisCall,
+  /// The PTX kernel calling convention.
   PTX_Kernel,
+  /// The PTX device calling convention.
   PTX_Device,
+  /// The SPIR function calling convention.
   SPIR_FUNC,
+  /// The SPIR kernel calling convention.
   SPIR_KERNEL,
+  /// The Intel OpenCL built-in calling convention.
   Intel_OCL_BI,
+  /// The x86-64 System V calling convention.
   X86_64_SysV,
+  /// The 64-bit Windows calling convention.
   Win64,
+  /// The x86 vectorcall calling convention.
   X86_VectorCall,
+  /// The HHVM calling convention.
   HHVM,
+  /// The HHVM C calling convention.
   HHVM_C,
+  /// The x86 interrupt calling convention.
   X86_INTR,
+  /// The AVR interrupt calling convention.
   AVR_INTR,
+  /// The AVR signal calling convention.
   AVR_SIGNAL,
+  /// The AVR built-in calling convention.
   AVR_BUILTIN,
+  /// The AMDGPU vertex-shader calling convention.
   AMDGPU_VS,
+  /// The AMDGPU geometry-shader calling convention.
   AMDGPU_GS,
+  /// The AMDGPU pixel-shader calling convention.
   AMDGPU_PS,
+  /// The AMDGPU compute-shader calling convention.
   AMDGPU_CS,
+  /// The AMDGPU kernel calling convention.
   AMDGPU_KERNEL,
+  /// The x86 regcall calling convention.
   X86_RegCall,
+  /// The AMDGPU hull-shader calling convention.
   AMDGPU_HS,
+  /// The MSP430 built-in calling convention.
   MSP430_BUILTIN,
+  /// The AMDGPU local-shader calling convention.
   AMDGPU_LS,
+  /// The AMDGPU export-shader calling convention.
   AMDGPU_ES,
+  /// A calling-convention code not defined by this LLVM baseline.
   Unknown(u32),
 }
 

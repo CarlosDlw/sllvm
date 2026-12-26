@@ -215,7 +215,7 @@ extern "c" {
     name: *raw c_char,
     name_len: size_t,
     size_in_bits: u64,
-    words: *raw mut u64,
+    words: *raw u64,
     is_unsigned: LLVMBool,
   ) -> LLVMMetadataRef;
   func LLVMDIBuilderGetOrCreateSubrange(
@@ -1561,7 +1561,7 @@ internal func raw_di_builder_create_enumerator_words(
       c_name.as_c_char_ptr(),
       c_name.len() as size_t,
       size_in_bits,
-      copy.as_mut_ptr(),
+      copy.as_mut_ptr() as *raw u64,
       debug_bool(is_unsigned),
     )
   };

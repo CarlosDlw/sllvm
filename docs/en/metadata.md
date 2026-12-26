@@ -126,7 +126,11 @@ Validation:
 - interior zero byte: `NulInString`;
 - metadata from another context: `WrongOwner`;
 - non-MDNode operand: `InvalidArgument` with
-  `named metadata operand must be an MDNode`.
+  `named metadata operand must be an MDNode`;
+- stale `NamedMetadata` handles return `InvalidArgument` with
+  `named metadata is no longer valid` from `name`, `operand_count`,
+  `operands`, `operand`, `append`, `next`, and `previous` before LLVM is
+  called. `is_same` compares the underlying handles without epoch validation.
 
 LLVM 23.1 has no C API to delete a named metadata node or remove one operand.
 The safe API therefore covers lookup, creation, appends, operand queries, and

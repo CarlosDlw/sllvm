@@ -1,0 +1,12 @@
+[project]
+name = "pass-pipeline"
+language = "0.1"
+
+[package]
+name = "pass-pipeline"
+version = "0.1.0"
+edition = "2026"
+description = "Optimization pass pipeline sample for sllvm"
+
+[dependencies]
+sllvm = { path = "../.." }

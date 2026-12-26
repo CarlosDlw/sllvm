@@ -1,7 +1,7 @@
 //! LLVM 23.1 C declarations for version, errors, strings, buffers, and targets.
 //!
 //! This file is the version-specific baseline selected by the default
-//! `llvm_23_1` package feature. Prototypes use the exact C parameter names and
+//! `llvm_23_1` package feature. Prototypes use the exact C parameter and return
 //! types from the LLVM 23.1 headers; the link directive requests the host
 //! `libLLVM` shared library.
 
@@ -364,8 +364,6 @@ extern "c" {
   ) -> *raw c_char;
   func LLVMIsConstant(value: LLVMValueRef) -> LLVMBool;
   func LLVMIsNull(value: LLVMValueRef) -> LLVMBool;
-  func LLVMIsUndef(value: LLVMValueRef) -> LLVMBool;
-  func LLVMIsPoison(value: LLVMValueRef) -> LLVMBool;
   func LLVMGetValueContext(value: LLVMValueRef) -> LLVMContextRef;
   func LLVMPrintValueToString(value: LLVMValueRef) -> *raw mut c_char;
   func LLVMConstIntGetZExtValue(constant: LLVMValueRef) -> u64;
@@ -409,18 +407,6 @@ extern "c" {
   func LLVMConstXor(
     lhs: LLVMValueRef,
     rhs: LLVMValueRef,
-  ) -> LLVMValueRef;
-  func LLVMConstGEP2(
-    source_type: LLVMTypeRef,
-    constant: LLVMValueRef,
-    indices: *raw mut LLVMValueRef,
-    num_indices: c_uint,
-  ) -> LLVMValueRef;
-  func LLVMConstInBoundsGEP2(
-    source_type: LLVMTypeRef,
-    constant: LLVMValueRef,
-    indices: *raw mut LLVMValueRef,
-    num_indices: c_uint,
   ) -> LLVMValueRef;
   func LLVMConstGEPWithNoWrapFlags(
     source_type: LLVMTypeRef,
@@ -790,7 +776,6 @@ extern "c" {
   func LLVMSetNUW(instruction: LLVMValueRef, has_nuw: LLVMBool);
   func LLVMSetNSW(instruction: LLVMValueRef, has_nsw: LLVMBool);
   func LLVMSetExact(instruction: LLVMValueRef, is_exact: LLVMBool);
-  func LLVMGetFastMathFlags(instruction: LLVMValueRef) -> LLVMFastMathFlags;
   func LLVMSetFastMathFlags(
     instruction: LLVMValueRef,
     flags: LLVMFastMathFlags,
@@ -927,7 +912,7 @@ extern "c" {
     indirect_destination_count: c_uint,
     arguments: *raw mut LLVMValueRef,
     argument_count: c_uint,
-    bundles: *raw mut *raw mut c_void,
+    bundles: *raw mut LLVMOperandBundleRef,
     bundle_count: c_uint,
     name: *raw c_char,
   ) -> LLVMValueRef;
@@ -1102,7 +1087,6 @@ extern "c" {
   // llvm-c/Error.h
   func LLVMGetErrorMessage(error: LLVMErrorRef) -> *raw mut c_char;
   func LLVMDisposeErrorMessage(message: *raw mut c_char);
-  func LLVMConsumeError(error: LLVMErrorRef);
   func LLVMCreateStringError(message: *raw c_char) -> LLVMErrorRef;
 
 }

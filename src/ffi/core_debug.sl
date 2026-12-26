@@ -1,6 +1,6 @@
 //! LLVM 23.1 C declarations for debug-information construction and queries.
 //!
-//! Prototypes use the exact C parameter names and types from
+//! Prototypes use the exact C parameter and return types from
 //! `llvm-c/DebugInfo.h` and `llvm-c/Core.h`. The library link directive lives
 //! in `ffi/core.sl`.
 

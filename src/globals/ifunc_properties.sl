@@ -218,7 +218,12 @@ impl<'m, 'ctx> GlobalIFunc<'m, 'ctx> {
         return Result::Err(error);
       }
     };
-    Result::Ok(FunctionValue::from_raw(raw, (*self).owner, (*self).context))
+    Result::Ok(FunctionValue::from_raw(
+      raw,
+      (*self).owner,
+      (*self).context,
+      (*self).owner.global_epoch(),
+    ))
   }
 
   /// Replaces the resolver function of this IFunc.

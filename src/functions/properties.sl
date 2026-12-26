@@ -18,6 +18,12 @@ use values::FunctionValue;
 impl<'m, 'ctx> Function<'m, 'ctx> {
   /// Returns the linkage of this function.
   public func linkage(self: *Function<'m, 'ctx>) -> Result<Linkage, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::get_linkage((*self).raw)
   }
 
@@ -26,6 +32,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     linkage: Linkage,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::set_linkage((*self).raw, linkage)
   }
 
@@ -33,6 +45,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func visibility(
     self: *Function<'m, 'ctx>,
   ) -> Result<Visibility, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::get_visibility((*self).raw)
   }
 
@@ -41,6 +59,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     visibility: Visibility,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::set_visibility((*self).raw, visibility)
   }
 
@@ -48,6 +72,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func dll_storage_class(
     self: *Function<'m, 'ctx>,
   ) -> Result<DLLStorageClass, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::get_dll_storage_class((*self).raw)
   }
 
@@ -56,6 +86,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     storage_class: DLLStorageClass,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::set_dll_storage_class((*self).raw, storage_class)
   }
 
@@ -63,6 +99,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func unnamed_address(
     self: *Function<'m, 'ctx>,
   ) -> Result<UnnamedAddr, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::get_unnamed_address((*self).raw)
   }
 
@@ -71,6 +113,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     unnamed_address: UnnamedAddr,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::set_unnamed_address((*self).raw, unnamed_address)
   }
 
@@ -78,6 +126,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func alignment(
     self: *Function<'m, 'ctx>,
   ) -> Result<u32, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::get_alignment((*self).raw)
   }
 
@@ -86,6 +140,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     bytes: u32,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::set_alignment((*self).raw, bytes)
   }
 
@@ -93,6 +153,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func section(
     self: *Function<'m, 'ctx>,
   ) -> Result<String, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::get_section((*self).raw)
   }
 
@@ -101,6 +167,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     section: *str,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     globals::set_section((*self).raw, section)
   }
 
@@ -108,6 +180,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func calling_convention(
     self: *Function<'m, 'ctx>,
   ) -> Result<CallingConv, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let code = match ffi::raw_get_calling_convention((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -122,6 +200,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     calling_convention: CallingConv,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let code = match calling_convention.to_llvm_code() {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -135,6 +219,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func gc_name(
     self: *Function<'m, 'ctx>,
   ) -> Result<String, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_get_gc_name((*self).raw)
   }
 
@@ -143,6 +233,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     name: *str,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_set_gc_name((*self).raw, name)
   }
 
@@ -150,6 +246,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func personality(
     self: *Function<'m, 'ctx>,
   ) -> Result<Option<FunctionValue<'m, 'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw = match ffi::raw_get_personality((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -162,6 +264,7 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
           value,
           (*self).raw_module(),
           (*self).raw_context_owner(),
+          (*self).raw_module().global_epoch(),
         )))
       }
       Option::None => Result::Ok(Option::None),
@@ -173,11 +276,24 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   /// The personality function must belong to this module; another module's
   /// function returns `ErrorKind::WrongOwner` with
   /// `personality function belongs to a different LLVM module` and leaves the
-  /// current personality unchanged.
+  /// current personality unchanged. A stale function or personality handle
+  /// returns `ErrorKind::InvalidArgument` before LLVM is called.
   public func set_personality(
     self: *Function<'m, 'ctx>,
     personality: FunctionValue<'m, 'ctx>,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    match personality.ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     if personality.raw_owner_module().raw_handle() as usize
       != (*self).raw_module().raw_handle() as usize
     {
@@ -193,6 +309,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func clear_personality(
     self: *Function<'m, 'ctx>,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_clear_personality((*self).raw)
   }
 
@@ -200,6 +322,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func comdat(
     self: *Function<'m, 'ctx>,
   ) -> Result<Option<Comdat<'m, 'ctx>>, Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     let raw = match ffi::raw_get_comdat((*self).raw) {
       Result::Ok(value) => value,
       Result::Err(error) => {
@@ -222,6 +350,18 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
     self: *Function<'m, 'ctx>,
     comdat: Comdat<'m, 'ctx>,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    match comdat.ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     if comdat.raw_owner_module().raw_handle() as usize
       != (*self).raw_module().raw_handle() as usize
     {
@@ -237,6 +377,12 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   public func clear_comdat(
     self: *Function<'m, 'ctx>,
   ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
     ffi::raw_clear_comdat((*self).raw)
   }
 

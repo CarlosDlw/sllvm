@@ -3,10 +3,75 @@ toolchain = "seal 0.1.0"
 targets = ["x86_64-unknown-linux"]
 
 [[package]]
+name = "debug-info"
+version = "0.1.0"
+source = "path+examples/debug-info"
+checksum = "sha256:eb82e49b0fcd39d82ac56aebfd91164cbb47851b33b232600f09db56874350a9"
+
+[package.cfg]
+os = ""
+arch = ""
+env = ""
+pointer_width = 0
+debug_assertions = false
+
+[[package]]
+name = "error-handling"
+version = "0.1.0"
+source = "path+examples/error-handling"
+checksum = "sha256:6ca329c32d243e75cdd733d08368974d08283b22cedfa0d1d7faf81c122b40ae"
+
+[package.cfg]
+os = ""
+arch = ""
+env = ""
+pointer_width = 0
+debug_assertions = false
+
+[[package]]
+name = "kaleidoscope"
+version = "0.1.0"
+source = "path+examples/kaleidoscope"
+checksum = "sha256:1da0f9f3520550634ddaf7b291523d5d40080a635f802879d29eb8560a065070"
+
+[package.cfg]
+os = ""
+arch = ""
+env = ""
+pointer_width = 0
+debug_assertions = false
+
+[[package]]
+name = "minimal-ir"
+version = "0.1.0"
+source = "path+examples/minimal-ir"
+checksum = "sha256:c17485f172be049ef30c246142011752cde76ca9502f26d4d1dda37634d6a1c7"
+
+[package.cfg]
+os = ""
+arch = ""
+env = ""
+pointer_width = 0
+debug_assertions = false
+
+[[package]]
+name = "pass-pipeline"
+version = "0.1.0"
+source = "path+examples/pass-pipeline"
+checksum = "sha256:27c25cd21f158e080c6100c65e9e936da6a5771977d0fd8e04ee4243068b70c2"
+
+[package.cfg]
+os = ""
+arch = ""
+env = ""
+pointer_width = 0
+debug_assertions = false
+
+[[package]]
 name = "sllvm"
 version = "0.1.0"
 source = "path+."
-checksum = "sha256:18edd768db81f94726cade47c8afc703896df8a626458e1c3ec05f5ec4884648"
+checksum = "sha256:2c824523d7cac0b83e6aa205b2e95a972eb446b3533a1bbe930adb9326fb8366"
 features = [
     "default",
     "llvm_23_1",
@@ -17,6 +82,19 @@ os = "linux"
 arch = "x86_64"
 env = ""
 pointer_width = 64
+debug_assertions = false
+
+[[package]]
+name = "target-layout"
+version = "0.1.0"
+source = "path+examples/target-layout"
+checksum = "sha256:aeeccffc85255e66f2957a4c0c484f9639c20b809987567706cbc16ef5b7b3bd"
+
+[package.cfg]
+os = ""
+arch = ""
+env = ""
+pointer_width = 0
 debug_assertions = false
 
 [[instances]]

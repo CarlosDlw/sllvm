@@ -107,6 +107,8 @@ internal func raw_build_integer_operation(
   } else if operation == INTEGER_OP_XOR {
     unsafe { LLVMBuildXor(builder, lhs, rhs, c_name.as_c_char_ptr()) }
   } else {
+    // Invariant: `raw_build_integer_operation` is internal and every caller
+    // passes one of the eleven `INTEGER_OP_*` constants handled above.
     panic("unknown integer builder operation")
   };
   let instruction = match ensure_built_value(value) {

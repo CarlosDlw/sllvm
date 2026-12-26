@@ -53,6 +53,12 @@ assert!(function.is_declaration());
 the underlying LLVM handle, so a function found by index, by name, or kept from
 creation compares equal.
 
+The infallible accessors `is_declaration`, `is_definition`, `param_count`,
+`basic_block_count`, `entry_block`, `last_basic_block`, and `basic_block_at`
+check the function epoch and panic with `function is no longer valid` if the
+handle is stale. Use fallible accessors such as `function.name()` when a stale
+handle is possible.
+
 ## Names and signatures
 
 `function.name()` returns an owned `Result<String, Error>` and is empty for an
@@ -91,10 +97,14 @@ stay unchanged. Verification does not modify the function or consume handles.
 
 `function.param_count()` returns the number of parameters in the signature.
 `function.param(index)` returns a borrowed `Parameter<'m, 'ctx>`; parameters
-are indexed from zero.
+are indexed from zero. A stale function handle returns `ErrorKind::InvalidArgument`
+with `function is no longer valid`.
 
 An out-of-range index returns `ErrorKind::InvalidArgument` with
-`parameter index N is out of bounds` before calling LLVM.
+`parameter index N is out of bounds` before calling LLVM. Parameter accessors
+validate the parameter epoch and return `ErrorKind::InvalidArgument` with
+`parameter is no longer valid` for a stale parameter; cross-module use returns
+`ErrorKind::WrongOwner` with `parameter belongs to a different LLVM module`.
 
 | Parameter method | Result | Meaning |
 |------------------|--------|---------|
@@ -135,7 +145,11 @@ another module returns `ErrorKind::WrongOwner` with
 `comdat belongs to a different LLVM module`. Invalid alignments return
 `ErrorKind::InvalidArgument` with `alignment must be a power of two or zero`;
 NUL bytes in names or sections return `ErrorKind::NulInString`.
-`Parameter::to_value()` returns the generic argument value handle.
+`Parameter::to_value()` returns the generic argument value handle. Stale
+function, parameter, function-value, or comdat handles return
+`ErrorKind::InvalidArgument` with `function is no longer valid`,
+`parameter is no longer valid`, `function value is no longer valid`, or
+`comdat is no longer valid` before LLVM is called.
 
 `add_target_dependent_attr(name, value)` wraps
 `LLVMAddTargetDependentFunctionAttr` for attributes such as `target-cpu`,

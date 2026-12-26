@@ -14,8 +14,13 @@ mutable global state.
 
 ## Status
 
-Phases 0 through 7 are implemented and verified, including slices 6a, 6b, and
-6c. Phase 7 adds the New Pass Manager surface: typed `PassBuilderOptions`,
+Phases 0 through 8 are implemented and verified, including slices 6a, 6b, and
+6c. Phase 8 adds release hardening: an audited private FFI layer, stale-handle
+checks across functions, parameters, function values, comdats, named metadata,
+block addresses, blocks, and instructions, stress and edge tests, six tested
+example packages, a committed API snapshot, reproducible CI tasks, Valgrind
+checks, and complete mirrored English and Brazilian Portuguese documentation.
+Phase 7 adds the New Pass Manager surface: typed `PassBuilderOptions`,
 `PassPipelinePreset`, validated module and function pipeline runners, LLVM 23
 size-preset handling, and conservative stale-handle invalidation. Phase 6 adds
 the target registry, target and triple lookup, host queries, owned `TargetData`
@@ -117,7 +122,18 @@ func build_answer(context: *Context) -> Result<(), Error> {
 ```
 
 The module verifies and contains a function named `answer` whose entry block
-returns `i32 42`.
+returns `i32 42`. Six complete standalone examples live under `examples/`:
+`minimal-ir`, `kaleidoscope`, `debug-info`, `target-layout`, `pass-pipeline`,
+and `error-handling`. Run them from the repository root:
+
+```console
+$ seal run -p minimal-ir --release --offline --color=never
+$ seal task examples
+$ seal task ci
+```
+
+`seal task examples` runs all six examples. `seal task ci` runs release check,
+build, full tests, docs, API output, and the FFI audit.
 
 ## Documentation
 
@@ -128,7 +144,11 @@ Guides cover the context, types, constants and constant expressions, modules,
 I/O, targets and data layouts, target machines, native code emission, pass
 pipelines, functions, globals and property enums, basic blocks, typed values,
 generic `Value`, attributes, builder, metadata, and debug information in both
-languages.
+languages. Additional guides cover the [safety contract](docs/en/safety.md),
+[compatibility and versioning](docs/en/compatibility.md),
+[errors](docs/en/errors.md), [cookbook](docs/en/cookbook.md),
+[examples](docs/en/examples.md), and [module reference](docs/en/reference.md)
+with their [Portuguese counterparts](docs/pt_br/README.md).
 
 ## Project layout
 
@@ -136,7 +156,10 @@ languages.
 |------|----------|
 | `src/` | Public Seal modules and the private `ffi` layer. |
 | `src/ffi/` | LLVM C declarations, opaque handles, conversions, and safe FFI wrappers. |
-| `tests/` | Consumer integration tests for the public API. |
+| `tests/` | Consumer integration tests, including `hardening.sl` and `examples_acceptance.sl`. |
+| `examples/` | Six standalone example packages tested by the acceptance suite. |
+| `tools/ffi_audit.py` | FFI audit against LLVM 23.1 headers and libLLVM symbols. |
+| `api/sllvm-api.json` | Reviewed public API snapshot. |
 | `docs/en/` | User documentation in English. |
 | `docs/pt_br/` | User documentation in Brazilian Portuguese. |
 

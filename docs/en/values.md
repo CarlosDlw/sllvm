@@ -88,7 +88,10 @@ non-floating-point values with `ErrorKind::InvalidArgument` and the message
 Renaming through `FunctionValue` updates the function's name for
 `Module::named_function`: the old name stops resolving and the new name finds
 the same `Function`. An interior zero byte returns
-`ErrorKind::NulInString` without changing the name.
+`ErrorKind::NulInString` without changing the name. A stale `FunctionValue`
+returns `ErrorKind::InvalidArgument` with `function value is no longer valid`
+from `name`, `set_name`, `to_value`, and `function_type`; `is_same` compares
+the underlying handles without epoch validation.
 
 ## InstructionValue
 
@@ -243,6 +246,9 @@ different LLVM context` for a foreign constant. Handle deletion epochs are
 checked before LLVM: a stale global value, block, instruction, or generic value
 returns `ErrorKind::InvalidArgument` with `global value is no longer valid`,
 `basic block is no longer valid`, `instruction is no longer valid`, or
+`value is no longer valid`. Stale `Parameter` typed conversions return
+`parameter is no longer valid`, function-value conversions return
+`function value is no longer valid`, and a stale `BlockAddressValue` returns
 `value is no longer valid`.
 
 ## Example

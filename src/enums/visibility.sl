@@ -8,9 +8,13 @@ use std::result::Result;
 
 /// Symbol visibility of a global value, mirroring `LLVMVisibility`.
 public enum Visibility {
+  /// The target's default symbol visibility.
   Default,
+  /// Hidden from other modules.
   Hidden,
+  /// Exported but not preemptible.
   Protected,
+  /// A visibility code not defined by this LLVM baseline.
   Unknown(u32),
 }
 

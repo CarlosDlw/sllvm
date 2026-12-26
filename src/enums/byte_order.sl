@@ -4,8 +4,11 @@ module enums;
 
 /// Byte ordering of a target data layout, mirroring `LLVMByteOrdering`.
 public enum ByteOrder {
+  /// Most-significant byte first.
   BigEndian,
+  /// Least-significant byte first.
   LittleEndian,
+  /// A byte-order code not defined by this LLVM baseline.
   Unknown(u32),
 }
 

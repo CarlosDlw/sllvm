@@ -15,6 +15,12 @@ func ensure_block_in_function<'m, 'ctx>(
   function: *Function<'m, 'ctx>,
   block: BasicBlock<'m, 'ctx>,
 ) -> Result<(), Error> {
+  match (*function).ensure_current() {
+    Result::Ok(_) => {}
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  }
   if block.raw_owner_module().raw_handle() as usize
     != function.raw_module().raw_handle() as usize
   {

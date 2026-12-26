@@ -148,6 +148,12 @@ func validate_direct_callee<'m, 'ctx>(
   builder: *Builder<'m, 'ctx>,
   function: FunctionValue<'m, 'ctx>,
 ) -> Result<ffi::LLVMTypeRef, Error> {
+  match function.ensure_current() {
+    Result::Ok(_) => {}
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  }
   if !same_module(
     builder.raw_module_owner().raw_handle(),
     function.raw_owner_module().raw_handle(),
@@ -200,6 +206,12 @@ func validate_indirect_callee<'m, 'ctx>(
 func direct_callee_handle<'m, 'ctx>(
   function: FunctionValue<'m, 'ctx>,
 ) -> Result<ffi::LLVMValueRef, Error> {
+  match function.ensure_current() {
+    Result::Ok(_) => {}
+    Result::Err(error) => {
+      return Result::Err(error);
+    }
+  }
   Result::Ok(function.raw_handle())
 }
 

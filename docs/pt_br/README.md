@@ -35,8 +35,13 @@ epoch após a emissão. A Fase 7 adiciona a superfície do New Pass Manager no
 módulo `passes`: `PassBuilderOptions` tipadas, `PassPipelinePreset`, runners
 validados de pipelines de módulo e função, tratamento de `optsize`/`minsize` do
 LLVM 23 para `Os`/`Oz`, erros tipados `PassPipelineFailed` e invalidação
-conservadora de handles obsoletos depois de cada execução de passes. O sllvm
-fornece atualmente:
+conservadora de handles obsoletos depois de cada execução de passes. A Fase 8
+adiciona endurecimento de release: camada FFI privada auditada, checagens de
+handles obsoletos em funções, parâmetros, valores de função, comdats, metadados
+nomeados, block addresses, blocos e instruções, testes de estresse e borda, seis
+pacotes de exemplo testados, snapshot de API versionado, tarefas de CI
+reproduzíveis, checagens com Valgrind e documentação completa espelhada em
+inglês e português do Brasil. O sllvm fornece atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
@@ -181,13 +186,20 @@ $ seal test --project .
 $ seal build --project .
 $ seal api --project . --json
 $ seal doc --project . --format json
+$ seal test --release --offline --color=never -j 1
+$ seal task ci
+$ seal task examples
+$ seal task ffi_audit
 ```
 
 ## Estrutura do projeto
 
 | Caminho | Conteúdo |
 |---------|----------|
-| `seal.toml` | Manifesto do pacote, features e exposição da API pública. |
+| `seal.toml` | Manifesto do pacote, features, exposição da API pública, membros do workspace e definições de tarefas de CI. |
+| `examples/` | Seis pacotes de exemplo independentes (`minimal-ir`, `kaleidoscope`, `debug-info`, `target-layout`, `pass-pipeline`, `error-handling`), testados por `tests/examples_acceptance.sl`. |
+| `tools/ffi_audit.py` | Auditoria FFI contra headers do LLVM 23.1 e símbolos do libLLVM. |
+| `api/sllvm-api.json` | Snapshot revisado da API pública. |
 | `src/lib.sl` | Raiz do pacote e fachada pública. |
 | `src/error.sl` | `Error`, `ErrorKind`, formatação e integração com o erro padrão. |
 | `src/support.sl` | Versão do LLVM em tempo de execução, constantes da linha de base e checagens de compatibilidade. |
@@ -218,6 +230,8 @@ $ seal doc --project . --format json
 | `tests/debug_object_emission.sl` | Testes de integração de consumidor que emitem um objeto host de um módulo de debug completo do `DIBuilder` e analisam a tabela de nomes de seções ELF para `.debug_info`, `.debug_abbrev` e `.debug_line`. |
 | `tests/passes.sl` | Testes de integração de consumidor para validação de presets e opções, folding e DCE de pipelines, vetorização de loops, atributos `Os`/`Oz` do LLVM 23, erros de pipeline inválido preservando o módulo e barrando handles obsoletos, pipelines de função e vida útil do pipeline AA em execuções repetidas. |
 | `tests/pass_pipeline_e2e.sl` | Teste de ponta a ponta de consumidor que otimiza um módulo de loop com cada preset, emite um objeto, linka e executa pelo driver do compilador host e verifica o código de saída 55. |
+| `tests/hardening.sl` | Testes de endurecimento de release: loops de estresse de ciclo de vida de donos, módulos vazios e verificação repetida, larguras enormes e comprimentos zero, nomes Unicode longos, retargeting e buffers malformados, e famílias de handles obsoletos com erros tipados. |
+| `tests/examples_acceptance.sl` | Testes de aceitação que executam cada pacote de exemplo independente em modo release via `seal run -p <package>` e verificam status de saída e marcadores de stdout. |
 | `tests/context.sl` | Testes de integração de consumidor para criação de contexto, opções, controles de diagnóstico e segurança no drop. |
 | `tests/types.sl` | Testes de integração de consumidor para construtores de tipos, impressão, identidade e erros de validação. |
 | `tests/type_queries.sl` | Testes de integração de consumidor para tipos escalares e especiais estendidos, `TypeKind`, predicados, consultas detalhadas e erros de categoria errada. |
@@ -300,7 +314,13 @@ nomeados, flags de módulo e anexos de metadados. [debug.md](debug.md) documenta
 `DIBuilder`, escopos de debug, a superfície completa de tipos de debug, estado
 de debug do módulo, variáveis, expressões, localizações de debug, registros de
 debug e anexo de subprogramas. A camada FFI privada nunca faz parte da API
-pública.
+pública. [safety.md](safety.md) documenta posse, handles obsoletos, fronteiras
+de validação e auditorias; [compatibility.md](compatibility.md) documenta
+compatibilidade de LLVM/toolchain, versionamento, o snapshot de API e tarefas
+de CI; [errors.md](errors.md) é a referência de tipos de erro e recuperação;
+[cookbook.md](cookbook.md) traz receitas ligadas aos exemplos testados;
+[examples.md](examples.md) indexa os pacotes de exemplo; e
+[reference.md](reference.md) mapeia os módulos públicos e seus guias.
 
 ## Política de documentação
 

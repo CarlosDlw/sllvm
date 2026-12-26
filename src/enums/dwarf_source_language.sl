@@ -13,68 +13,131 @@ use std::result::Result;
 /// construction rejects them with a typed `InvalidArgument` error before
 /// calling LLVM.
 public enum DWARFSourceLanguage {
+  /// The C89 language code.
   C89,
+  /// The C language code.
   C,
+  /// The Ada 83 language code.
   Ada83,
+  /// The C++ language code.
   CPlusPlus,
+  /// The COBOL 74 language code.
   Cobol74,
+  /// The COBOL 85 language code.
   Cobol85,
+  /// The Fortran 77 language code.
   Fortran77,
+  /// The Fortran 90 language code.
   Fortran90,
+  /// The Pascal 83 language code.
   Pascal83,
+  /// The Modula-2 language code.
   Modula2,
+  /// The Java language code.
   Java,
+  /// The C99 language code.
   C99,
+  /// The Ada 95 language code.
   Ada95,
+  /// The Fortran 95 language code.
   Fortran95,
+  /// The PL/I language code.
   PLI,
+  /// The Objective-C language code.
   ObjC,
+  /// The Objective-C++ language code.
   ObjCPlusPlus,
+  /// The Unified Parallel C language code.
   UPC,
+  /// The D language code.
   D,
+  /// The Python language code.
   Python,
+  /// The OpenCL language code.
   OpenCL,
+  /// The Go language code.
   Go,
+  /// The Modula-3 language code.
   Modula3,
+  /// The Haskell language code.
   Haskell,
+  /// The C++ 2003 language code.
   CPlusPlus03,
+  /// The C++11 language code.
   CPlusPlus11,
+  /// The OCaml language code.
   OCaml,
+  /// The Rust language code.
   Rust,
+  /// The C11 language code.
   C11,
+  /// The Swift language code.
   Swift,
+  /// The Julia language code.
   Julia,
+  /// The Dylan language code.
   Dylan,
+  /// The C++14 language code.
   CPlusPlus14,
+  /// The Fortran 2003 language code.
   Fortran03,
+  /// The Fortran 2008 language code.
   Fortran08,
+  /// The RenderScript language code.
   RenderScript,
+  /// The BLISS language code.
   BLISS,
+  /// The Kotlin language code.
   Kotlin,
+  /// The Zig language code.
   Zig,
+  /// The Crystal language code.
   Crystal,
+  /// The C++17 language code.
   CPlusPlus17,
+  /// The C++20 language code.
   CPlusPlus20,
+  /// The C17 language code.
   C17,
+  /// The Fortran 2018 language code.
   Fortran18,
+  /// The Ada 2005 language code.
   Ada2005,
+  /// The Ada 2012 language code.
   Ada2012,
+  /// The HIP language code.
   HIP,
+  /// The assembly language code.
   Assembly,
+  /// The C# language code.
   CSharp,
+  /// The Mojo language code.
   Mojo,
+  /// The GLSL language code.
   GLSL,
+  /// The GLSL ES language code.
   GLSLES,
+  /// The HLSL language code.
   HLSL,
+  /// The OpenCL C++ language code.
   OpenCLCPP,
+  /// The C++ for OpenCL language code.
   CPPForOpenCL,
+  /// The SYCL language code.
   SYCL,
+  /// The Ruby language code.
   Ruby,
+  /// The Move language code.
   Move,
+  /// The Hylo language code.
   Hylo,
+  /// The Metal language code.
   Metal,
+  /// The MIPS assembler language code.
   MipsAssembler,
+  /// The Google RenderScript language code.
   GoogleRenderScript,
+  /// The Borland Delphi language code.
   BorlandDelphi,
   /// A language code not defined by this build's LLVM baseline.
   Unknown(u32),

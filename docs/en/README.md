@@ -32,6 +32,11 @@ Manager surface in the `passes` module: typed `PassBuilderOptions`,
 `PassPipelinePreset`, validated module and function pipeline runners, LLVM 23
 `optsize`/`minsize` handling for `Os`/`Oz`, typed `PassPipelineFailed`
 errors, and conservative stale-handle invalidation after every pass run.
+Phase 8 adds release hardening: an audited private FFI layer, stale-handle
+checks across functions, parameters, function values, comdats, named metadata,
+block addresses, blocks, and instructions, stress and edge tests, six tested
+example packages, a committed API snapshot, reproducible CI tasks, Valgrind
+checks, and complete mirrored English and Brazilian Portuguese documentation.
 sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
@@ -172,13 +177,20 @@ $ seal test --project .
 $ seal build --project .
 $ seal api --project . --json
 $ seal doc --project . --format json
+$ seal test --release --offline --color=never -j 1
+$ seal task ci
+$ seal task examples
+$ seal task ffi_audit
 ```
 
 ## Project layout
 
 | Path | Contents |
 |------|----------|
-| `seal.toml` | Package manifest, features, and package API exposure. |
+| `seal.toml` | Package manifest, features, package API exposure, workspace members, and CI task definitions. |
+| `examples/` | Six standalone example packages (`minimal-ir`, `kaleidoscope`, `debug-info`, `target-layout`, `pass-pipeline`, `error-handling`), tested by `tests/examples_acceptance.sl`. |
+| `tools/ffi_audit.py` | FFI audit against LLVM 23.1 headers and libLLVM symbols. |
+| `api/sllvm-api.json` | Reviewed public API snapshot. |
 | `src/lib.sl` | Package root and public facade. |
 | `src/error.sl` | `Error`, `ErrorKind`, formatting, and standard error integration. |
 | `src/support.sl` | Runtime LLVM version, baseline constants, and compatibility checks. |
@@ -209,6 +221,8 @@ $ seal doc --project . --format json
 | `tests/debug_object_emission.sl` | Consumer integration tests that emit a host object from a complete `DIBuilder` debug module and parse the ELF section-name table for `.debug_info`, `.debug_abbrev`, and `.debug_line`. |
 | `tests/passes.sl` | Consumer integration tests for preset and options validation, pipeline folding and DCE, loop vectorization, LLVM 23 `Os`/`Oz` attributes, invalid-pipeline errors preserving the module and gating stale handles, function pipelines, and AA pipeline lifetime across repeated runs. |
 | `tests/pass_pipeline_e2e.sl` | Consumer end-to-end test that optimizes a loop module with every preset, emits an object, links and runs it through the host compiler driver, and checks exit status 55. |
+| `tests/hardening.sl` | Release hardening tests: owner-lifecycle stress loops, empty modules and repeated verification, huge widths and zero lengths, long Unicode names, retargeting and malformed buffers, and stale-handle families with typed errors. |
+| `tests/examples_acceptance.sl` | Acceptance tests that run every standalone example package in release mode through `seal run -p <package>` and check exit status and stdout markers. |
 | `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
 | `tests/types.sl` | Consumer integration tests for type constructors, printing, identity, and validation errors. |
 | `tests/type_queries.sl` | Consumer integration tests for extended scalar and special types, `TypeKind`, predicates, detailed queries, and wrong-kind errors. |
@@ -291,7 +305,13 @@ documents metadata kinds, named metadata, module flags, and metadata
 attachments. [debug.md](debug.md) documents `DIBuilder`, debug scopes, the full
 debug type surface, module debug state, variables, expressions, debug
 locations, debug records, and subprogram attachment. The private FFI layer is
-never part of the public API.
+never part of the public API. [safety.md](safety.md) documents ownership, stale
+handles, validation boundaries, and audits; [compatibility.md](compatibility.md)
+documents LLVM/toolchain compatibility, versioning, the API snapshot, and CI
+tasks; [errors.md](errors.md) is the error kind and recovery reference;
+[cookbook.md](cookbook.md) provides recipes linked to the tested examples;
+[examples.md](examples.md) indexes the example packages; and
+[reference.md](reference.md) maps the public modules and their guides.
 
 ## Documentation policy
 

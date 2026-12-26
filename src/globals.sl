@@ -295,6 +295,7 @@ impl<'m, 'ctx> GlobalIFunc<'m, 'ctx> {
 public struct Comdat<'m, 'ctx> {
   raw: ffi::LLVMComdatRef,
   owner: *'m Module<'ctx>,
+  epoch: u64,
 }
 
 impl<'m, 'ctx> Copy for Comdat<'m, 'ctx> {}
@@ -317,7 +318,22 @@ impl<'m, 'ctx> Comdat<'m, 'ctx> {
     Result::Ok(Comdat {
       raw: raw,
       owner: owner,
+      epoch: owner.global_epoch(),
     })
+  }
+
+  /// Rejects a comdat handle created before a module global-value epoch
+  /// change.
+  internal func ensure_current(
+    self: *Comdat<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    if (*self).epoch != (*self).owner.global_epoch() {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "comdat is no longer valid",
+      ));
+    }
+    Result::Ok(())
   }
 
   /// Returns the private LLVM comdat handle for internal operations.

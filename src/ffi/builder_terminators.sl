@@ -190,7 +190,7 @@ internal func raw_build_callbr(
       return Result::Err(error);
     }
   };
-  let no_bundles = 0usize as *raw mut *raw mut c_void;
+  let no_bundles = 0usize as *raw mut LLVMOperandBundleRef;
   // The builder is positioned with validated call arguments and blocks; the
   // name buffer stays alive for the call.
   ensure_built_value(unsafe {

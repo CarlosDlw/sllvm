@@ -250,6 +250,8 @@ internal func raw_build_binary(
   } else if kind == BINARY_UREM {
     unsafe { LLVMBuildURem(builder, lhs, rhs, c_name.as_c_char_ptr()) }
   } else {
+    // Invariant: `raw_build_binary` is internal and every caller passes one of
+    // the seven `BINARY_*` constants handled above.
     panic("unknown binary builder operation")
   };
   ensure_built_value(value)

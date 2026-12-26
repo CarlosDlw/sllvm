@@ -8,9 +8,13 @@ use std::result::Result;
 
 /// Address-significance of a global value, mirroring `LLVMUnnamedAddr`.
 public enum UnnamedAddr {
+  /// The address is significant and must be preserved.
   NoUnnamedAddr,
+  /// The address is insignificant within the module.
   LocalUnnamedAddr,
+  /// The address is globally insignificant.
   GlobalUnnamedAddr,
+  /// An unnamed-address mode not defined by this LLVM baseline.
   Unknown(u32),
 }
 

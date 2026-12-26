@@ -132,6 +132,16 @@ generic global value handle from before the deletion is then stale and returns
 dereferencing LLVM memory. Fresh lookup methods return valid handles. Function
 handles are not deleted by these operations.
 
+Every `Comdat` also records the module epoch. A stale comdat returns
+`ErrorKind::InvalidArgument` with `comdat is no longer valid` from
+`selection_kind`, `set_selection_kind`, or when passed to function or global
+comdat setters; a comdat from another module returns `ErrorKind::WrongOwner`
+with `comdat belongs to a different LLVM module`. `is_same` compares the
+underlying handles and performs no epoch validation.
+Function, global-variable, parameter, and function-value handles passed to
+setters validate their own epochs first and return their family-specific
+`... is no longer valid` message.
+
 ## Example
 
 ```seal
