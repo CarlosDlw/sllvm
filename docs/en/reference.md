@@ -10,12 +10,13 @@ and validation rules are described in [safety.md](safety.md) and
 
 | Module | Main public items | Guide |
 |--------|-------------------|-------|
-| `sllvm` (root) | Facade re-exports: `Error`, `ErrorKind`, `LlvmVersion`, `llvm_version`, `require_supported_version`, `Context`, `Type`, `Module`, `Function`, `BasicBlock`, `Builder`, `PassBuilderOptions`, `PassPipelinePreset`, `run_passes`, `PRESET_O2`, enums, metadata, debug, globals, attributes, `MemoryBuffer`, `write_file_atomic`, and target helpers. | This file and [README.md](README.md) |
+| `sllvm` (root) | Facade re-exports: `Error`, `ErrorKind`, `LlvmVersion`, `llvm_version`, `require_supported_version`, `Context`, `Type`, `Module`, `Function`, `BasicBlock`, `Builder`, `PassBuilderOptions`, `PassPipelinePreset`, `run_passes`, `PRESET_O2`, `Jit`, `JitSignature`, `JitSymbol`, enums, metadata, debug, globals, attributes, `MemoryBuffer`, `write_file_atomic`, and target helpers. | This file and [README.md](README.md) |
 | `sllvm::error` | `Error`, `ErrorKind`, human/developer formatting, `std::error::Error`. | [errors.md](errors.md) |
 | `sllvm::support` | `LlvmVersion`, `llvm_version()`, `is_supported_version()`, `require_supported_version()`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, baseline constants and metadata version helpers. | [compatibility.md](compatibility.md) |
 | `sllvm::targets` | `initialize_targets()`, `initialize_native_targets()`, `targets::initialize()`, `targets::initialize_native()`, `Target`, registry enumeration/lookup, `host_triple()`, `normalize_triple()`, `host_cpu_name()`, `host_cpu_features()`, `TargetData`, `ByteOrder`. | [targets.md](targets.md) |
 | `sllvm::target_machine` | `TargetMachineOptions`, `TargetMachine`, `CodeGenOptimizationLevel`, `CodeGenFileType`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, module configuration, toggles, target-dependent attributes, object/assembly emission to memory buffers or atomic files. | [target_machine.md](target_machine.md), [codegen.md](codegen.md) |
 | `sllvm::passes` | `PassBuilderOptions`, `PassPipelinePreset`, `run_passes()`, `run_passes_on_function()`, `PassPipelineFailed` behavior, preset constants such as `PRESET_O2`, LLVM 23 `Os`/`Oz` size attributes. | [passes.md](passes.md) |
+| `sllvm::jit` | `Jit` (owned LLJIT), `JitSymbol` (borrowed lookup result), `JitSignature`: host and `TargetMachine` creation, verified IR/bitcode/`Module`/`MemoryBuffer` object handoff, duplicate rejection, main-JITDylib lookup, typed `call_void`/`call_i32`/`call_i64`/`call_f64` and `*_with`/`*_with_two` helpers, target/layout/prefix/mangling queries, debug support, `JitFailed`/`JitLookupFailed`/`JitDuplicateSymbol`. | [jit.md](jit.md) |
 | `sllvm::context` | `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, diagnostic capture, discard-value-names control, context ownership. | [context.md](context.md) |
 | `sllvm::types` | `Type`, `TypeKind`, constructors for integer/byte/floating/label/metadata/token/x86_amx, pointers, function types, literal/identified/opaque structs with named lookup and `set_struct_body`, arrays, fixed and scalable vectors, target-extension types, predicates and detailed queries. | [types.md](types.md), [constants.md](constants.md) |
 | `sllvm::modules` | `Module`: ownership, context borrow, metadata methods, verification, IR printing, IR/bitcode input from text/bytes/files/buffers, IR/bitcode output to files/buffers, cloning, linking, inline assembly, module epochs. | [modules.md](modules.md), [io.md](io.md) |
@@ -77,7 +78,8 @@ module construction shown in `examples/minimal-ir`.
 - Feature guides: [context.md](context.md), [types.md](types.md),
   [constants.md](constants.md), [modules.md](modules.md), [io.md](io.md),
   [targets.md](targets.md), [target_machine.md](target_machine.md),
-  [codegen.md](codegen.md), [passes.md](passes.md), [functions.md](functions.md),
+  [codegen.md](codegen.md), [passes.md](passes.md), [jit.md](jit.md),
+  [functions.md](functions.md),
   [blocks.md](blocks.md), [values.md](values.md), [globals.md](globals.md),
   [attributes.md](attributes.md), [builder.md](builder.md),
   [metadata.md](metadata.md), [debug.md](debug.md)

@@ -137,6 +137,41 @@ The example prints `error-handling: recovered module still verifies`. Use
 `Error` is not `Copy`. See [errors.md](errors.md) for every `ErrorKind` and the
 stability of messages.
 
+## Evaluate expressions with LLJIT
+
+Reference: [`examples/jit-repl/src/main.sl`](../../examples/jit-repl/src/main.sl)
+
+Use `Jit` when the module or expression must run in the current process
+instead of being emitted to disk:
+
+1. Build and verify the function in a normal `Context` and `Module`, or prepare
+text IR or bitcode.
+2. Create `let mut jit = Jit::new_host()?;` (or `Jit::new(machine)` to consume a
+   configured `TargetMachine`) and call `jit.add_module(module)?`,
+   `jit.add_ir(&text)?`, `jit.add_bitcode(bytes)?`, or `jit.add_object(buffer)?`.
+   Duplicate definitions fail with `JitDuplicateSymbol` before an object or
+   module is added.
+3. Resolve the entry point with `let symbol = jit.lookup("main")?;`, then call
+   the matching typed helper such as `symbol.call_i32()?` or
+   `symbol.call_i64_with_two(a, b)?`. A signature mismatch returns
+   `InvalidArgument` before any function call.
+4. Keep symbol borrows shorter than mutable engine operations; call
+   `drop(symbol)` before adding more code. Dropping `Jit` frees all JIT'd code
+   and pending modules.
+
+The REPL example compiles one expression per module, keeps all modules in one
+engine, and prints each result:
+
+```console
+$ seal run -p jit-repl --release --offline --color=never -- "7 * 6" "100 - 58"
+42
+42
+jit-repl: executed 2 expression(s) with LLJIT
+```
+
+See [jit.md](jit.md) for every supported `JitSignature`, object-linking rules,
+debug support, and error messages.
+
 ## Recipe selection guide
 
 | Goal | Start from | Main modules |
@@ -147,5 +182,6 @@ stability of messages.
 | Target and layout queries | `target-layout` | `targets`, `context`, `types` |
 | Optimization and post-pass invalidation | `pass-pipeline` | `passes`, `target_machine`, `modules` |
 | Validation and recovery | `error-handling` | `error`, `globals`, `builder`, `target_machine` |
+| In-process JIT execution and REPL | `jit-repl` | `jit`, `builder`, `modules`, `types` |
 | Parsing, cloning, linking modules | Existing guides | [modules.md](modules.md) |
 | Attributes and metadata | Existing guides | [attributes.md](attributes.md), [metadata.md](metadata.md) |

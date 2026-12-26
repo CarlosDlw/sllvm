@@ -37,10 +37,10 @@ functions do not leak into this layer.
 
 The current public modules are `sllvm` (root facade and re-exports),
 `sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::target_machine`,
-`sllvm::passes`, `sllvm::context`, `sllvm::types`, `sllvm::modules`,
-`sllvm::functions`, `sllvm::blocks`, `sllvm::values`, `sllvm::builder`,
-`sllvm::metadata`, `sllvm::debug`, `sllvm::enums`, `sllvm::globals`,
-`sllvm::attributes`, and `sllvm::io`.
+`sllvm::passes`, `sllvm::jit`, `sllvm::context`, `sllvm::types`,
+`sllvm::modules`, `sllvm::functions`, `sllvm::blocks`, `sllvm::values`,
+`sllvm::builder`, `sllvm::metadata`, `sllvm::debug`, `sllvm::enums`,
+`sllvm::globals`, `sllvm::attributes`, and `sllvm::io`.
 
 ### Internal safe helpers
 
@@ -80,6 +80,9 @@ Its files are:
 | `ffi/target_machine.sl` | Raw target-machine options creation, disposal, and setters; machine creation with null-result mapping; triple/CPU/features getters; owned data-layout creation; boolean toggles; abort-mode validation; and target-dependent function attributes. |
 | `ffi/target_emission.sl` | Raw `LLVMTargetMachineEmitToMemoryBuffer` declaration and wrapper with file-kind validation, null-handle checks, owned-buffer transfer, failure buffer disposal, and copied or synthesized error messages. |
 | `ffi/pass_builder.sl` | Raw New Pass Manager option create/dispose/setters, boolean flag conversion, AA borrowed-pointer installation with owned buffer validation, inliner threshold range validation, module and function pass runners, and consumed error-reference message copying and disposal. |
+| `ffi/jit.sl` | Raw ORC/LLJIT creation from the host or a consumed target machine, disposal, target/layout/global-prefix/mangling queries, debug support, private-context IR/bitcode preparation with target configuration and verification, thread-safe module transfer, object linking with ownership transfer, symbol lookup, and duplicate-error classification. |
+| `ffi/jit_call.sl` | Typed C ABI call wrappers for `void`, `i32`, `i64`, and `f64` entries with zero, one, or two scalar arguments, sending every address cast and call through private `unsafe` blocks. |
+| `ffi/jit_tests.sl` | Unit tests for null JIT handles, null callable addresses, error classification, and host engine creation failures. |
 | `ffi/memory_buffer.sl` | Internal owning `RawMemoryBuffer` wrapper with from-file loading, owned LLVM buffer transfer, byte views, and `Drop`. |
 | `ffi/context.sl` | Context creation, configuration, diagnostic callback, owned diagnostic sink, and scoped diagnostic handler capture. |
 | `ffi/types.sl` | Raw type constructors, type-kind validation, owner checks, and type printing. |
@@ -167,11 +170,12 @@ and ABI-correct arguments.
 | Module | Public items |
 |--------|--------------|
 | `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `initialize_native_targets`, `Target`, `TargetData`, `ByteOrder`, `TargetMachine`, `TargetMachineOptions`, `CodeGenOptimizationLevel`, `CodeGenFileType`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, `PassBuilderOptions`, `PassPipelinePreset`, `run_passes`, `run_passes_on_function`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `MemoryBuffer`, `write_file_atomic`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `DIDerivedType`, `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`, `DISubrangeType`, `DIStringType`, `DEBUG_METADATA_VERSION`, `debug_metadata_version`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
-| `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `IoFailed`, `LinkFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
+| `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `IoFailed`, `LinkFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, `JitFailed`, `JitLookupFailed`, `JitDuplicateSymbol`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize` and `initialize_native`; `Target` with `all`, `by_name`, `from_triple`, `host`, `name`, `description`, `has_jit`, `has_target_machine`, `has_asm_backend`, and `is_same`; `host_triple`, `normalize_triple`, `host_cpu_name`, and `host_cpu_features`; `TargetData` with `from_layout`, `from_module`, `layout_string`, `size_in_bits`, `store_size`, `abi_size`, `abi_alignment`, `call_frame_alignment`, `preferred_alignment`, `preferred_global_alignment`, `element_at_offset`, `offset_of_element`, `pointer_size`, `pointer_size_for_address_space`, `byte_order`, `intptr_type`, and `intptr_type_for_address_space`; and `ByteOrder` from `enums`. |
 | `target_machine` | `TargetMachineOptions` with `new`, `set_cpu`, `set_features`, `set_abi`, `set_optimization_level`, `set_relocation_mode`, and `set_code_model`; `TargetMachine` with `new`, `target`, `triple`, `cpu`, `features`, `data_layout`, `configure_module`, `set_asm_verbosity`, `set_fast_isel`, `set_global_isel`, `set_global_isel_abort`, and `set_machine_outliner`, plus `emit_to_memory_buffer`, `emit_object_to_memory_buffer`, `emit_assembly_to_memory_buffer`, `emit_to_file`, `emit_object_to_file`, and `emit_assembly_to_file`; `CodeGenOptimizationLevel`, `CodeGenFileType`, `RelocationMode`, `CodeModel`, and `GlobalISelAbortMode` from `enums`. |
 | `passes` | `PassBuilderOptions` with `new`, `set_verify_each`, `set_debug_logging`, `set_aa_pipeline`, `set_loop_interleaving`, `set_loop_vectorization`, `set_slp_vectorization`, `set_loop_unrolling`, `set_forget_all_scev_in_loop_unroll`, `set_licm_mssa_opt_cap`, `set_licm_mssa_no_acc_for_promotion_cap`, `set_call_graph_profile`, `set_merge_functions`, and `set_inliner_threshold`; `PassPipelinePreset` with `O0`, `O1`, `O2`, `O3`, `Os`, `Oz`, `name`, and `pipeline`; `run_passes` and `run_passes_on_function`. |
+| `jit` | `Jit` with `new_host`, `new`, `triple`, `data_layout`, `global_prefix`, `mangled_name`, `enable_debug_support`, `add_ir`, `add_bitcode`, `add_module`, `add_object`, and `lookup`; `JitSymbol` with `name`, `signature`, `jit`, `call_void`, `call_i32`, `call_i32_with`, `call_i32_with_two`, `call_i64`, `call_i64_with`, `call_i64_with_two`, `call_f64`, `call_f64_with`, and `call_f64_with_two`; `JitSignature` with `Void`, `I32`, `I32FromI32`, `I32FromI32I32`, `I64`, `I64FromI64`, `I64FromI64I64`, `F64`, `F64FromF64`, `F64FromF64F64`, and `Unsupported`, plus `name`, `display_name`, and `is_supported`. |
 | `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `sync_scope_id`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
 | `types` | `Type` with `context`, `is_same`, `print_to_string`, `kind`, classification predicates, detailed queries, `set_struct_body`, struct queries, and target-extension queries; `TypeKind` with `name`, `label`, and formatted output; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, `vector_type`, `scalable_vector_type`, and `target_ext_type`, plus `named_type` lookup. |
 | `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, `print_to_string`, `write_ir_to_file`, `write_bitcode_to_memory_buffer`, `write_bitcode_to_file`, `parse_ir`, `parse_ir_file`, `parse_ir_buffer`, `parse_bitcode`, `parse_bitcode_file`, `parse_bitcode_buffer`, `clone`, `link_from`, `inline_asm`, `set_inline_asm`, and `append_inline_asm`. |
@@ -781,7 +785,7 @@ share one documented panic invariant (`function is no longer valid`).
 
 The private FFI layer is audited by `tools/ffi_audit.py` (also
 `seal task ffi_audit`) against the installed LLVM 23.1 headers and libLLVM
-exports. The audit reports 684 declarations with zero missing declarations,
+exports. The audit reports 705 declarations with zero missing declarations,
 zero type/arity mismatches, zero duplicates, zero unresolved symbols, and zero
 unused declarations; two test-only helpers are exercised by unit tests. The
 public API snapshot [`api/sllvm-api.json`](../api/sllvm-api.json) is generated by
@@ -791,14 +795,50 @@ items from the private FFI layer; the `ffi` module is marked unexposed.
 `tests/hardening.sl` covers owner-lifecycle stress loops, empty modules and
 repeated verification, huge widths and zero lengths, long Unicode names,
 retargeting and malformed buffers, and stale-handle families with typed errors.
-`tests/examples_acceptance.sl` builds and runs all six standalone packages under
-`examples/` in release mode through `seal run -p <package>` and checks exit
-status and stdout markers. Valgrind Memcheck reports zero errors and zero
-definite/indirect leaks for every hardening and example acceptance test. CI
+`tests/jit.sl` covers safe LLJIT construction, Seal module handoff, every typed
+signature, duplicate and unresolved symbols, signature mismatches, invalid
+input, bitcode round trips, object linking, debug support, and repeated
+lifecycle cleanup; its private FFI unit tests cover null handles and error
+classification. `tests/examples_acceptance.sl` builds and runs all seven
+standalone packages under `examples/` in release mode through
+`seal run -p <package>` and checks exit status and stdout markers. Valgrind
+Memcheck reports zero errors and zero definite/indirect leaks for every
+hardening, JIT, unit-test JIT, and example acceptance test. CI
 tasks in `seal.toml` (`ci`, `examples`, `ffi_audit`) make the release gate
 reproducible; detailed behavior is documented in [safety.md](safety.md),
 [errors.md](errors.md), [compatibility.md](compatibility.md), and
 [examples.md](examples.md).
+
+## JIT execution (Phase 9)
+
+`sllvm::jit` wraps LLVM's in-process ORC/LLJIT engine as a safe owning API.
+`Jit::new_host()` detects the host target and creates an LLJIT instance;
+`Jit::new(machine)` consumes an existing `TargetMachine` through its private
+raw-handle transfer. The engine exposes its target triple, data layout, global
+symbol prefix, mangled names, and optional GDB JIT debug support.
+
+Every add operation is validated and prepared before transfer:
+
+- `add_ir`, `add_bitcode`, and `add_module` prepare a module in a fresh context
+  owned by the engine, configure it with the JIT triple and data layout, verify
+  it, and transfer it as a thread-safe module. `add_module` verifies the caller's
+  module first and copies its IR, so the consumed source module's context stays
+  valid and independent.
+- `add_object` consumes a `MemoryBuffer` and links the object with LLVM's object
+  layer; LLVM takes buffer ownership on every outcome.
+- Known symbol definitions are collected before each add call and duplicates are
+  rejected with `JitDuplicateSymbol` while leaving the engine unchanged; LLVM
+  object-link diagnostics are classified as duplicates when applicable.
+
+`lookup` validates non-empty, NUL-free names, resolves through the main
+JITDylib, and returns a `JitSymbol` borrowed from the engine. The symbol carries
+the recorded `JitSignature`; typed helpers check that signature and calling
+convention before calling the typed FFI wrapper. The public API never exposes
+raw addresses, raw function pointers, or `unsafe`. Dropping `Jit` disposes the
+LLJIT instance once, releasing all JIT'd code, modules, contexts, and pending
+unmaterialized modules. Typed errors use `JitFailed`, `JitLookupFailed`, and
+`JitDuplicateSymbol`, plus `InvalidArgument` for validation and signature
+mismatches. See [jit.md](jit.md) for the full guide.
 
 ## Concurrency
 

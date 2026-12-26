@@ -273,6 +273,20 @@ impl TargetMachine {
   }
 }
 
+impl TargetMachine {
+  /// Transfers ownership of the raw target machine to a JIT builder.
+  ///
+  /// The returned handle is null after a previous transfer or on an already
+  /// empty machine; the caller must consume it exactly once.
+  internal func take_raw(
+    self: *mut TargetMachine,
+  ) -> ffi::LLVMTargetMachineRef {
+    let raw = (*self).raw;
+    (*self).raw = 0usize as ffi::LLVMTargetMachineRef;
+    raw
+  }
+}
+
 impl Drop for TargetMachine {
   func drop(self: *mut TargetMachine) {
     if !(*self).raw.is_null() {

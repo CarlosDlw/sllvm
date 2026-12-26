@@ -29,6 +29,19 @@ pointer_width = 0
 debug_assertions = false
 
 [[package]]
+name = "jit-repl"
+version = "0.1.0"
+source = "path+examples/jit-repl"
+checksum = "sha256:1005788e39e1fb6e90aa6dbbcda210639ea4ab5f597b2d4438d8a2e126fb1d0c"
+
+[package.cfg]
+os = ""
+arch = ""
+env = ""
+pointer_width = 0
+debug_assertions = false
+
+[[package]]
 name = "kaleidoscope"
 version = "0.1.0"
 source = "path+examples/kaleidoscope"
@@ -71,7 +84,7 @@ debug_assertions = false
 name = "sllvm"
 version = "0.1.0"
 source = "path+."
-checksum = "sha256:2c824523d7cac0b83e6aa205b2e95a972eb446b3533a1bbe930adb9326fb8366"
+checksum = "sha256:b3897d0b64fae6933172d6580aabe95a5fa8a59edccf7e26220b61ca427b2e16"
 features = [
     "default",
     "llvm_23_1",

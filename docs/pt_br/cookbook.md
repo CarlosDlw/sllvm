@@ -139,6 +139,41 @@ funções auxiliares com `&Error` ao inspecionar um erro e passá-lo adiante,
 porque `Error` não é `Copy`. Veja [errors.md](errors.md) para todos os
 `ErrorKind` e a estabilidade das mensagens.
 
+## Avaliar expressões com LLJIT
+
+Referência: [`examples/jit-repl/src/main.sl`](../../examples/jit-repl/src/main.sl)
+
+Use `Jit` quando o módulo ou a expressão precisa rodar no processo atual em vez
+de ser emitido para disco:
+
+1. Construa e verifique a função em um `Context` e `Module` normais, ou prepare
+   IR textual ou bitcode.
+2. Crie `let mut jit = Jit::new_host()?;` (ou `Jit::new(machine)` para consumir
+   uma `TargetMachine` configurada) e chame `jit.add_module(module)?`,
+   `jit.add_ir(&text)?`, `jit.add_bitcode(bytes)?` ou `jit.add_object(buffer)?`.
+   Definições duplicadas falham com `JitDuplicateSymbol` antes de adicionar um
+   objeto ou módulo.
+3. Resolva o ponto de entrada com `let symbol = jit.lookup("main")?;` e chame o
+   helper tipado correspondente, como `symbol.call_i32()?` ou
+   `symbol.call_i64_with_two(a, b)?`. Uma divergência de assinatura retorna
+   `InvalidArgument` antes de qualquer chamada de função.
+4. Mantenha empréstimos de símbolo mais curtos que operações mutáveis do
+   engine; chame `drop(symbol)` antes de adicionar mais código. Dropar `Jit`
+   libera todo código JIT e módulos pendentes.
+
+O exemplo REPL compila uma expressão por módulo, mantém todos os módulos em um
+engine e imprime cada resultado:
+
+```console
+$ seal run -p jit-repl --release --offline --color=never -- "7 * 6" "100 - 58"
+42
+42
+jit-repl: executed 2 expression(s) with LLJIT
+```
+
+Veja [jit.md](jit.md) para todas as `JitSignature` suportadas, regras de link
+de objetos, suporte de debug e mensagens de erro.
+
 ## Guia de seleção de receitas
 
 | Objetivo | Comece por | Módulos principais |
@@ -149,5 +184,6 @@ porque `Error` não é `Copy`. Veja [errors.md](errors.md) para todos os
 | Consultas de target e layout | `target-layout` | `targets`, `context`, `types` |
 | Otimização e invalidação pós-passe | `pass-pipeline` | `passes`, `target_machine`, `modules` |
 | Validação e recuperação | `error-handling` | `error`, `globals`, `builder`, `target_machine` |
+| Execução JIT in-process e REPL | `jit-repl` | `jit`, `builder`, `modules`, `types` |
 | Parsing, clonagem e link de módulos | Guias existentes | [modules.md](modules.md) |
 | Atributos e metadados | Guias existentes | [attributes.md](attributes.md), [metadata.md](metadata.md) |

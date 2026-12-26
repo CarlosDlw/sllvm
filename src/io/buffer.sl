@@ -121,6 +121,14 @@ impl MemoryBuffer {
     (*self).raw.raw_handle()
   }
 
+  /// Transfers buffer ownership to a consuming LLVM operation.
+  ///
+  /// The wrapper is cleared so its drop will not dispose the buffer. The caller
+  /// must consume the returned handle exactly once.
+  internal func take_raw(self: *mut MemoryBuffer) -> ffi::LLVMMemoryBufferRef {
+    (*self).raw.take_raw()
+  }
+
   /// Returns the number of bytes stored in the buffer.
   public func len(self: *MemoryBuffer) -> usize {
     (*self).raw.len()

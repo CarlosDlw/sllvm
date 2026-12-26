@@ -9,10 +9,13 @@ concentra toda declaração `extern "c"`, conversão de ponteiro raw e bloco
 
 - Objetos LLVM com dono (`Context`, `Module`, `DIBuilder`, `MemoryBuffer`,
   `TargetData`, `TargetMachine`, `TargetMachineOptions`, `PassBuilderOptions`,
-  diagnósticos e outros valores com dono) liberam seu recurso LLVM com `Drop`.
+  `Jit`, diagnósticos e outros valores com dono) liberam seu recurso LLVM com
+  `Drop`.
 - Handles emprestados (`Type`, `Function`, `Parameter`, `BasicBlock`, `Value`,
   views tipadas de valor, globais, `Comdat`, handles de metadados, handles de
-  debug e views de instrução) são `Copy` e nunca liberam memória do LLVM.
+  debug, views de instrução e `JitSymbol`) não têm dono e nunca liberam
+  memória do LLVM. `JitSymbol` empresta seu engine com tempo de vida Seal; os
+  demais handles emprestados são `Copy` e amarrados à região do dono.
 - Regiões Seal amarram handles emprestados ao dono de origem. Um handle não
   pode viver mais que seu `Context`, `Module` ou `DIBuilder`.
 - A biblioteca é confinada a uma única thread e não mantém estado global
@@ -77,6 +80,42 @@ Toda entrada externa é validada antes de chegar ao LLVM:
 - A saída de arquivo usa arquivo temporário e rename atômico; nenhum arquivo
   parcial é observado após uma falha.
 
+## Segurança da execução JIT
+
+- `Jit` possui uma instância LLJIT e cada módulo, contexto LLVM privado e
+  alocação de código gerado transferidos para ela. Dropar o engine libera
+  módulos pendentes que nunca foram materializados e todo código JIT exatamente
+  uma vez.
+- `add_ir` e `add_bitcode` fazem parsing em um contexto novo, configuram o
+  módulo com o triple de target e o data layout do JIT, o verificam e o
+  transferem para um módulo thread-safe. O contexto e os diagnósticos do
+  chamador não são tocados.
+- `add_module` verifica o módulo fonte antes de copiar sua IR e consome o
+  módulo por valor. O contexto do chamador permanece válido e independente.
+- `add_object` consome o buffer de memória em todo caminho e linka o objeto
+  pela camada de link de objetos do LLVM. Símbolos definidos por objeto não têm
+  assinatura tipada observável: a busca informa `JitSignature::Unsupported` e
+  helpers tipados os rejeitam. IR compilada pelo JIT ainda pode chamar símbolos
+  de objeto usando a declaração da IR.
+- Definições duplicadas conhecidas pelo engine são rejeitadas antes da chamada
+  de adição do LLVM com `JitDuplicateSymbol`; o engine permanece inalterado.
+  Duplicatas informadas pelo LLVM em objetos são classificadas pelo
+  diagnóstico de erro consumido.
+- `Jit::lookup` valida nomes não vazios e sem NUL, resolve pelo JITDylib
+  principal e retorna um `JitSymbol` que empresta o engine. O empréstimo impede
+  que o símbolo sobreviva ao engine ou seja usado durante uma operação mutável
+  do engine, como adicionar outro módulo.
+- Helpers de chamada tipados comparam a assinatura LLVM registrada e a
+  convenção de chamada com a assinatura C exigida antes de converter o endereço
+  executável em ponteiro de função C. Apenas assinaturas escalares de convenção
+  padrão em `JitSignature` são chamáveis; funções variádicas e de convenção não
+  padrão são registradas como `Unsupported` e rejeitadas. Uma divergência
+  retorna `InvalidArgument` e nunca converte nem chama o endereço. Endereços
+  executáveis e ponteiros raw de função nunca aparecem em assinatura pública.
+- Chamadas tipadas assumem código JIT confiável que segue a ABI C e não faz
+  unwind através do chamador Seal. O engine e os símbolos são confinados a uma
+  única thread como o resto do sllvm.
+
 ## Fronteira FFI
 
 A camada FFI é privada e auditada mecanicamente por
@@ -85,10 +124,12 @@ toda declaração privada `LLVM*` com os headers C do LLVM 23.1 instalados e a
 biblioteca compartilhada `libLLVM`, procurando declarações ausentes,
 divergências de tipo ou aridade de retorno/parâmetros, declarações duplicadas,
 símbolos não resolvidos e declarações não usadas. O resultado esperado desta
-release é 684 declarações, zero declarações ausentes, zero divergências de
+release é 705 declarações, zero declarações ausentes, zero divergências de
 tipo/aridade, zero duplicatas, zero símbolos não resolvidos e zero declarações
 não usadas; duas declarações usadas apenas por testes (`LLVMCreateMessage` e
-`LLVMCreateStringError`) são exercidas por testes unitários.
+`LLVMCreateStringError`) são exercidas por testes unitários. A auditoria cobre
+as declarações LLJIT/Orc, transferências de módulo thread-safe, link de
+objetos, busca no pool de símbolos e wrappers de chamadas tipadas.
 
 ## Checagens dinâmicas
 
@@ -96,9 +137,14 @@ não usadas; duas declarações usadas apenas por testes (`LLVMCreateMessage` e
 módulos vazios e verificação repetida, larguras enormes e comprimentos zero,
 nomes Unicode longos, retargeting e buffers malformados, e famílias de handles
 obsoletos em funções, parâmetros, valores de função, comdats, metadados
-nomeados, block addresses, blocos e instruções. O Valgrind Memcheck reporta
-zero erros e zero vazamentos definitivos ou indiretos para cada teste de
-`tests/hardening.sl` e `tests/examples_acceptance.sl`.
+nomeados, block addresses, blocos e instruções. `tests/jit.sl` e os testes
+unitários privados `src/ffi/jit_tests.sl` exercitam criação de engine, entrega
+de posse de módulo e objeto, símbolos duplicados e não resolvidos,
+divergências de assinatura, round trip de bitcode, suporte de debug, guardas
+de handle nulo e criação/drop repetidos do engine com módulos pendentes não
+materializados. O Valgrind Memcheck reporta zero erros e zero vazamentos
+definitivos ou indiretos para cada teste de `tests/hardening.sl`, `tests/jit.sl`
+e `tests/examples_acceptance.sl`.
 
 ## Recuperação de erros
 
@@ -106,6 +152,9 @@ Erros são valores, não término do processo. O chamador pode corrigir a entrad
 descartar um handle obsoleto, recriar um módulo ou posição do builder e tentar
 de novo. O pacote `examples/error-handling` demonstra recuperação de nome com
 NUL, operando de outro dono, falha de verificação, global obsoleto e falha de
-emissão, e depois verifica o módulo corrigido novamente. Veja
-[errors.md](errors.md) para a referência de tipos de erro e
-[architecture.md](architecture.md) para as fronteiras de camada.
+emissão, e depois verifica o módulo corrigido novamente. `tests/jit.sl`
+demonstra recuperação JIT de IR ou bitcode inválidos, símbolos duplicados,
+busca não resolvida e divergências de assinatura tipada sem deixar o engine em
+estado quebrado. Veja [errors.md](errors.md) para a referência de tipos de
+erro, [jit.md](jit.md) para o contrato JIT e [architecture.md](architecture.md)
+para as fronteiras de camada.

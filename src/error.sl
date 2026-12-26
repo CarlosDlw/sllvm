@@ -42,6 +42,12 @@ public enum ErrorKind {
   UnsupportedVersion,
   /// An LLVM operation reported an error message.
   LlvmMessage,
+  /// JIT engine creation, module addition, or execution setup failed.
+  JitFailed,
+  /// A JIT symbol could not be resolved.
+  JitLookupFailed,
+  /// A JIT module defined a symbol that is already defined in the engine.
+  JitDuplicateSymbol,
   /// A Seal allocation could not be completed.
   AllocationFailed,
 }
@@ -78,6 +84,9 @@ impl ErrorKind {
       ErrorKind::PassPipelineFailed => "PassPipelineFailed",
       ErrorKind::UnsupportedVersion => "UnsupportedVersion",
       ErrorKind::LlvmMessage => "LlvmMessage",
+      ErrorKind::JitFailed => "JitFailed",
+      ErrorKind::JitLookupFailed => "JitLookupFailed",
+      ErrorKind::JitDuplicateSymbol => "JitDuplicateSymbol",
       ErrorKind::AllocationFailed => "AllocationFailed",
     }
   }

@@ -217,3 +217,47 @@ internal type LLVMThreadLocalMode = c_uint;
 
 /// C `LLVMComdatSelectionKind`, an enum whose values fit in 32 bits.
 internal type LLVMComdatSelectionKind = c_uint;
+
+/// C `uint64_t LLVMOrcExecutorAddress`, an executable address in the JIT.
+internal type LLVMOrcExecutorAddress = u64;
+
+/// C `struct LLVMOrcOpaqueLLJITBuilder *`, an owned LLJIT builder.
+extern type LLVMOpaqueOrcLLJITBuilder;
+internal type LLVMOrcLLJITBuilderRef =
+  *raw mut LLVMOpaqueOrcLLJITBuilder;
+
+/// C `struct LLVMOrcOpaqueLLJIT *`, the owned LLJIT engine handle.
+extern type LLVMOpaqueOrcLLJIT;
+internal type LLVMOrcLLJITRef = *raw mut LLVMOpaqueOrcLLJIT;
+
+/// C `struct LLVMOrcOpaqueJITTargetMachineBuilder *`, an owned JIT target
+/// machine builder handle.
+extern type LLVMOpaqueOrcJITTargetMachineBuilder;
+internal type LLVMOrcJITTargetMachineBuilderRef =
+  *raw mut LLVMOpaqueOrcJITTargetMachineBuilder;
+
+/// C `struct LLVMOrcOpaqueExecutionSession *`, a borrowed execution session.
+extern type LLVMOpaqueOrcExecutionSession;
+internal type LLVMOrcExecutionSessionRef =
+  *raw mut LLVMOpaqueOrcExecutionSession;
+
+/// C `struct LLVMOrcOpaqueJITDylib *`, a borrowed JIT dynamic library.
+extern type LLVMOpaqueOrcJITDylib;
+internal type LLVMOrcJITDylibRef = *raw mut LLVMOpaqueOrcJITDylib;
+
+/// C `struct LLVMOrcOpaqueThreadSafeContext *`, an owned thread-safe context
+/// reference.
+extern type LLVMOpaqueOrcThreadSafeContext;
+internal type LLVMOrcThreadSafeContextRef =
+  *raw mut LLVMOpaqueOrcThreadSafeContext;
+
+/// C `struct LLVMOrcOpaqueThreadSafeModule *`, an owned thread-safe module.
+extern type LLVMOpaqueOrcThreadSafeModule;
+internal type LLVMOrcThreadSafeModuleRef =
+  *raw mut LLVMOpaqueOrcThreadSafeModule;
+
+/// C `struct LLVMOrcOpaqueSymbolStringPoolEntry *`, a retained symbol-pool
+/// entry.
+extern type LLVMOpaqueOrcSymbolStringPoolEntry;
+internal type LLVMOrcSymbolStringPoolEntryRef =
+  *raw mut LLVMOpaqueOrcSymbolStringPoolEntry;

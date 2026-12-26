@@ -9,10 +9,13 @@ every operation that can fail.
 
 - Owned LLVM objects (`Context`, `Module`, `DIBuilder`, `MemoryBuffer`,
   `TargetData`, `TargetMachine`, `TargetMachineOptions`, `PassBuilderOptions`,
-  diagnostics, and other owning values) release their LLVM resource with `Drop`.
+  `Jit`, diagnostics, and other owning values) release their LLVM resource with
+  `Drop`.
 - Borrowed handles (`Type`, `Function`, `Parameter`, `BasicBlock`, `Value`,
-  typed value views, globals, `Comdat`, metadata handles, debug handles, and
-  instruction views) are `Copy` and never free LLVM memory.
+  typed value views, globals, `Comdat`, metadata handles, debug handles,
+  instruction views, and `JitSymbol`) are non-owning and never free LLVM
+  memory. `JitSymbol` borrows its engine with a Seal lifetime; the other
+  borrowed handles are `Copy` and tied to their owner's region.
 - Seal regions tie borrowed handles to the owner they came from. A handle cannot
   outlive its `Context`, `Module`, or `DIBuilder`.
 - The library is single-thread-confined and keeps no mutable global state.
@@ -73,6 +76,39 @@ All external inputs are validated before LLVM sees them:
 - File output uses a temporary file and atomic rename; no partial output file
   is observed after a failure.
 
+## JIT execution safety
+
+- `Jit` owns one LLJIT instance and every module, private LLVM context, and
+  generated code allocation transferred into it. Dropping the engine releases
+  pending modules that were never materialized and all JIT'd code exactly once.
+- `add_ir` and `add_bitcode` parse into a fresh context, configure the module
+  with the JIT target triple and data layout, verify it, and transfer it to a
+  thread-safe module. The caller's context and diagnostics are untouched.
+- `add_module` verifies the source module before copying its IR and consumes the
+  module by value. The caller's context remains valid and independent.
+- `add_object` consumes the memory buffer on every path and links the object
+  through LLVM's object-linking layer. Object-defined symbols have no observable
+  typed signature: lookup reports `JitSignature::Unsupported` and typed helpers
+  reject them. JIT'd IR can still call object symbols using the IR declaration.
+- Duplicate definitions known to the engine are rejected before the LLVM add
+  call with `JitDuplicateSymbol`; the engine remains unchanged. LLVM-reported
+  duplicates from object definitions are classified from the consumed error
+  diagnostic.
+- `Jit::lookup` validates non-empty and NUL-free names, resolves through the
+  main JITDylib, and returns a `JitSymbol` that borrows the engine. The borrow
+  prevents the symbol from outliving the engine or being used during a mutable
+  engine operation such as adding another module.
+- Typed call helpers compare the recorded LLVM signature and calling convention
+  with the required C signature before converting the executable address to a C
+  function pointer. Only default-convention scalar signatures in
+  `JitSignature` are callable; variadic and non-default-convention functions are
+  recorded as `Unsupported` and rejected. A mismatch returns `InvalidArgument`
+  and never casts or calls the address. Executable addresses and raw function
+  pointers never appear in a public signature.
+- Typed calls assume trusted JIT'd code that follows the C ABI and does not
+  unwind through the Seal caller. The engine and symbols are single-thread-
+  confined like the rest of sllvm.
+
 ## Rust-style FFI boundary
 
 The FFI layer is private and audited mechanically by
@@ -80,10 +116,12 @@ The FFI layer is private and audited mechanically by
 private `LLVM*` declaration against the installed LLVM 23.1 C headers and the
 `libLLVM` shared library for missing declarations, return/parameter type or
 arity mismatches, duplicate declarations, unresolved symbols, and unused
-declarations. The expected result for this release is 684 declarations, zero
+declarations. The expected result for this release is 705 declarations, zero
 missing declarations, zero type/arity mismatches, zero duplicates, zero
 unresolved symbols, and zero unused declarations; two test-only declarations
 (`LLVMCreateMessage` and `LLVMCreateStringError`) are exercised by unit tests.
+The audit covers the LLJIT/Orc declarations, thread-safe module transfers,
+object linking, symbol-pool lookup, and typed call wrappers.
 
 ## Dynamic checks
 
@@ -91,8 +129,12 @@ unresolved symbols, and zero unused declarations; two test-only declarations
 repeated verification, huge widths and zero lengths, long Unicode names,
 retargeting and malformed buffers, and stale-handle families across functions,
 parameters, function values, comdats, named metadata, block addresses, blocks,
-and instructions. Valgrind Memcheck reports zero errors and zero definite or
-indirect leaks for every test in `tests/hardening.sl` and
+and instructions. `tests/jit.sl` and the private `src/ffi/jit_tests.sl` unit
+tests exercise engine creation, module and object ownership handoff, duplicate
+and unresolved symbols, signature mismatches, bitcode round trips, debug
+support, null-handle guards, and repeated engine creation/drop with pending
+unmaterialized modules. Valgrind Memcheck reports zero errors and zero definite
+or indirect leaks for every test in `tests/hardening.sl`, `tests/jit.sl`, and
 `tests/examples_acceptance.sl`.
 
 ## Error recovery
@@ -101,6 +143,9 @@ Errors are values, not process termination. Callers can repair input, discard a
 stale handle, recreate a module or builder position, and retry. The
 `examples/error-handling` package demonstrates recovery from a NUL name, a
 wrong-owner operand, a verification failure, a stale global, and an emission
-failure, then re-verifies the repaired module. See [errors.md](errors.md) for
-the error kind reference and [architecture.md](architecture.md) for the layer
+failure, then re-verifies the repaired module. `tests/jit.sl` demonstrates
+JIT recovery from invalid IR or bitcode, duplicate symbols, unresolved lookup,
+and typed signature mismatches without leaving the engine in a broken state.
+See [errors.md](errors.md) for the error kind reference, [jit.md](jit.md) for
+the JIT contract, and [architecture.md](architecture.md) for the layer
 boundaries.

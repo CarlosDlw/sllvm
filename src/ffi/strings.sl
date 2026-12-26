@@ -157,6 +157,40 @@ internal func error_from_llvm_ref(reference: LLVMErrorRef) -> Error {
   }
 }
 
+/// Consumes an owned JIT error and converts it to a typed Seal `Error`.
+///
+/// The error kind is `JitDuplicateSymbol` when LLVM's diagnostic reports a
+/// duplicate definition, and `fallback_kind` otherwise. The LLVM error is
+/// always consumed, including when its text is invalid UTF-8.
+internal func error_from_jit_ref(
+  reference: LLVMErrorRef,
+  fallback_kind: ErrorKind,
+) -> Error {
+  if reference.is_null() {
+    return Error::new(ErrorKind::NullHandle);
+  }
+  let message = unsafe { LLVMGetErrorMessage(reference) };
+  match take_llvm_error_message(message) {
+    Result::Ok(text) => {
+      let kind = if jit_message_indicates_duplicate(text.as_str()) {
+        ErrorKind::JitDuplicateSymbol
+      } else {
+        fallback_kind
+      };
+      Error::from_string(kind, text)
+    }
+    Result::Err(error) => error,
+  }
+}
+
+/// Reports whether an LLVM JIT diagnostic describes a duplicate definition.
+func jit_message_indicates_duplicate(message: *str) -> bool {
+  message.contains("uplicate")
+    || message.contains("already defined")
+    || message.contains("already exists")
+    || message.contains("redefinition")
+}
+
 /// Copies and disposes an LLVM message produced by an OutMessage parameter and
 /// wraps it in an `Error` of `kind`.
 internal func error_from_llvm_message(

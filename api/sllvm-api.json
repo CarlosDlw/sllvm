@@ -70,6 +70,12 @@
       "docs": "Owned LLVM memory buffers and atomic file output.\n\n[`MemoryBuffer`] owns bytes produced or read by LLVM and releases them\nexactly once. [`write_file_atomic`] writes bytes to a sibling temporary file\nand renames it over the destination, preserving the previous destination on\nfailure. Both APIs return typed errors and never expose raw handles."
     },
     {
+      "path": "jit",
+      "exposed": true,
+      "package": 0,
+      "docs": "Safe LLJIT execution: owned engines, module handoff, symbol lookup, and\ntyped entry calls.\n\n[`Jit`] owns one LLJIT instance and every module, context, and generated\ncode allocation it creates. Added IR, bitcode, and source modules are\nparsed into a private context, configured for the JIT target, verified, and\ntransferred to the engine; the caller's context and module stay valid and\nare never used asynchronously by LLVM.\n\n[`Jit::lookup`] returns a [`JitSymbol`] borrowed from the engine. The symbol\nrecords the LLVM function signature observed when its module was added, and\nthe typed `call_*` methods invoke the entry through the exact C ABI only\nwhen the recorded signature matches. The public API never exposes raw\npointers or requires `unsafe`; unsupported signatures, unresolved symbols,\nduplicate definitions, and signature mismatches return typed errors."
+    },
+    {
       "path": "metadata",
       "exposed": true,
       "package": 0,
@@ -91,7 +97,7 @@
       "path": "root",
       "exposed": true,
       "package": 0,
-      "docs": "sllvm — a safe Seal wrapper for the LLVM C API.\n\nThe public API is pure Seal: it uses regions, owning wrappers with `Drop`,\nborrowed handles with `Copy`, and typed `Result` errors. LLVM opaque handles,\nraw pointers, C strings, and `unsafe` blocks stay inside the private `ffi`\nmodule and are never part of a public signature.\n\nThis foundation provides:\n\n- [`Error`] and [`ErrorKind`] for every fallible operation;\n- [`LlvmVersion`], [`llvm_version`], and [`require_supported_version`] for\n  the LLVM 23.1 baseline;\n- [`initialize_targets`] and [`initialize_native_targets`] for idempotent\n  target-registry initialization, [`Target`] for borrowed registry entries,\n  triple and host helpers in `targets`, [`TargetData`] for owned layout\n  queries, and [`ByteOrder`] for data-layout byte ordering;\n- [`TargetMachineOptions`] and [`TargetMachine`] for typed target-machine\n  creation, identity and data-layout getters, module configuration, codegen\n  toggles, target-dependent function attributes, and native object or\n  assembly emission to memory buffers or atomic files, with\n  [`CodeGenOptimizationLevel`], [`RelocationMode`], [`CodeModel`],\n  [`GlobalISelAbortMode`], and [`CodeGenFileType`] for options, selection\n  behavior, and output format;\n- [`PassBuilderOptions`], [`PassPipelinePreset`], [`run_passes`], and\n  [`run_passes_on_function`] for New Pass Manager options, standard\n  optimization presets, validated module and function pipelines, and\n  conservative handle-epoch invalidation after every pass run;\n- [`Context`], [`ContextOptions`], [`Diagnostic`], and\n  [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;\n- [`Type`], [`TypeKind`], and context type constructors for integers,\n  bytes, all LLVM floating formats, label/metadata/token/x86_amx, pointers,\n  functions, literal and identified structs with named lookup and body\n  updates, arrays, fixed and scalable vectors, and target extension types,\n  plus classification, struct, and target-extension queries with typed\n  errors for wrong type categories;\n- [`Module`] for owning an LLVM module, querying its context, reading or\n  writing its identifier, source filename, target triple, and data layout,\n  verifying its IR, parsing IR and bitcode from text, bytes, files, and\n  buffers, cloning and linking modules, editing module inline assembly, and\n  printing, file-writing, or bitcode-writing its IR;\n- [`Function`], [`Parameter`], and [`BasicBlock`] for declaring or defining\n  functions, verifying functions, inspecting parameters, setting function\n  properties, and creating, inserting, moving, deleting, and querying basic\n  blocks;\n- [`MemoryBuffer`] and [`write_file_atomic`] for owned byte buffers and\n  atomic file output;\n- [`IntValue`], [`FloatValue`], [`PointerValue`], [`StructValue`],\n  [`ArrayValue`], [`VectorValue`], [`FunctionValue`], [`InstructionValue`],\n  and [`Value`] for typed and generic module-owned value handles, plus\n  instruction inspection, PHI editing, RAUW, erasure, and tail-call\n  utilities;\n- [`GlobalVariable`], [`GlobalAlias`], [`GlobalIFunc`], and [`Comdat`] for\n  module globals, aliases, IFuncs, and comdats;\n- [`Linkage`], [`Visibility`], [`DLLStorageClass`], [`UnnamedAddr`],\n  [`CallingConv`], [`ThreadLocalMode`], [`ComdatSelectionKind`],\n  [`IntPredicate`], [`RealPredicate`], [`AtomicOrdering`],\n  [`AtomicRMWBinOp`], [`TailCallKind`], [`CodeGenOptimizationLevel`],\n  [`RelocationMode`], [`CodeModel`], [`GlobalISelAbortMode`], and\n  [`CodeGenFileType`] for global-value, function, comparison, atomic,\n  tail-call, and codegen enums;\n- [`ConstantValue`], [`ValueKind`], [`Opcode`], [`GEPNoWrapFlags`], and\n  [`RealConstant`] for scalar, string, aggregate, data-array, vector,\n  pointer-auth, size, and constant-expression constructors, queries, and\n  printing;\n- [`InlineAsmValue`], [`InlineAsmDialect`], and [`BlockAddressValue`] for\n  inline assembly and block addresses;\n- [`Metadata`], [`MetadataValue`], [`MetadataKind`], [`NamedMetadata`],\n  and [`ModuleFlag`] for metadata strings, nodes, tuples, metadata-as-value\n  handles, named metadata, module flags, and metadata attachments;\n- [`ModuleFlagBehavior`] for module flag linking behaviors;\n- [`DIBuilder`] for LLVM debug-information construction, [`DIFile`],\n  [`DICompileUnit`], [`DISubprogram`], lexical scopes, namespaces, modules,\n  imported entities, variables, expressions, locations, and subprogram\n  attachment, with [`DWARFSourceLanguage`], [`DWARFEmissionKind`],\n  [`ChecksumKind`], [`TypeEncoding`], [`DebugFlag`], and [`DebugFlags`]\n  for compile-unit, checksum, type-encoding, and debug-flag values;\n- [`Attribute`], [`AttributeKind`], [`AttributeLocation`], and\n  [`EnumAttribute`] for context-owned enum and string attributes, the enum\n  attribute catalog, and function, parameter, return, and call-site CRUD;\n- [`Builder`] for constants, integer and floating-point arithmetic with\n  flags, comparisons, casts, memory and atomic operations, GEP, memory\n  intrinsics, aggregate and vector operations, direct/indirect calls,\n  terminators, attributes, and insertion-point control; [`LoadOptions`],\n  [`StoreOptions`], and [`AtomicCmpXchgOptions`] carry validated operation\n  options.\n\nThe package exposes the modules `error`, `support`, `targets`,\n`target_machine`, `passes`, `context`, `types`, `modules`, `functions`,\n`blocks`, `values`, `attributes`, `builder`, `metadata`, `debug`, `enums`,\n`globals`, and `io`, and re-exports their principal items here."
+      "docs": "sllvm — a safe Seal wrapper for the LLVM C API.\n\nThe public API is pure Seal: it uses regions, owning wrappers with `Drop`,\nborrowed handles with `Copy`, and typed `Result` errors. LLVM opaque handles,\nraw pointers, C strings, and `unsafe` blocks stay inside the private `ffi`\nmodule and are never part of a public signature.\n\nThis foundation provides:\n\n- [`Error`] and [`ErrorKind`] for every fallible operation;\n- [`LlvmVersion`], [`llvm_version`], and [`require_supported_version`] for\n  the LLVM 23.1 baseline;\n- [`initialize_targets`] and [`initialize_native_targets`] for idempotent\n  target-registry initialization, [`Target`] for borrowed registry entries,\n  triple and host helpers in `targets`, [`TargetData`] for owned layout\n  queries, and [`ByteOrder`] for data-layout byte ordering;\n- [`TargetMachineOptions`] and [`TargetMachine`] for typed target-machine\n  creation, identity and data-layout getters, module configuration, codegen\n  toggles, target-dependent function attributes, and native object or\n  assembly emission to memory buffers or atomic files, with\n  [`CodeGenOptimizationLevel`], [`RelocationMode`], [`CodeModel`],\n  [`GlobalISelAbortMode`], and [`CodeGenFileType`] for options, selection\n  behavior, and output format;\n- [`PassBuilderOptions`], [`PassPipelinePreset`], [`run_passes`], and\n  [`run_passes_on_function`] for New Pass Manager options, standard\n  optimization presets, validated module and function pipelines, and\n  conservative handle-epoch invalidation after every pass run;\n- [`Jit`], [`JitSymbol`], and [`JitSignature`] for owned LLJIT execution,\n  verified module handoff, symbol lookup, signature-checked typed entry\n  calls, object linking, and deterministic engine disposal;\n- [`Context`], [`ContextOptions`], [`Diagnostic`], and\n  [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;\n- [`Type`], [`TypeKind`], and context type constructors for integers,\n  bytes, all LLVM floating formats, label/metadata/token/x86_amx, pointers,\n  functions, literal and identified structs with named lookup and body\n  updates, arrays, fixed and scalable vectors, and target extension types,\n  plus classification, struct, and target-extension queries with typed\n  errors for wrong type categories;\n- [`Module`] for owning an LLVM module, querying its context, reading or\n  writing its identifier, source filename, target triple, and data layout,\n  verifying its IR, parsing IR and bitcode from text, bytes, files, and\n  buffers, cloning and linking modules, editing module inline assembly, and\n  printing, file-writing, or bitcode-writing its IR;\n- [`Function`], [`Parameter`], and [`BasicBlock`] for declaring or defining\n  functions, verifying functions, inspecting parameters, setting function\n  properties, and creating, inserting, moving, deleting, and querying basic\n  blocks;\n- [`MemoryBuffer`] and [`write_file_atomic`] for owned byte buffers and\n  atomic file output;\n- [`IntValue`], [`FloatValue`], [`PointerValue`], [`StructValue`],\n  [`ArrayValue`], [`VectorValue`], [`FunctionValue`], [`InstructionValue`],\n  and [`Value`] for typed and generic module-owned value handles, plus\n  instruction inspection, PHI editing, RAUW, erasure, and tail-call\n  utilities;\n- [`GlobalVariable`], [`GlobalAlias`], [`GlobalIFunc`], and [`Comdat`] for\n  module globals, aliases, IFuncs, and comdats;\n- [`Linkage`], [`Visibility`], [`DLLStorageClass`], [`UnnamedAddr`],\n  [`CallingConv`], [`ThreadLocalMode`], [`ComdatSelectionKind`],\n  [`IntPredicate`], [`RealPredicate`], [`AtomicOrdering`],\n  [`AtomicRMWBinOp`], [`TailCallKind`], [`CodeGenOptimizationLevel`],\n  [`RelocationMode`], [`CodeModel`], [`GlobalISelAbortMode`], and\n  [`CodeGenFileType`] for global-value, function, comparison, atomic,\n  tail-call, and codegen enums;\n- [`ConstantValue`], [`ValueKind`], [`Opcode`], [`GEPNoWrapFlags`], and\n  [`RealConstant`] for scalar, string, aggregate, data-array, vector,\n  pointer-auth, size, and constant-expression constructors, queries, and\n  printing;\n- [`InlineAsmValue`], [`InlineAsmDialect`], and [`BlockAddressValue`] for\n  inline assembly and block addresses;\n- [`Metadata`], [`MetadataValue`], [`MetadataKind`], [`NamedMetadata`],\n  and [`ModuleFlag`] for metadata strings, nodes, tuples, metadata-as-value\n  handles, named metadata, module flags, and metadata attachments;\n- [`ModuleFlagBehavior`] for module flag linking behaviors;\n- [`DIBuilder`] for LLVM debug-information construction, [`DIFile`],\n  [`DICompileUnit`], [`DISubprogram`], lexical scopes, namespaces, modules,\n  imported entities, variables, expressions, locations, and subprogram\n  attachment, with [`DWARFSourceLanguage`], [`DWARFEmissionKind`],\n  [`ChecksumKind`], [`TypeEncoding`], [`DebugFlag`], and [`DebugFlags`]\n  for compile-unit, checksum, type-encoding, and debug-flag values;\n- [`Attribute`], [`AttributeKind`], [`AttributeLocation`], and\n  [`EnumAttribute`] for context-owned enum and string attributes, the enum\n  attribute catalog, and function, parameter, return, and call-site CRUD;\n- [`Builder`] for constants, integer and floating-point arithmetic with\n  flags, comparisons, casts, memory and atomic operations, GEP, memory\n  intrinsics, aggregate and vector operations, direct/indirect calls,\n  terminators, attributes, and insertion-point control; [`LoadOptions`],\n  [`StoreOptions`], and [`AtomicCmpXchgOptions`] carry validated operation\n  options.\n\nThe package exposes the modules `error`, `support`, `targets`,\n`target_machine`, `passes`, `jit`, `context`, `types`, `modules`,\n`functions`, `blocks`, `values`, `attributes`, `builder`, `metadata`,\n`debug`, `enums`, `globals`, and `io`, and re-exports their principal items\nhere."
     },
     {
       "path": "support",
@@ -5516,6 +5522,21 @@
           "docs": "A file read or write failed."
         },
         {
+          "name": "JitDuplicateSymbol",
+          "fields": [],
+          "docs": "A JIT module defined a symbol that is already defined in the engine."
+        },
+        {
+          "name": "JitFailed",
+          "fields": [],
+          "docs": "JIT engine creation, module addition, or execution setup failed."
+        },
+        {
+          "name": "JitLookupFailed",
+          "fields": [],
+          "docs": "A JIT symbol could not be resolved."
+        },
+        {
           "name": "LinkFailed",
           "fields": [],
           "docs": "Linking a source module into a destination module failed."
@@ -6007,6 +6028,176 @@
       "visibility": "public",
       "signature": "func write_file_atomic(path: *str, bytes: *[u8]) -> Result<(), Error>",
       "docs": "Writes `bytes` to `path` atomically.\n\nA non-empty `path` without interior NUL bytes is required; an empty path\nreturns `ErrorKind::InvalidArgument` and an interior NUL returns\n`ErrorKind::NulInString`. Parent directories are not created implicitly.\n\nThe write uses a uniquely named sibling temporary file opened with\nexclusive creation, writes every byte, syncs the file, closes it, and\nrenames it over `path`. On any failure the temporary file is removed and\nthe previous destination stays unchanged. Every OS failure returns\n`ErrorKind::IoFailed` with the operation, path, and OS message."
+    },
+    {
+      "name": "Jit",
+      "kind": "struct",
+      "module": "jit",
+      "visibility": "public",
+      "docs": "An owned LLJIT execution engine.\n\nThe engine owns every module, context, and generated code allocation\ntransferred into it. Dropping the engine disposes all of them in LLVM's\nrequired order. [`JitSymbol`] values borrow the engine, so the compiler\nprevents a symbol from outliving its engine.\n\nThe engine is single-threaded like the rest of sllvm: use one thread at a\ntime and do not call into a [`JitSymbol`] after its engine is dropped.",
+      "layout": {
+        "size": 32,
+        "align": 8
+      },
+      "implementations": [
+        {
+          "methods": [
+            "add_ir",
+            "add_bitcode",
+            "add_module",
+            "add_object"
+          ]
+        },
+        {
+          "methods": [
+            "lookup"
+          ]
+        },
+        {
+          "methods": [
+            "new_host",
+            "new",
+            "triple",
+            "data_layout",
+            "global_prefix",
+            "mangled_name",
+            "enable_debug_support"
+          ]
+        },
+        {
+          "trait": "Drop",
+          "methods": [
+            "drop"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "JitSignature",
+      "kind": "enum",
+      "module": "jit",
+      "visibility": "public",
+      "variants": [
+        {
+          "name": "F64",
+          "fields": [],
+          "docs": "`double ()`: no parameters, double-precision result."
+        },
+        {
+          "name": "F64FromF64",
+          "fields": [],
+          "docs": "`double (double)`: one double-precision parameter and result."
+        },
+        {
+          "name": "F64FromF64F64",
+          "fields": [],
+          "docs": "`double (double, double)`: two double-precision parameters and result."
+        },
+        {
+          "name": "I32",
+          "fields": [],
+          "docs": "`int32_t ()`: no parameters, 32-bit integer result."
+        },
+        {
+          "name": "I32FromI32",
+          "fields": [],
+          "docs": "`int32_t (int32_t)`: one 32-bit integer parameter and result."
+        },
+        {
+          "name": "I32FromI32I32",
+          "fields": [],
+          "docs": "`int32_t (int32_t, int32_t)`: two 32-bit integer parameters and result."
+        },
+        {
+          "name": "I64",
+          "fields": [],
+          "docs": "`int64_t ()`: no parameters, 64-bit integer result."
+        },
+        {
+          "name": "I64FromI64",
+          "fields": [],
+          "docs": "`int64_t (int64_t)`: one 64-bit integer parameter and result."
+        },
+        {
+          "name": "I64FromI64I64",
+          "fields": [],
+          "docs": "`int64_t (int64_t, int64_t)`: two 64-bit integer parameters and result."
+        },
+        {
+          "name": "Unsupported",
+          "fields": [],
+          "docs": "A signature not directly callable through the typed helpers."
+        },
+        {
+          "name": "Void",
+          "fields": [],
+          "docs": "`void ()`: no parameters and no return value."
+        }
+      ],
+      "docs": "A C ABI function signature recognized by the JIT typed call helpers.\n\nThe numeric LLVM types are the C ABI types `int32_t`, `int64_t`, and\n`double`. `Unsupported` covers every other shape, including variadic\nfunctions and non-default calling conventions.",
+      "layout": {
+        "size": 1,
+        "align": 1
+      },
+      "implementations": [
+        {
+          "methods": [
+            "name",
+            "display_name",
+            "is_supported"
+          ]
+        },
+        {
+          "trait": "Clone",
+          "methods": [
+            "clone"
+          ]
+        },
+        {
+          "trait": "Copy",
+          "methods": []
+        },
+        {
+          "trait": "Eq",
+          "methods": []
+        },
+        {
+          "trait": "PartialEq",
+          "methods": [
+            "eq"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "JitSymbol",
+      "kind": "struct",
+      "module": "jit",
+      "visibility": "public",
+      "docs": "A resolved symbol borrowed from a [`Jit`] engine.\n\nThe symbol carries an executable address, the name used to resolve it, and\nthe function signature recorded when its defining module was added. Typed\n`call_*` methods verify that recorded signature before invoking the entry\nthrough the matching C ABI. A symbol cannot outlive its engine.",
+      "layout": {
+        "size": 48,
+        "align": 8
+      },
+      "implementations": [
+        {
+          "methods": [
+            "name",
+            "signature",
+            "jit",
+            "call_void",
+            "call_i32",
+            "call_i32_with",
+            "call_i32_with_two",
+            "call_i64",
+            "call_i64_with",
+            "call_i64_with_two",
+            "call_f64",
+            "call_f64_with",
+            "call_f64_with_two"
+          ]
+        }
+      ]
     },
     {
       "name": "Metadata",
@@ -11027,6 +11218,21 @@
           "docs": "A file read or write failed."
         },
         {
+          "name": "JitDuplicateSymbol",
+          "fields": [],
+          "docs": "A JIT module defined a symbol that is already defined in the engine."
+        },
+        {
+          "name": "JitFailed",
+          "fields": [],
+          "docs": "JIT engine creation, module addition, or execution setup failed."
+        },
+        {
+          "name": "JitLookupFailed",
+          "fields": [],
+          "docs": "A JIT symbol could not be resolved."
+        },
+        {
           "name": "LinkFailed",
           "fields": [],
           "docs": "Linking a source module into a destination module failed."
@@ -11977,6 +12183,179 @@
         {
           "trait": "Copy",
           "methods": []
+        }
+      ]
+    },
+    {
+      "name": "Jit",
+      "kind": "struct",
+      "module": "root",
+      "canonical": "jit::Jit",
+      "visibility": "public",
+      "docs": "An owned LLJIT execution engine.\n\nThe engine owns every module, context, and generated code allocation\ntransferred into it. Dropping the engine disposes all of them in LLVM's\nrequired order. [`JitSymbol`] values borrow the engine, so the compiler\nprevents a symbol from outliving its engine.\n\nThe engine is single-threaded like the rest of sllvm: use one thread at a\ntime and do not call into a [`JitSymbol`] after its engine is dropped.",
+      "layout": {
+        "size": 32,
+        "align": 8
+      },
+      "implementations": [
+        {
+          "methods": [
+            "add_ir",
+            "add_bitcode",
+            "add_module",
+            "add_object"
+          ]
+        },
+        {
+          "methods": [
+            "lookup"
+          ]
+        },
+        {
+          "methods": [
+            "new_host",
+            "new",
+            "triple",
+            "data_layout",
+            "global_prefix",
+            "mangled_name",
+            "enable_debug_support"
+          ]
+        },
+        {
+          "trait": "Drop",
+          "methods": [
+            "drop"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "JitSignature",
+      "kind": "enum",
+      "module": "root",
+      "canonical": "jit::JitSignature",
+      "visibility": "public",
+      "variants": [
+        {
+          "name": "F64",
+          "fields": [],
+          "docs": "`double ()`: no parameters, double-precision result."
+        },
+        {
+          "name": "F64FromF64",
+          "fields": [],
+          "docs": "`double (double)`: one double-precision parameter and result."
+        },
+        {
+          "name": "F64FromF64F64",
+          "fields": [],
+          "docs": "`double (double, double)`: two double-precision parameters and result."
+        },
+        {
+          "name": "I32",
+          "fields": [],
+          "docs": "`int32_t ()`: no parameters, 32-bit integer result."
+        },
+        {
+          "name": "I32FromI32",
+          "fields": [],
+          "docs": "`int32_t (int32_t)`: one 32-bit integer parameter and result."
+        },
+        {
+          "name": "I32FromI32I32",
+          "fields": [],
+          "docs": "`int32_t (int32_t, int32_t)`: two 32-bit integer parameters and result."
+        },
+        {
+          "name": "I64",
+          "fields": [],
+          "docs": "`int64_t ()`: no parameters, 64-bit integer result."
+        },
+        {
+          "name": "I64FromI64",
+          "fields": [],
+          "docs": "`int64_t (int64_t)`: one 64-bit integer parameter and result."
+        },
+        {
+          "name": "I64FromI64I64",
+          "fields": [],
+          "docs": "`int64_t (int64_t, int64_t)`: two 64-bit integer parameters and result."
+        },
+        {
+          "name": "Unsupported",
+          "fields": [],
+          "docs": "A signature not directly callable through the typed helpers."
+        },
+        {
+          "name": "Void",
+          "fields": [],
+          "docs": "`void ()`: no parameters and no return value."
+        }
+      ],
+      "docs": "A C ABI function signature recognized by the JIT typed call helpers.\n\nThe numeric LLVM types are the C ABI types `int32_t`, `int64_t`, and\n`double`. `Unsupported` covers every other shape, including variadic\nfunctions and non-default calling conventions.",
+      "layout": {
+        "size": 1,
+        "align": 1
+      },
+      "implementations": [
+        {
+          "methods": [
+            "name",
+            "display_name",
+            "is_supported"
+          ]
+        },
+        {
+          "trait": "Clone",
+          "methods": [
+            "clone"
+          ]
+        },
+        {
+          "trait": "Copy",
+          "methods": []
+        },
+        {
+          "trait": "Eq",
+          "methods": []
+        },
+        {
+          "trait": "PartialEq",
+          "methods": [
+            "eq"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "JitSymbol",
+      "kind": "struct",
+      "module": "root",
+      "canonical": "jit::JitSymbol",
+      "visibility": "public",
+      "docs": "A resolved symbol borrowed from a [`Jit`] engine.\n\nThe symbol carries an executable address, the name used to resolve it, and\nthe function signature recorded when its defining module was added. Typed\n`call_*` methods verify that recorded signature before invoking the entry\nthrough the matching C ABI. A symbol cannot outlive its engine.",
+      "layout": {
+        "size": 48,
+        "align": 8
+      },
+      "implementations": [
+        {
+          "methods": [
+            "name",
+            "signature",
+            "jit",
+            "call_void",
+            "call_i32",
+            "call_i32_with",
+            "call_i32_with_two",
+            "call_i64",
+            "call_i64_with",
+            "call_i64_with_two",
+            "call_f64",
+            "call_f64_with",
+            "call_f64_with_two"
+          ]
         }
       ]
     },

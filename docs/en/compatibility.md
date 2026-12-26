@@ -13,7 +13,9 @@ which selects the LLVM 23.1 declarations. At runtime:
   that the host backend is present before target-machine work starts.
 
 The library links against the host shared `libLLVM` and reads `llvm-c` headers
-at build/audit time; it does not bundle LLVM or generate native code itself.
+at build/audit time; it does not bundle LLVM. Native code generation is
+available through target-machine emission and, in the `jit` module, through
+LLVM's in-process ORC/LLJIT execution engine from the same LLVM 23.1 library.
 
 ## Toolchain and platform
 
@@ -22,6 +24,10 @@ at build/audit time; it does not bundle LLVM or generate native code itself.
 - LLVM 23.1 C API headers and shared `libLLVM` installed on the host.
 - POSIX file and atomic-rename semantics for `write_file_atomic` and atomic
   target output.
+- The JIT uses the host process's executable memory support (tested on Linux
+  x86_64 with the host LLVM target) and requires a target registered in LLVM;
+  cross-target JIT execution depends on the host backend supporting in-process
+  code for that target.
 - The public API is single-thread-confined and has no mutable global state.
 - The FFI audit task needs Python 3, `clang`, `nm`, and `llvm-config` (or
   discoverable `llvm-c` headers and `libLLVM`).
@@ -33,10 +39,10 @@ at build/audit time; it does not bundle LLVM or generate native code itself.
 The supported surface is the public API snapshot in
 [`api/sllvm-api.json`](../api/sllvm-api.json). It includes the root facade and
 the public modules `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
-`sllvm::target_machine`, `sllvm::passes`, `sllvm::context`, `sllvm::types`,
-`sllvm::modules`, `sllvm::functions`, `sllvm::blocks`, `sllvm::values`,
-`sllvm::builder`, `sllvm::metadata`, `sllvm::debug`, `sllvm::enums`,
-`sllvm::globals`, `sllvm::attributes`, and `sllvm::io`.
+`sllvm::target_machine`, `sllvm::passes`, `sllvm::jit`, `sllvm::context`,
+`sllvm::types`, `sllvm::modules`, `sllvm::functions`, `sllvm::blocks`,
+`sllvm::values`, `sllvm::builder`, `sllvm::metadata`, `sllvm::debug`,
+`sllvm::enums`, `sllvm::globals`, `sllvm::attributes`, and `sllvm::io`.
 
 The snapshot is generated with:
 
@@ -58,7 +64,11 @@ items. Behavior covered by the snapshot includes:
   assembly, block addresses, module input/output, cloning, and linking;
 - LLVM 23 behavior for `PassPipelinePreset::Os` and `Oz` (`optsize`/`minsize`
   attributes), module configuration rollback, and post-pass/post-emission
-  handle invalidation.
+  handle invalidation;
+- owned LLJIT engines on the host or an existing `TargetMachine`, verified
+  IR/bitcode/module/object handoff, duplicate-symbol detection, main-JITDylib
+  lookup, recorded `JitSignature` checks for 10 scalar C ABI shapes, optional
+  JIT debug support, and typed JIT error kinds.
 
 ## Compatibility policy
 
@@ -68,8 +78,13 @@ items. Behavior covered by the snapshot includes:
 - Behavior that depends on LLVM internals is documented at the public boundary:
   unsupported LLVM versions fail through `require_supported_version()` or the
   typed compatibility error of target-machine operations.
-- JIT execution is not part of this release. `Target::has_jit()` reports
-  backend capability, but no JIT API is exposed yet.
+- JIT execution uses LLVM's experimental Orc/LLJIT C API from LLVM 23.1. The
+  supported surface is the safe `sllvm::jit` module: owned `Jit`, verified
+  input handoff, typed lookups for scalar C signatures, and object linking.
+  Object-defined symbols intentionally have no typed signature and resolve as
+  `JitSignature::Unsupported`; raw executable addresses and arbitrary C
+  function-pointer calls are outside the safe API. `Target::has_jit()` still
+  reports backend capability independently of this module.
 
 ## CI tasks
 
@@ -100,7 +115,8 @@ $ seal test --release --offline --color=never -j 1 examples_acceptance
 ```
 
 Valgrind Memcheck is part of the release verification, not of the `ci` task.
-The tested binaries are `seal/target/release/hardening` and
+The tested binaries are `seal/target/release/hardening`,
+`seal/target/release/jit`, `seal/target/release/unit`, and
 `seal/target/release/examples_acceptance`; run each test with
 `--run <test-name>` under `valgrind --leak-check=full` as recorded in
 [safety.md](safety.md).

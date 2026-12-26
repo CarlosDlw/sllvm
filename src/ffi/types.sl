@@ -380,6 +380,14 @@ internal func type_is_void(ty: LLVMTypeRef) -> bool {
   type_kind(ty) == KIND_VOID
 }
 
+/// Reports whether `ty` is the double-precision floating-point type.
+internal func type_is_double(ty: LLVMTypeRef) -> bool {
+  if ty.is_null() {
+    return false;
+  }
+  type_kind(ty) == KIND_DOUBLE
+}
+
 /// Reports whether `ty` is the `i1` integer type.
 internal func type_is_i1(ty: LLVMTypeRef) -> bool {
   if ty.is_null() || type_kind(ty) != KIND_INTEGER {

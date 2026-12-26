@@ -1,0 +1,12 @@
+[project]
+name = "jit-repl"
+language = "0.1"
+
+[package]
+name = "jit-repl"
+version = "0.1.0"
+edition = "2026"
+description = "REPL-style LLJIT expression evaluator sample for sllvm"
+
+[dependencies]
+sllvm = { path = "../.." }

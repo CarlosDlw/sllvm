@@ -182,6 +182,16 @@ impl RawMemoryBuffer {
     Result::Ok(output)
   }
 
+  /// Transfers ownership of the raw buffer and clears the wrapper.
+  ///
+  /// The caller receives the live handle and owns its disposal. A null handle
+  /// is returned after a previous transfer without disposing.
+  internal func take_raw(self: *mut RawMemoryBuffer) -> LLVMMemoryBufferRef {
+    let raw = (*self).raw;
+    (*self).raw = 0usize as LLVMMemoryBufferRef;
+    raw
+  }
+
   /// Disposes the owned LLVM buffer exactly once and clears the handle.
   internal func dispose(self: *mut RawMemoryBuffer) {
     if !(*self).raw.is_null() {

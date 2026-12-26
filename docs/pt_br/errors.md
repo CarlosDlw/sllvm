@@ -26,6 +26,9 @@ um `Result::Err` ou outro dono.
 | `PassPipelineFailed` | Um pipeline de passes não pôde ser interpretado ou executado. | String de pipeline inválida, erro do pass manager, falha de verificação pós-passe. |
 | `UnsupportedVersion` | O LLVM carregado não é compatível com este build. | `require_supported_version()` em `libLLVM` não suportado. |
 | `LlvmMessage` | Uma operação do LLVM reportou uma mensagem de erro. | Falha genérica da API C do LLVM sem tipo mais específico. |
+| `JitFailed` | Uma operação de engine ou JIT do LLVM falhou. | Criação do LLJIT, transferência de módulo thread-safe, link de objeto, suporte de debug ou outra falha JIT do LLVM. |
+| `JitLookupFailed` | Um símbolo JIT não pôde ser resolvido. | Símbolo ausente no JITDylib principal ou endereço executável resolvido nulo. |
+| `JitDuplicateSymbol` | Uma definição JIT duplicou um símbolo existente. | Adicionar módulo, IR, bitcode ou objeto que define um símbolo já definido. |
 | `AllocationFailed` | Uma alocação Seal não pôde ser concluída. | Falta de memória ou falha de alocação. |
 
 Os nomes de desenvolvedor coincidem com os nomes das variantes;
@@ -56,6 +59,13 @@ observadas com frequência incluem:
 - Pipelines de passes: `PassPipelineFailed` com o diagnóstico de parsing ou
   execução.
 - Link: `LinkFailed` com o diagnóstico do conflito.
+- Validação JIT: `symbol name must not be empty` e
+  `bitcode buffer must not be empty` com `InvalidArgument`; definições
+  duplicadas informam `symbol '<name>' is already defined in this JIT` com
+  `JitDuplicateSymbol`; divergências de chamada tipada informam
+  `symbol '<name>' has JIT signature <actual>, but <helper> requires <expected>`
+  ou a forma de assinatura não suportada com `InvalidArgument`; busca não
+  resolvida informa o diagnóstico copiado do LLVM com `JitLookupFailed`.
 
 Acessores infalíveis de `Function` podem entrar em pânico com
 `function is no longer valid` quando chamados em um handle obsoleto; veja
@@ -80,6 +90,10 @@ entrada ou reconstruir o estado obsoleto e repetir a operação:
 6. Em falha de escrita atômica ou emissão, corrija o destino ou a
    compatibilidade do target e tente novamente; o caminho atômico não deixa
    arquivo parcial.
+7. Em falhas JIT, corrija a entrada de IR, bitcode ou objeto inválida antes de
+   adicioná-la de novo; um símbolo duplicado deixa o engine inalterado, e uma
+   busca não resolvida ou divergência de assinatura pode ser repetida depois de
+   adicionar a entrada ausente ou chamar o helper tipado correspondente.
 
 O pacote testado `examples/error-handling` implementa esse padrão de ponta a
 ponta. Ele dispara `NulInString`, `WrongOwner`, `VerifyFailed`, um erro de

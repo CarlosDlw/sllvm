@@ -37,6 +37,10 @@ checks across functions, parameters, function values, comdats, named metadata,
 block addresses, blocks, and instructions, stress and edge tests, six tested
 example packages, a committed API snapshot, reproducible CI tasks, Valgrind
 checks, and complete mirrored English and Brazilian Portuguese documentation.
+Phase 9 adds safe LLJIT execution in the `jit` module: an owned `Jit` engine,
+verified IR, bitcode, module, and object handoff, duplicate-symbol detection,
+symbol lookup, typed C ABI call helpers with recorded signature checks,
+JIT-specific error kinds, and the REPL-style `jit-repl` example.
 sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
@@ -70,6 +74,12 @@ sllvm currently provides:
   presets, validated module and function pipelines, LLVM 23 size-preset
   attributes, typed pipeline errors, and stale-handle invalidation after every
   pass run;
+- `Jit`, `JitSymbol`, and `JitSignature` for owned LLJIT execution, host or
+  target-machine creation, verified `add_ir`/`add_bitcode`/`add_module`/
+  `add_object` handoff, duplicate-definition rejection, main-JITDylib lookup,
+  borrowed symbols, signature-checked typed `call_*` helpers for `void`,
+  `i32`, `i64`, and `f64` scalar C signatures, target and mangling queries,
+  optional GDB JIT debug support, and deterministic drop cleanup;
 - `Context`, `ContextOptions`, `Diagnostic`, and `DiagnosticSeverity` for LLVM
   context ownership, discard-value-names control, and opt-in diagnostic
   capture;
@@ -156,13 +166,12 @@ sllvm currently provides:
   declarations.
 
 Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
-`sllvm::target_machine`, `sllvm::passes`, `sllvm::context`, `sllvm::types`,
-`sllvm::modules`, `sllvm::functions`, `sllvm::blocks`, `sllvm::values`,
-`sllvm::builder`, `sllvm::metadata`, `sllvm::debug`, `sllvm::enums`,
-`sllvm::globals`, `sllvm::attributes`, and `sllvm::io`. The internal `ffi`
-layer is not exposed. The JIT API is not implemented yet;
-[architecture.md](architecture.md) explains the layer and safety model they
-build on.
+`sllvm::target_machine`, `sllvm::passes`, `sllvm::jit`, `sllvm::context`,
+`sllvm::types`, `sllvm::modules`, `sllvm::functions`, `sllvm::blocks`,
+`sllvm::values`, `sllvm::builder`, `sllvm::metadata`, `sllvm::debug`,
+`sllvm::enums`, `sllvm::globals`, `sllvm::attributes`, and `sllvm::io`. The
+internal `ffi` layer is not exposed. [architecture.md](architecture.md) explains
+the layer and safety model they build on.
 
 ## Requirements
 
@@ -188,7 +197,7 @@ $ seal task ffi_audit
 | Path | Contents |
 |------|----------|
 | `seal.toml` | Package manifest, features, package API exposure, workspace members, and CI task definitions. |
-| `examples/` | Six standalone example packages (`minimal-ir`, `kaleidoscope`, `debug-info`, `target-layout`, `pass-pipeline`, `error-handling`), tested by `tests/examples_acceptance.sl`. |
+| `examples/` | Seven standalone example packages (`minimal-ir`, `kaleidoscope`, `debug-info`, `target-layout`, `pass-pipeline`, `error-handling`, `jit-repl`), tested by `tests/examples_acceptance.sl`. |
 | `tools/ffi_audit.py` | FFI audit against LLVM 23.1 headers and libLLVM symbols. |
 | `api/sllvm-api.json` | Reviewed public API snapshot. |
 | `src/lib.sl` | Package root and public facade. |
@@ -197,6 +206,7 @@ $ seal task ffi_audit
 | `src/targets.sl` | Target registry initialization and native host validation; `src/targets/registry.sl` adds `Target` enumeration, lookup, and queries; `src/targets/triple.sl` adds host triple, normalization, and host CPU helpers; `src/targets/data_layout.sl` adds owned `TargetData` and layout queries. |
 | `src/target_machine.sl` | Module documentation; `src/target_machine/options.sl` adds owned `TargetMachineOptions` and setters; `src/target_machine/machine.sl` adds `TargetMachine` creation, getters, data layout, module configuration, toggles, and `Drop`; `src/target_machine/emission.sl` adds compatibility and verification gates plus object/assembly emission to memory buffers and atomic files. |
 | `src/passes.sl` | Module documentation; `src/passes/preset.sl` adds `PassPipelinePreset`; `src/passes/options.sl` adds owned `PassBuilderOptions` and validated setters; `src/passes/run.sl` adds pipeline validation, LLVM 23 size-attribute handling, module and function runners, post-run verification, and handle invalidation. |
+| `src/jit.sl` | Module documentation; `src/jit/engine.sl` adds owned `Jit`, host and target-machine creation, target/layout/prefix/mangling getters, debug support, and `Drop`; `src/jit/modules.sl` adds `add_ir`, `add_bitcode`, `add_module`, `add_object`, definition collection, and duplicate rejection; `src/jit/symbol.sl` adds `Jit::lookup`, borrowed `JitSymbol`, and typed `call_*` helpers; `src/jit/signature.sl` adds `JitSignature` and function classification. |
 | `src/context.sl` | `Context` ownership, options, and diagnostic capture. |
 | `src/types.sl` | `Type` borrowed handles; `src/types/scalars.sl`, `src/types/special.sl`, and `src/types/compound.sl` hold the `Context` constructors; `src/types/structs.sl` holds named lookup, struct queries, and body updates; `src/types/target_ext.sl` holds target-extension construction and queries; `src/types/kind.sl` holds `TypeKind`; `src/types/queries.sl` holds classification and structure queries. |
 | `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing; `src/modules/io.sl` adds IR/bitcode output, `src/modules/input.sl` adds IR/bitcode parsing, `src/modules/composition.sl` adds cloning and linking, and `src/modules/inline_asm.sl` adds module inline assembly. |
@@ -210,7 +220,7 @@ $ seal task ffi_audit
 | `src/metadata.sl` | `Metadata` and `MetadataValue` handles, strings, nodes, and ownership checks; `src/metadata/` adds `MetadataKind`, metadata queries, `NamedMetadata`, module flags, and metadata attachments. |
 | `src/debug.sl` | Debug handles and `DIBuilder`; `src/debug/text.sl` parses LLVM metadata text; `src/debug/scopes.sl`, `types.sl`, `derived.sl`, `composite.sl`, `type_array.sl`, `enumerator.sl`, `subrange.sl`, `subrange_type.sl`, `string_type.sl`, `type_builder.sl`, `module_debug.sl`, `variables.sl`, `locations.sl`, `attachments.sl`, and `builder.sl` add scopes, the complete debug type surface, module debug state, variables, expressions, locations, debug records, and subprogram attachment. |
 | `src/builder.sl` | Owning `Builder` positions, epoch-validated positions, and lifecycle; `src/builder/instructions.sl` adds constants, calls, and basic terminators; `src/builder/arithmetic.sl` and `integer_flags.sl` add integer arithmetic and flags; `bitwise.sl`, `floating.sl`, `comparisons.sl`, `casts.sl`, `casts_pointer.sl`, and `terminators.sl` add bitwise, floating-point, comparison, cast, and extended terminator builders; `memory.sl`, `memory_options.sl`, `gep.sl`, `atomic.sl`, `intrinsics.sl`, `aggregate.sl`, `calls.sl`, and `operand_checks.sl` add memory, GEP, atomic, intrinsic, aggregate/vector, and value-based call builders; `flags.sl` adds flag value types. |
-| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/global/enum/block/value/builder/target-machine/emission/pass-builder wrappers, epochs, and FFI unit tests. |
+| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/global/enum/block/value/builder/target-machine/emission/pass-builder/JIT wrappers, epochs, and FFI unit tests. |
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
 | `tests/targets.sl` | Consumer integration tests for target initialization, registry enumeration and lookup, host resolution, availability flags, triple normalization, host CPU queries, and typed lookup errors. |
 | `tests/target_data.sl` | Consumer integration tests for owned `TargetData` creation, layout round trips, scalar and aggregate queries, struct offsets, address spaces and intptr types, byte order, module snapshots, validation errors, and repeated create/drop. |
@@ -221,6 +231,7 @@ $ seal task ffi_audit
 | `tests/debug_object_emission.sl` | Consumer integration tests that emit a host object from a complete `DIBuilder` debug module and parse the ELF section-name table for `.debug_info`, `.debug_abbrev`, and `.debug_line`. |
 | `tests/passes.sl` | Consumer integration tests for preset and options validation, pipeline folding and DCE, loop vectorization, LLVM 23 `Os`/`Oz` attributes, invalid-pipeline errors preserving the module and gating stale handles, function pipelines, and AA pipeline lifetime across repeated runs. |
 | `tests/pass_pipeline_e2e.sl` | Consumer end-to-end test that optimizes a loop module with every preset, emits an object, links and runs it through the host compiler driver, and checks exit status 55. |
+| `tests/jit.sl` | Consumer integration tests for Seal-built module handoff, every typed JIT signature, signature mismatches, duplicate and unresolved symbols, invalid IR and bitcode, object linking from IR, debug support, and repeated lifecycle cleanup. |
 | `tests/hardening.sl` | Release hardening tests: owner-lifecycle stress loops, empty modules and repeated verification, huge widths and zero lengths, long Unicode names, retargeting and malformed buffers, and stale-handle families with typed errors. |
 | `tests/examples_acceptance.sl` | Acceptance tests that run every standalone example package in release mode through `seal run -p <package>` and check exit status and stdout markers. |
 | `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
@@ -287,6 +298,9 @@ behavior, and toolchain notes. [passes.md](passes.md) documents
 `PassBuilderOptions`, `PassPipelinePreset`, module and function pipeline
 runners, LLVM 23 `Os`/`Oz` handling, pipeline validation, stale handles, error
 messages, and an end-to-end optimize-emit-link-run example.
+[jit.md](jit.md) documents owned LLJIT lifecycle, verified IR/bitcode/module/
+object handoff, duplicate and lookup errors, typed C signature helpers,
+object-symbol restrictions, safety rules, and the REPL example.
 [functions.md](functions.md) documents
 function declarations, parameters, properties, and naming. [blocks.md](blocks.md)
 documents basic blocks, editing, queries, deletion epochs, and

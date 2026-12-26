@@ -1,6 +1,6 @@
 # Exemplos
 
-Seis pacotes de exemplo independentes ficam em `examples/`. Cada um tem seu
+Sete pacotes de exemplo independentes ficam em `examples/`. Cada um tem seu
 próprio `seal.toml` e `src/main.sl`, depende da raiz do repositório por path e
 é testado em modo release por `tests/examples_acceptance.sl`. Execute qualquer
 exemplo a partir da raiz do repositório com seleção de pacote do workspace:
@@ -12,9 +12,11 @@ $ seal run -p debug-info --release --offline --color=never
 $ seal run -p target-layout --release --offline --color=never
 $ seal run -p pass-pipeline --release --offline --color=never
 $ seal run -p error-handling --release --offline --color=never
+$ seal run -p jit-repl --release --offline --color=never
+$ seal run -p jit-repl --release --offline --color=never -- "7 * 6" "100 - 58"
 ```
 
-Os seis comandos, ou `seal task examples`, devem sair com status 0. O manifesto
+Os sete comandos, ou `seal task examples`, devem sair com status 0. O manifesto
 raiz lista os exemplos como membros do workspace (`members = ["examples/*"]`),
 portanto `-p <package>` resolve a partir da raiz do repositório. Executar
 `seal run --project examples/<name>` diretamente é rejeitado pelo Seal porque a
@@ -30,6 +32,7 @@ dependência de path até a raiz do repositório sai daquela raiz de projeto.
 | `target-layout` | [`examples/target-layout/src/main.sl`](../../examples/target-layout/src/main.sl) | Inicialização de targets, enumeração do registro, consultas de target/triple/CPU/features do host, consultas de layout `TargetData` e tipos `ByteOrder`/intptr. | `target-layout: default intptr type is i64` |
 | `pass-pipeline` | [`examples/pass-pipeline/src/main.sl`](../../examples/pass-pipeline/src/main.sl) | Construção de módulo, captura de IR antes da otimização, execução de O2 por uma `TargetMachine` com `PassBuilderOptions` e impressão de IR verificado depois. | `pass-pipeline: O2 kept a valid fold_me function` |
 | `error-handling` | [`examples/error-handling/src/main.sl`](../../examples/error-handling/src/main.sl) | Recuperação tipada de falhas: `NulInString`, `WrongOwner`, `VerifyFailed`, global obsoleto (`InvalidArgument`) e `EmitFailed`, com correções e verificação final. | `error-handling: recovered module still verifies` |
+| `jit-repl` | [`examples/jit-repl/src/main.sl`](../../examples/jit-repl/src/main.sl) | Avaliação estilo REPL de expressões inteiras: interpreta `+`, `-`, `*` e parênteses, gera uma função LLVM por expressão em um único `Jit` com dono, busca o símbolo e executa pelo helper tipado `call_i32`. | `jit-repl: executed 3 expression(s) with LLJIT` |
 
 ## `minimal-ir`
 
@@ -77,6 +80,17 @@ operando de outro dono, falha de verificação, global obsoleto após remoção 
 falha de emissão, corrige cada condição e verifica o módulo final. Usa helpers
 com `&Error` para inspecionar o erro sem movê-lo. Veja [errors.md](errors.md)
 para a tabela de tipos e as regras de recuperação.
+
+## `jit-repl`
+
+Interpreta cada argumento como expressão inteira com `+`, `-`, `*`,
+literais inteiros sem unário e parênteses, constrói uma função LLVM nova por
+expressão, adiciona ao mesmo engine `Jit` com dono, busca o símbolo gerado e o
+chama com `call_i32`. Sem argumentos, avalia três expressões padrão
+(`20 + 22`, `6 * 7`, `(10 - 4) * 7`) e imprime um resultado por linha seguido
+de `jit-repl: executed 3 expression(s) with LLJIT`. Expressões inválidas falham
+com erro tipado e status de saída 1. Veja [jit.md](jit.md) para o guia JIT e
+[cookbook.md](cookbook.md#avaliar-expressoes-com-lljit) para a receita.
 
 ## Executar a suíte de aceitação
 

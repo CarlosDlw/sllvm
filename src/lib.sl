@@ -25,6 +25,9 @@
 //!   [`run_passes_on_function`] for New Pass Manager options, standard
 //!   optimization presets, validated module and function pipelines, and
 //!   conservative handle-epoch invalidation after every pass run;
+//! - [`Jit`], [`JitSymbol`], and [`JitSignature`] for owned LLJIT execution,
+//!   verified module handoff, symbol lookup, signature-checked typed entry
+//!   calls, object linking, and deterministic engine disposal;
 //! - [`Context`], [`ContextOptions`], [`Diagnostic`], and
 //!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;
 //! - [`Type`], [`TypeKind`], and context type constructors for integers,
@@ -85,9 +88,10 @@
 //!   options.
 //!
 //! The package exposes the modules `error`, `support`, `targets`,
-//! `target_machine`, `passes`, `context`, `types`, `modules`, `functions`,
-//! `blocks`, `values`, `attributes`, `builder`, `metadata`, `debug`, `enums`,
-//! `globals`, and `io`, and re-exports their principal items here.
+//! `target_machine`, `passes`, `jit`, `context`, `types`, `modules`,
+//! `functions`, `blocks`, `values`, `attributes`, `builder`, `metadata`,
+//! `debug`, `enums`, `globals`, and `io`, and re-exports their principal items
+//! here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -204,6 +208,9 @@ public use passes::PassBuilderOptions;
 public use passes::PassPipelinePreset;
 public use passes::run_passes;
 public use passes::run_passes_on_function;
+public use jit::Jit;
+public use jit::JitSignature;
+public use jit::JitSymbol;
 public use targets::Target;
 public use targets::TargetData;
 public use targets::initialize as initialize_targets;

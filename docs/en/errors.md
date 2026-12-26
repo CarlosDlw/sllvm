@@ -26,6 +26,9 @@ the error into a `Result::Err` or another owner.
 | `PassPipelineFailed` | A pass pipeline could not be parsed or executed. | Invalid pipeline string, pass-manager error, post-pass verification failure. |
 | `UnsupportedVersion` | The loaded LLVM is not compatible with this build. | `require_supported_version()` on an unsupported `libLLVM`. |
 | `LlvmMessage` | An LLVM operation reported an error message. | Generic LLVM C API failure without a more specific kind. |
+| `JitFailed` | A JIT engine or LLVM JIT operation failed. | LLJIT creation, thread-safe module transfer, object linking, debug support, or another LLVM JIT failure. |
+| `JitLookupFailed` | A JIT symbol could not be resolved. | Missing symbol in the main JITDylib or a null resolved executable address. |
+| `JitDuplicateSymbol` | A JIT definition duplicated an existing symbol. | Adding a module, IR, bitcode, or object that defines an already-defined symbol. |
 | `AllocationFailed` | A Seal allocation could not complete. | Out-of-memory or allocation failure. |
 
 The developer names match the variant names; `error.kind().name()` returns
@@ -55,6 +58,13 @@ messages include:
 - Verification: LLVM verifier text is copied into the error message.
 - Pass pipelines: `PassPipelineFailed` with the parse or execution diagnostic.
 - Linking: `LinkFailed` with the conflict diagnostic.
+- JIT validation: `symbol name must not be empty` and
+  `bitcode buffer must not be empty` with `InvalidArgument`; duplicate
+  definitions report `symbol '<name>' is already defined in this JIT` with
+  `JitDuplicateSymbol`; typed call mismatches report
+  `symbol '<name>' has JIT signature <actual>, but <helper> requires <expected>`
+  or the unsupported-signature form with `InvalidArgument`; unresolved lookup
+  reports LLVM's copied diagnostic with `JitLookupFailed`.
 
 Infallible `Function` accessors can panic with `function is no longer valid`
 when called on a stale handle; see [safety.md](safety.md) for the list and the
@@ -77,6 +87,10 @@ rebuild the stale state, and retry the operation:
    applied again.
 6. For atomic file write or emission failure, fix the destination or target
    compatibility and retry; no partial output file is left by the atomic path.
+7. For JIT failures, fix invalid IR, bitcode, or object input before adding it
+   again; a duplicate symbol leaves the engine unchanged, and an unresolved
+   lookup or signature mismatch can be retried after adding the missing entry
+   or calling the matching typed helper.
 
 The tested `examples/error-handling` package implements this pattern end to
 end. It triggers `NulInString`, `WrongOwner`, `VerifyFailed`, a stale global

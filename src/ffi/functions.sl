@@ -113,6 +113,18 @@ internal func raw_named_function(
   Result::Ok(Option::Some(function))
 }
 
+/// Returns the raw `LLVMCallConv` code of a live function.
+internal func raw_function_call_conv(
+  function: LLVMValueRef,
+) -> Result<u32, Error> {
+  if function.is_null() {
+    return Result::Err(Error::new(ErrorKind::NullHandle));
+  }
+  // The function handle is live; LLVM returns its calling-convention code.
+  let convention = unsafe { LLVMGetFunctionCallConv(function) as u32 };
+  Result::Ok(convention)
+}
+
 /// Reports whether `function` is a declaration with no basic blocks.
 internal func raw_function_is_declaration(function: LLVMValueRef) -> bool {
   if function.is_null() {

@@ -116,3 +116,11 @@ func examples_acceptance_error_handling() {
     "error-handling: recovered module still verifies",
   );
 }
+
+@test
+func examples_acceptance_jit_repl() {
+  run_example(
+    "jit-repl",
+    "jit-repl: executed 3 expression(s) with LLJIT",
+  );
+}

@@ -1,6 +1,6 @@
 # Examples
 
-Six standalone example packages live under `examples/`. Each has its own
+Seven standalone example packages live under `examples/`. Each has its own
 `seal.toml` and `src/main.sl`, depends on the repository root by path, and is
 tested in release mode by `tests/examples_acceptance.sl`. Run any example from
 the repository root with workspace package selection:
@@ -12,9 +12,11 @@ $ seal run -p debug-info --release --offline --color=never
 $ seal run -p target-layout --release --offline --color=never
 $ seal run -p pass-pipeline --release --offline --color=never
 $ seal run -p error-handling --release --offline --color=never
+$ seal run -p jit-repl --release --offline --color=never
+$ seal run -p jit-repl --release --offline --color=never -- "7 * 6" "100 - 58"
 ```
 
-All six commands, or `seal task examples`, are expected to exit with status 0.
+All seven commands, or `seal task examples`, are expected to exit with status 0.
 The root manifest lists the examples as workspace members
 (`members = ["examples/*"]`), so `-p <package>` resolves from the repository
 root. Running `seal run --project examples/<name>` directly is rejected by
@@ -31,6 +33,7 @@ root.
 | `target-layout` | [`examples/target-layout/src/main.sl`](../../examples/target-layout/src/main.sl) | Target initialization, registry enumeration, host target/triple/CPU/features queries, `TargetData` layout queries, and `ByteOrder`/intptr types. | `target-layout: default intptr type is i64` |
 | `pass-pipeline` | [`examples/pass-pipeline/src/main.sl`](../../examples/pass-pipeline/src/main.sl) | Building a module, capturing IR before optimization, running O2 through a `TargetMachine` with `PassBuilderOptions`, and printing verified IR afterward. | `pass-pipeline: O2 kept a valid fold_me function` |
 | `error-handling` | [`examples/error-handling/src/main.sl`](../../examples/error-handling/src/main.sl) | Typed failure recovery: `NulInString`, `WrongOwner`, `VerifyFailed`, a stale global (`InvalidArgument`), and `EmitFailed`, with repairs and final verification. | `error-handling: recovered module still verifies` |
+| `jit-repl` | [`examples/jit-repl/src/main.sl`](../../examples/jit-repl/src/main.sl) | REPL-style evaluation of integer expressions: parses `+`, `-`, `*`, and parentheses, generates one LLVM function per expression in a single owned `Jit`, looks up the symbol, and executes it through the typed `call_i32` helper. | `jit-repl: executed 3 expression(s) with LLJIT` |
 
 ## `minimal-ir`
 
@@ -76,6 +79,17 @@ wrong-owner operand, a verification failure, a stale global after deletion, and
 an emission failure, fixes each condition, and verifies the final module. It
 uses `&Error` helpers so inspecting an error does not move it. See
 [errors.md](errors.md) for the kind table and recovery rules.
+
+## `jit-repl`
+
+Parses each argument as an integer expression with `+`, `-`, `*`, unary-free
+integer literals, and parentheses, builds a fresh LLVM function per expression,
+adds it to one owned `Jit` engine, looks up the generated symbol, and calls it
+with `call_i32`. Without arguments it evaluates three default expressions
+(`20 + 22`, `6 * 7`, `(10 - 4) * 7`) and prints one result per line followed by
+`jit-repl: executed 3 expression(s) with LLJIT`. Invalid expressions fail with
+a typed error and exit status 1. See [jit.md](jit.md) for the JIT guide and
+[cookbook.md](cookbook.md#evaluate-expressions-with-lljit) for the recipe.
 
 ## Running the acceptance suite
 
