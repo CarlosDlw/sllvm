@@ -9,7 +9,9 @@ O registro de targets do LLVM é estado global do processo. A sllvm não mantém
 estado global mutável próprio: todo ponto de entrada público verifica a versão
 do LLVM em tempo de execução e executa os inicializadores idempotentes de
 backend do LLVM antes de chamar o LLVM. O registro é confinado a uma única
-thread, como o resto da biblioteca.
+thread, como o resto da biblioteca. Criação de target machines, opções,
+getters, configuração de módulo, toggles e atributos dependentes de target
+estão documentados em [target_machine.md](target_machine.md).
 
 ## Inicializando o registro de targets
 

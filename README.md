@@ -16,8 +16,10 @@ mutable global state.
 
 Phases 0 through 5 are implemented and verified, including slices 5a and 5b.
 Phase 6 slice 6a adds the target registry, target and triple lookup, host
-queries, owned `TargetData` layouts, and `ByteOrder`. Current public
-capabilities:
+queries, owned `TargetData` layouts, and `ByteOrder`. Phase 6 slice 6b adds
+`TargetMachineOptions`, `TargetMachine` creation, getters, owned data layouts,
+module configuration, codegen toggles, typed codegen enums, and
+target-dependent function attributes. Current public capabilities:
 
 - `Error` and `ErrorKind` for typed, fallible operations with LLVM messages,
   including `IoFailed` and `LinkFailed`;
@@ -26,6 +28,11 @@ capabilities:
 - `Target` registry enumeration and lookup, `ByteOrder`, host triple, triple
   normalization, and host CPU queries, plus owned `TargetData` layouts with
   size, alignment, pointer, offset, and intptr queries;
+- `TargetMachineOptions`, `TargetMachine`, `CodeGenOptimizationLevel`,
+  `RelocationMode`, `CodeModel`, and `GlobalISelAbortMode` for target-machine
+  creation, triple/CPU/features and data-layout getters, module configuration
+  with rollback on failure, codegen toggles, and target-dependent function
+  attributes;
 - `Context` ownership with options and opt-in diagnostic capture;
 - `Type` handles, `TypeKind`, type constructors for integers, bytes, floating
   formats, pointers, functions, literal and identified structs with named
@@ -72,8 +79,8 @@ capabilities:
   GEP, memory intrinsics, aggregate and vector operations, calls, and all
   terminators.
 
-Not yet implemented: target machines, optimization pass pipelines, native code
-emission, and JIT execution.
+Not yet implemented: optimization pass pipelines, native code emission, and
+JIT execution.
 
 ## Example
 
@@ -109,9 +116,9 @@ returns `i32 42`.
 - [Documentação em português do Brasil](docs/pt_br/README.md)
 
 Guides cover the context, types, constants and constant expressions, modules,
-I/O, targets and data layouts, functions, globals and property enums, basic
-blocks, typed values, generic `Value`, attributes, builder, metadata, and debug
-information in both languages.
+I/O, targets and data layouts, target machines, functions, globals and property
+enums, basic blocks, typed values, generic `Value`, attributes, builder,
+metadata, and debug information in both languages.
 
 ## Project layout
 

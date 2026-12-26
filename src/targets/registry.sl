@@ -31,6 +31,11 @@ impl Clone for Target {
 }
 
 impl Target {
+  /// Returns the private LLVM target handle for internal operations.
+  internal func raw_handle(self: *Target) -> ffi::LLVMTargetRef {
+    (*self).raw
+  }
+
   /// Wraps a live target registry handle.
   internal func from_raw(raw: ffi::LLVMTargetRef) -> Result<Target, Error> {
     if raw.is_null() {

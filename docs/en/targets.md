@@ -9,6 +9,9 @@ LLVM's target registry is process-global state. sllvm keeps no mutable global
 state of its own: every public entry point checks the runtime LLVM version and
 runs LLVM's idempotent backend initializers before it calls LLVM. The registry
 is confined to one thread, matching the library's single-thread contract.
+Target-machine creation, options, getters, module configuration, toggles, and
+target-dependent attributes are documented in
+[target_machine.md](target_machine.md).
 
 ## Initializing the target registry
 

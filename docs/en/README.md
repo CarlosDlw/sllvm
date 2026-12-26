@@ -21,7 +21,10 @@ parsing from text, bytes, files, and buffers, module cloning, linking with
 typed conflict errors, module inline assembly, and `ErrorKind::LinkFailed`. Phase 6 slice 6a adds
 target initialization with native host validation, registry enumeration and
 lookup, host triple/CPU queries, triple normalization, owned `TargetData`
-layouts and layout queries, and `ByteOrder`.
+layouts and layout queries, and `ByteOrder`. Phase 6 slice 6b adds typed
+target-machine options and codegen enums, `TargetMachine` creation,
+triple/CPU/features/data-layout getters, module configuration with rollback,
+codegen toggles, and target-dependent function attributes.
 sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
@@ -43,6 +46,10 @@ sllvm currently provides:
   offset and element-at-offset queries, pointer sizes, byte order, and
   context-typed intptr types;
 - `ByteOrder` with `BigEndian`, `LittleEndian`, and `Unknown(u32)`;
+- `TargetMachineOptions`, `TargetMachine`, `CodeGenOptimizationLevel`,
+  `RelocationMode`, `CodeModel`, and `GlobalISelAbortMode` for target-machine
+  creation, triple/CPU/features and data-layout getters, module configuration,
+  codegen toggles, and target-dependent function attributes;
 - `Context`, `ContextOptions`, `Diagnostic`, and `DiagnosticSeverity` for LLVM
   context ownership, discard-value-names control, and opt-in diagnostic
   capture;
@@ -128,12 +135,13 @@ sllvm currently provides:
   declarations.
 
 Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
-`sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
-`sllvm::blocks`, `sllvm::values`, `sllvm::builder`, `sllvm::metadata`,
-`sllvm::debug`, `sllvm::enums`, `sllvm::globals`, `sllvm::attributes`, and
-`sllvm::io`. The internal `ffi` layer is not exposed. Later target-machine
-and pass pipeline APIs are not implemented yet; [architecture.md](architecture.md)
-explains the layer and safety model they build on.
+`sllvm::target_machine`, `sllvm::context`, `sllvm::types`, `sllvm::modules`,
+`sllvm::functions`, `sllvm::blocks`, `sllvm::values`, `sllvm::builder`,
+`sllvm::metadata`, `sllvm::debug`, `sllvm::enums`, `sllvm::globals`,
+`sllvm::attributes`, and `sllvm::io`. The internal `ffi` layer is not exposed.
+Later pass pipeline and native emission APIs are not implemented yet;
+[architecture.md](architecture.md) explains the layer and safety model they
+build on.
 
 ## Requirements
 
@@ -159,12 +167,13 @@ $ seal doc --project . --format json
 | `src/error.sl` | `Error`, `ErrorKind`, formatting, and standard error integration. |
 | `src/support.sl` | Runtime LLVM version, baseline constants, and compatibility checks. |
 | `src/targets.sl` | Target registry initialization and native host validation; `src/targets/registry.sl` adds `Target` enumeration, lookup, and queries; `src/targets/triple.sl` adds host triple, normalization, and host CPU helpers; `src/targets/data_layout.sl` adds owned `TargetData` and layout queries. |
+| `src/target_machine.sl` | Module documentation; `src/target_machine/options.sl` adds owned `TargetMachineOptions` and setters; `src/target_machine/machine.sl` adds `TargetMachine` creation, getters, data layout, module configuration, toggles, and `Drop`. |
 | `src/context.sl` | `Context` ownership, options, and diagnostic capture. |
 | `src/types.sl` | `Type` borrowed handles; `src/types/scalars.sl`, `src/types/special.sl`, and `src/types/compound.sl` hold the `Context` constructors; `src/types/structs.sl` holds named lookup, struct queries, and body updates; `src/types/target_ext.sl` holds target-extension construction and queries; `src/types/kind.sl` holds `TypeKind`; `src/types/queries.sl` holds classification and structure queries. |
 | `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing; `src/modules/io.sl` adds IR/bitcode output, `src/modules/input.sl` adds IR/bitcode parsing, `src/modules/composition.sl` adds cloning and linking, and `src/modules/inline_asm.sl` adds module inline assembly. |
 | `src/io.sl` | Owned `MemoryBuffer` and atomic file writer; `src/io/buffer.sl` adds buffer operations and text validation; `src/io/atomic.sl` adds `write_file_atomic`. |
-| `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, verification, lookups, parameter access; `src/functions/properties.sl` adds function properties. |
-| `src/enums.sl` | Property enums (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), comparison predicates (`IntPredicate`, `RealPredicate`), atomic/tail-call enums (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`), and `ByteOrder` with code/name helpers and unknown-code preservation. |
+| `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, verification, lookups, parameter access; `src/functions/properties.sl` adds function properties and `add_target_dependent_attr`. |
+| `src/enums.sl` | Property enums (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), comparison predicates (`IntPredicate`, `RealPredicate`), atomic/tail-call enums (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`), `CodeGenOptimizationLevel`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, and `ByteOrder` with code/name helpers and unknown-code preservation. |
 | `src/attributes.sl` | `Attribute`, `AttributeKind`, `AttributeLocation`, and attribute CRUD; `src/attributes/catalog.sl` holds `EnumAttribute`; `src/attributes/attribute.sl` holds creation and queries; `src/attributes/editing.sl` holds validated function, parameter, and call-site editing. |
 | `src/globals.sl` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat`; `src/globals/` holds creation, lookup, properties, initializers, deletion, and conversions. |
 | `src/blocks.sl` | Borrowed `BasicBlock` handles and queries; `src/blocks/editing.sl` adds insertion, movement, and validated deletion; `src/blocks/queries.sl` adds neighbors, terminators, predecessors, and instruction iteration. |
@@ -176,6 +185,7 @@ $ seal doc --project . --format json
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
 | `tests/targets.sl` | Consumer integration tests for target initialization, registry enumeration and lookup, host resolution, availability flags, triple normalization, host CPU queries, and typed lookup errors. |
 | `tests/target_data.sl` | Consumer integration tests for owned `TargetData` creation, layout round trips, scalar and aggregate queries, struct offsets, address spaces and intptr types, byte order, module snapshots, validation errors, and repeated create/drop. |
+| `tests/target_machine.sl` | Consumer integration tests for codegen enums, target-machine options and validation, host and cross-target machines, getter and data-layout round trips, `configure_module`, toggles, abort modes, and target-dependent attributes. |
 | `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
 | `tests/types.sl` | Consumer integration tests for type constructors, printing, identity, and validation errors. |
 | `tests/type_queries.sl` | Consumer integration tests for extended scalar and special types, `TypeKind`, predicates, detailed queries, and wrong-kind errors. |
@@ -231,6 +241,9 @@ linking, and inline assembly. [io.md](io.md) documents memory buffers, module
 input and composition methods, atomic file writes, and the complete text output
 surface. [targets.md](targets.md) documents target initialization, registry and
 host queries, owned `TargetData`, layout queries, and `ByteOrder`.
+[target_machine.md](target_machine.md) documents target-machine options,
+creation, getters, data layouts, module configuration, toggles, and
+target-dependent function attributes.
 [functions.md](functions.md) documents
 function declarations, parameters, properties, and naming. [blocks.md](blocks.md)
 documents basic blocks, editing, queries, deletion epochs, and

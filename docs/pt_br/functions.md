@@ -126,6 +126,7 @@ chamar o LLVM.
 | `gc_name()` / `set_gc_name(name)` | `Result<String, Error>` / `Result<(), Error>` | Nome da estratégia de GC; vazio limpa. |
 | `personality()` / `set_personality(function)` / `clear_personality()` | `Result<Option<FunctionValue>, Error>` / `Result<(), Error>` | Função de personalidade. |
 | `comdat()` / `set_comdat(comdat)` / `clear_comdat()` | `Result<Option<Comdat>, Error>` / `Result<(), Error>` | Comdat anexado. |
+| `add_target_dependent_attr(name, value)` | `Result<(), Error>` | Adiciona um atributo de função dependente de target. |
 | `to_value()` | `Result<Value, Error>` | Visão genérica de valor. |
 
 Uma declaração não pode receber personalidade: `set_personality` retorna
@@ -137,6 +138,17 @@ module`; um comdat de outro módulo retorna `ErrorKind::WrongOwner` com
 `ErrorKind::InvalidArgument` com `alignment must be a power of two or zero`;
 bytes NUL em nomes ou seções retornam `ErrorKind::NulInString`.
 `Parameter::to_value()` retorna o handle genérico de argumento.
+
+`add_target_dependent_attr(name, value)` envolve
+`LLVMAddTargetDependentFunctionAttr` para atributos como `target-cpu`,
+`target-features`, `target-abi` e `tune-cpu`. Um valor vazio é permitido e cria
+um atributo booleano. A chamada valida o epoch de valores globais do módulo do
+handle de função e retorna `InvalidArgument` com `function is no longer valid`
+para um handle obsoleto, `InvalidArgument` com
+`target-dependent attribute name must not be empty` para nome vazio, e
+`NulInString` com `interior zero byte at position N` para byte zero interno no
+nome ou valor. Veja [target_machine.md](target_machine.md) para o contexto
+completo de target machine.
 
 ## Tempo de vida e segurança
 

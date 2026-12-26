@@ -14,6 +14,11 @@
 //!   target-registry initialization, [`Target`] for borrowed registry entries,
 //!   triple and host helpers in `targets`, [`TargetData`] for owned layout
 //!   queries, and [`ByteOrder`] for data-layout byte ordering;
+//! - [`TargetMachineOptions`] and [`TargetMachine`] for typed target-machine
+//!   creation, identity and data-layout getters, module configuration, codegen
+//!   toggles, and target-dependent function attributes, with
+//!   [`CodeGenOptimizationLevel`], [`RelocationMode`], [`CodeModel`], and
+//!   [`GlobalISelAbortMode`] for options and selection behavior;
 //! - [`Context`], [`ContextOptions`], [`Diagnostic`], and
 //!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;
 //! - [`Type`], [`TypeKind`], and context type constructors for integers,
@@ -43,8 +48,10 @@
 //! - [`Linkage`], [`Visibility`], [`DLLStorageClass`], [`UnnamedAddr`],
 //!   [`CallingConv`], [`ThreadLocalMode`], [`ComdatSelectionKind`],
 //!   [`IntPredicate`], [`RealPredicate`], [`AtomicOrdering`],
-//!   [`AtomicRMWBinOp`], and [`TailCallKind`] for global-value, function,
-//!   comparison, atomic, and tail-call enums;
+//!   [`AtomicRMWBinOp`], [`TailCallKind`], [`CodeGenOptimizationLevel`],
+//!   [`RelocationMode`], [`CodeModel`], and [`GlobalISelAbortMode`] for
+//!   global-value, function, comparison, atomic, tail-call, and codegen
+//!   enums;
 //! - [`ConstantValue`], [`ValueKind`], [`Opcode`], [`GEPNoWrapFlags`], and
 //!   [`RealConstant`] for scalar, string, aggregate, data-array, vector,
 //!   pointer-auth, size, and constant-expression constructors, queries, and
@@ -71,10 +78,10 @@
 //!   [`StoreOptions`], and [`AtomicCmpXchgOptions`] carry validated operation
 //!   options.
 //!
-//! The package exposes the modules `error`, `support`, `targets`, `context`,
-//! `types`, `modules`, `functions`, `blocks`, `values`, `attributes`, `builder`,
-//! `metadata`, `debug`, `enums`, `globals`, and `io`, and re-exports their
-//! principal items here.
+//! The package exposes the modules `error`, `support`, `targets`,
+//! `target_machine`, `context`, `types`, `modules`, `functions`, `blocks`,
+//! `values`, `attributes`, `builder`, `metadata`, `debug`, `enums`, `globals`,
+//! and `io`, and re-exports their principal items here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -180,6 +187,12 @@ public use support::is_supported_version;
 public use support::llvm_version;
 public use support::require_supported_version;
 public use enums::ByteOrder;
+public use enums::CodeGenOptimizationLevel;
+public use enums::CodeModel;
+public use enums::GlobalISelAbortMode;
+public use enums::RelocationMode;
+public use target_machine::TargetMachine;
+public use target_machine::TargetMachineOptions;
 public use targets::Target;
 public use targets::TargetData;
 public use targets::initialize as initialize_targets;

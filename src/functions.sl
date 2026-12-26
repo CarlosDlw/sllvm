@@ -28,6 +28,7 @@ public struct Function<'m, 'ctx> {
   raw: ffi::LLVMValueRef,
   owner: *'m Module<'ctx>,
   internal context: *'ctx Context,
+  epoch: u64,
 }
 
 impl<'m, 'ctx> Copy for Function<'m, 'ctx> {}
@@ -49,7 +50,22 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
       raw: raw,
       owner: owner,
       context: context,
+      epoch: owner.global_epoch(),
     }
+  }
+
+  /// Rejects a function handle created before a module global-value epoch
+  /// change.
+  internal func ensure_current(
+    self: *Function<'m, 'ctx>,
+  ) -> Result<(), Error> {
+    if (*self).epoch != (*self).owner.global_epoch() {
+      return Result::Err(Error::with_message(
+        ErrorKind::InvalidArgument,
+        "function is no longer valid",
+      ));
+    }
+    Result::Ok(())
   }
 
   /// Returns the private LLVM function value handle.

@@ -239,4 +239,32 @@ impl<'m, 'ctx> Function<'m, 'ctx> {
   ) -> Result<(), Error> {
     ffi::raw_clear_comdat((*self).raw)
   }
+
+  /// Adds a target-dependent function attribute.
+  ///
+  /// Common names include `target-cpu`, `target-features`, `target-abi`, and
+  /// `tune-cpu`. An empty value is allowed and produces a boolean attribute.
+  /// A handle whose module global-value epoch changed returns
+  /// `ErrorKind::InvalidArgument` with `function is no longer valid`; an
+  /// empty name returns `InvalidArgument` with
+  /// `target-dependent attribute name must not be empty`; an interior zero
+  /// byte in the name or value returns `ErrorKind::NulInString` before LLVM is
+  /// called.
+  public func add_target_dependent_attr(
+    self: *Function<'m, 'ctx>,
+    name: *str,
+    value: *str,
+  ) -> Result<(), Error> {
+    match (*self).ensure_current() {
+      Result::Ok(_) => {}
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    }
+    ffi::raw_add_target_dependent_function_attr(
+      (*self).raw,
+      name,
+      value,
+    )
+  }
 }

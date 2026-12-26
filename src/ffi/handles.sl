@@ -158,6 +158,27 @@ internal type LLVMTargetDataRef = *raw mut LLVMOpaqueTargetData;
 /// C `LLVMByteOrdering`, an enum whose values fit in 32 bits.
 internal type LLVMByteOrdering = c_uint;
 
+/// C `struct LLVMOpaqueTargetMachineOptions *`, an owned options handle.
+extern type LLVMOpaqueTargetMachineOptions;
+internal type LLVMTargetMachineOptionsRef =
+  *raw mut LLVMOpaqueTargetMachineOptions;
+
+/// C `struct LLVMOpaqueTargetMachine *`, the owned target-machine handle.
+extern type LLVMOpaqueTargetMachine;
+internal type LLVMTargetMachineRef = *raw mut LLVMOpaqueTargetMachine;
+
+/// C `LLVMCodeGenOptLevel`, an enum whose values fit in 32 bits.
+internal type LLVMCodeGenOptLevel = c_uint;
+
+/// C `LLVMRelocMode`, an enum whose values fit in 32 bits.
+internal type LLVMRelocMode = c_uint;
+
+/// C `LLVMCodeModel`, an enum whose values fit in 32 bits.
+internal type LLVMCodeModel = c_uint;
+
+/// C `LLVMGlobalISelAbortMode`, an enum whose values fit in 32 bits.
+internal type LLVMGlobalISelAbortMode = c_uint;
+
 /// C `struct LLVMUse *`, a borrowed use-list node.
 extern type LLVMOpaqueUse;
 internal type LLVMUseRef = *raw mut LLVMOpaqueUse;

@@ -123,6 +123,7 @@ properties. Enum setters reject unknown codes before calling LLVM.
 | `gc_name()` / `set_gc_name(name)` | `Result<String, Error>` / `Result<(), Error>` | GC strategy name; empty clears. |
 | `personality()` / `set_personality(function)` / `clear_personality()` | `Result<Option<FunctionValue>, Error>` / `Result<(), Error>` | Personality function. |
 | `comdat()` / `set_comdat(comdat)` / `clear_comdat()` | `Result<Option<Comdat>, Error>` / `Result<(), Error>` | Attached comdat. |
+| `add_target_dependent_attr(name, value)` | `Result<(), Error>` | Adds a target-dependent function attribute. |
 | `to_value()` | `Result<Value, Error>` | Generic value view. |
 
 A declaration cannot receive a personality: `set_personality` returns
@@ -135,6 +136,17 @@ another module returns `ErrorKind::WrongOwner` with
 `ErrorKind::InvalidArgument` with `alignment must be a power of two or zero`;
 NUL bytes in names or sections return `ErrorKind::NulInString`.
 `Parameter::to_value()` returns the generic argument value handle.
+
+`add_target_dependent_attr(name, value)` wraps
+`LLVMAddTargetDependentFunctionAttr` for attributes such as `target-cpu`,
+`target-features`, `target-abi`, and `tune-cpu`. An empty value is allowed and
+creates a boolean attribute. The call validates the function handle's module
+global-value epoch and returns `InvalidArgument` with
+`function is no longer valid` for a stale handle, `InvalidArgument` with
+`target-dependent attribute name must not be empty` for an empty name, and
+`NulInString` with `interior zero byte at position N` for an interior zero byte
+in the name or value. See [target_machine.md](target_machine.md) for the
+complete target-machine context.
 
 ## Lifetimes and safety
 

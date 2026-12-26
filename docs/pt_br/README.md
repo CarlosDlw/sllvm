@@ -24,8 +24,11 @@ arquivos e buffers, clonagem de módulo, link com erros tipados de conflito,
 assembly inline de módulo e `ErrorKind::LinkFailed`. O slice 6a da Fase 6
 adiciona inicialização de targets com validação nativa do host, enumeração e
 busca no registro, consultas de triple/CPU do host, normalização de triple,
-layouts `TargetData` com dono e consultas de layout, e `ByteOrder`. O sllvm
-fornece atualmente:
+layouts `TargetData` com dono e consultas de layout, e `ByteOrder`. O slice
+6b da Fase 6 adiciona opções de target machine tipadas e enums de codegen,
+criação de `TargetMachine`, getters de triple/CPU/features/layout de dados,
+configuração de módulo com rollback, toggles de codegen e atributos de função
+dependentes de target. O sllvm fornece atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
@@ -48,6 +51,10 @@ fornece atualmente:
   alinhamento preferido de global, offset de elemento e elemento em offset de
   struct, tamanhos de ponteiro, ordem de bytes e tipos intptr com contexto;
 - `ByteOrder` com `BigEndian`, `LittleEndian` e `Unknown(u32)`;
+- `TargetMachineOptions`, `TargetMachine`, `CodeGenOptimizationLevel`,
+  `RelocationMode`, `CodeModel` e `GlobalISelAbortMode` para criação de target
+  machine, getters de triple/CPU/features e layout de dados, configuração de
+  módulo, toggles de codegen e atributos de função dependentes de target;
 - `Context`, `ContextOptions`, `Diagnostic` e `DiagnosticSeverity` para posse
   do contexto do LLVM, controle de descarte de nomes de valores e captura
   opcional de diagnósticos;
@@ -135,13 +142,13 @@ fornece atualmente:
   LLVM 23.1.
 
 Os módulos públicos são `sllvm`, `sllvm::error`, `sllvm::support`,
-`sllvm::targets`, `sllvm::context`, `sllvm::types`, `sllvm::modules`,
-`sllvm::functions`, `sllvm::blocks`, `sllvm::values`, `sllvm::builder`,
-`sllvm::metadata`, `sllvm::debug`, `sllvm::enums`, `sllvm::globals`,
-`sllvm::attributes` e `sllvm::io`. A camada interna `ffi` não é exposta. APIs
-posteriores de máquina de destino e pipelines de passes ainda não estão
-implementadas; [architecture.md](architecture.md) explica a camada e o modelo
-de segurança sobre os quais elas serão construídas.
+`sllvm::targets`, `sllvm::target_machine`, `sllvm::context`, `sllvm::types`,
+`sllvm::modules`, `sllvm::functions`, `sllvm::blocks`, `sllvm::values`,
+`sllvm::builder`, `sllvm::metadata`, `sllvm::debug`, `sllvm::enums`,
+`sllvm::globals`, `sllvm::attributes` e `sllvm::io`. A camada interna `ffi` não
+é exposta. APIs posteriores de pipelines de passes e emissão nativa ainda não
+estão implementadas; [architecture.md](architecture.md) explica a camada e o
+modelo de segurança sobre os quais elas serão construídas.
 
 ## Requisitos
 
@@ -168,12 +175,13 @@ $ seal doc --project . --format json
 | `src/error.sl` | `Error`, `ErrorKind`, formatação e integração com o erro padrão. |
 | `src/support.sl` | Versão do LLVM em tempo de execução, constantes da linha de base e checagens de compatibilidade. |
 | `src/targets.sl` | Inicialização do registro de targets e validação nativa do host; `src/targets/registry.sl` adiciona enumeração, busca e consultas de `Target`; `src/targets/triple.sl` adiciona triple do host, normalização e helpers de CPU do host; `src/targets/data_layout.sl` adiciona `TargetData` com dono e consultas de layout. |
+| `src/target_machine.sl` | Documentação do módulo; `src/target_machine/options.sl` adiciona `TargetMachineOptions` com dono e setters; `src/target_machine/machine.sl` adiciona criação de `TargetMachine`, getters, layout de dados, configuração de módulo, toggles e `Drop`. |
 | `src/context.sl` | Posse de `Context`, opções e captura de diagnósticos. |
 | `src/types.sl` | Handles emprestados `Type`; `src/types/scalars.sl`, `src/types/special.sl` e `src/types/compound.sl` contêm os construtores em `Context`; `src/types/structs.sl` contém busca nomeada, consultas de struct e atualização de corpo; `src/types/target_ext.sl` contém construção e consultas de target extension; `src/types/kind.sl` contém `TypeKind`; `src/types/queries.sl` contém classificação e consultas de estrutura. |
 | `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação e impressão; `src/modules/io.sl` adiciona saída de IR/bitcode, `src/modules/input.sl` adiciona parsing de IR/bitcode, `src/modules/composition.sl` adiciona clonagem e link, e `src/modules/inline_asm.sl` adiciona assembly inline de módulo. |
 | `src/io.sl` | `MemoryBuffer` com dono e escritor atômico de arquivos; `src/io/buffer.sl` adiciona operações de buffer e validação de texto; `src/io/atomic.sl` adiciona `write_file_atomic`. |
-| `src/functions.sl` | Handles emprestados `Function` e `Parameter`, criação de funções, verificação, buscas, acesso a parâmetros; `src/functions/properties.sl` adiciona propriedades de função. |
-| `src/enums.sl` | Enums de propriedades (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), predicados de comparação (`IntPredicate`, `RealPredicate`), enums atômicos/tail-call (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`) e `ByteOrder` com helpers de código/nome e preservação de códigos desconhecidos. |
+| `src/functions.sl` | Handles emprestados `Function` e `Parameter`, criação de funções, verificação, buscas, acesso a parâmetros; `src/functions/properties.sl` adiciona propriedades de função e `add_target_dependent_attr`. |
+| `src/enums.sl` | Enums de propriedades (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), predicados de comparação (`IntPredicate`, `RealPredicate`), enums atômicos/tail-call (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`), `CodeGenOptimizationLevel`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode` e `ByteOrder` com helpers de código/nome e preservação de códigos desconhecidos. |
 | `src/attributes.sl` | `Attribute`, `AttributeKind`, `AttributeLocation` e CRUD de atributos; `src/attributes/catalog.sl` contém `EnumAttribute`; `src/attributes/attribute.sl` contém criação e consultas; `src/attributes/editing.sl` contém edição validada de função, parâmetro e call site. |
 | `src/globals.sl` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc` e `Comdat`; `src/globals/` contém criação, busca, propriedades, inicializadores, exclusão e conversões. |
 | `src/blocks.sl` | Handles emprestados `BasicBlock` e consultas; `src/blocks/editing.sl` adiciona inserção, movimentação e exclusão validada; `src/blocks/queries.sl` adiciona vizinhos, terminadores, predecessores e iteração de instruções. |
@@ -185,6 +193,7 @@ $ seal doc --project . --format json
 | `tests/foundation.sl` | Testes de integração de consumidor para link, versão, erros e inicialização de targets. |
 | `tests/targets.sl` | Testes de integração de consumidor para inicialização de targets, enumeração e busca no registro, resolução do host, flags de disponibilidade, normalização de triple, consultas de CPU do host e erros tipados de busca. |
 | `tests/target_data.sl` | Testes de integração de consumidor para criação de `TargetData` com dono, round trips de layout, consultas escalares e de agregados, offsets de struct, espaços de endereço e tipos intptr, ordem de bytes, snapshots de módulo, erros de validação e criação/drop repetidos. |
+| `tests/target_machine.sl` | Testes de integração de consumidor para enums de codegen, opções e validação de target machine, machines de host e cross-target, round trips de getters e layout de dados, `configure_module`, toggles, abort modes e atributos dependentes de target. |
 | `tests/context.sl` | Testes de integração de consumidor para criação de contexto, opções, controles de diagnóstico e segurança no drop. |
 | `tests/types.sl` | Testes de integração de consumidor para construtores de tipos, impressão, identidade e erros de validação. |
 | `tests/type_queries.sl` | Testes de integração de consumidor para tipos escalares e especiais estendidos, `TypeKind`, predicados, consultas detalhadas e erros de categoria errada. |
@@ -240,7 +249,10 @@ link e assembly inline. [io.md](io.md) documenta buffers de memória, métodos d
 entrada e composição de módulos, escrita atômica de arquivos e a superfície
 completa de saída de texto. [targets.md](targets.md) documenta inicialização de
 targets, consultas de registro e host, `TargetData` com dono, consultas de
-layout e `ByteOrder`. [functions.md](functions.md) documenta
+layout e `ByteOrder`. [target_machine.md](target_machine.md) documenta opções
+de target machine, criação, getters, layouts de dados, configuração de módulo,
+toggles e atributos de função dependentes de target.
+[functions.md](functions.md) documenta
 declarações de funções, parâmetros, propriedades e nomes. [blocks.md](blocks.md)
 documenta blocos básicos, edição, consultas, epochs de exclusão e transições
 entre declaração e definição. [values.md](values.md) documenta handles tipados

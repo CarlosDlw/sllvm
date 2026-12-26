@@ -10,6 +10,7 @@ module targets;
 use context::Context;
 use enums::ByteOrder;
 use error::Error;
+use error::ErrorKind;
 use globals::GlobalVariable;
 use modules::Module;
 use std::result::Result;
@@ -25,6 +26,17 @@ public struct TargetData {
 }
 
 impl TargetData {
+  /// Wraps a live owned LLVM target-data handle.
+  ///
+  /// A null handle returns `ErrorKind::AllocationFailed`, matching layout
+  /// creation failures.
+  internal func from_raw(raw: ffi::LLVMTargetDataRef) -> Result<TargetData, Error> {
+    if raw.is_null() {
+      return Result::Err(Error::new(ErrorKind::AllocationFailed));
+    }
+    Result::Ok(TargetData { raw: raw })
+  }
+
   /// Creates target data from a layout string.
   ///
   /// The runtime LLVM version is checked and all backends are initialized
