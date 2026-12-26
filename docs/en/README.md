@@ -24,8 +24,10 @@ lookup, host triple/CPU queries, triple normalization, owned `TargetData`
 layouts and layout queries, and `ByteOrder`. Phase 6 slice 6b adds typed
 target-machine options and codegen enums, `TargetMachine` creation,
 triple/CPU/features/data-layout getters, module configuration with rollback,
-codegen toggles, and target-dependent function attributes.
-sllvm currently provides:
+codegen toggles, and target-dependent function attributes. Phase 6 slice 6c
+adds native object and assembly emission to owned memory buffers or atomic
+files, `CodeGenFileType`, compatibility and verification gates, and epoch
+invalidation of stale handles after emission. sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -47,9 +49,12 @@ sllvm currently provides:
   context-typed intptr types;
 - `ByteOrder` with `BigEndian`, `LittleEndian`, and `Unknown(u32)`;
 - `TargetMachineOptions`, `TargetMachine`, `CodeGenOptimizationLevel`,
-  `RelocationMode`, `CodeModel`, and `GlobalISelAbortMode` for target-machine
-  creation, triple/CPU/features and data-layout getters, module configuration,
-  codegen toggles, and target-dependent function attributes;
+  `CodeGenFileType`, `RelocationMode`, `CodeModel`, and
+  `GlobalISelAbortMode` for target-machine creation, triple/CPU/features and
+  data-layout getters, module configuration,
+  codegen toggles, target-dependent function attributes, and native object or
+  assembly emission to owned memory buffers or atomically written files, with
+  stale-handle invalidation after emission;
 - `Context`, `ContextOptions`, `Diagnostic`, and `DiagnosticSeverity` for LLVM
   context ownership, discard-value-names control, and opt-in diagnostic
   capture;
@@ -77,7 +82,8 @@ sllvm currently provides:
   address, alignment, section, calling convention, GC name, personality, and
   comdat);
 - `MemoryBuffer`, `write_file_atomic`, and the `io` module for owned LLVM
-  memory buffers and atomic file output with typed I/O failures;
+  memory buffers, zero-copy ownership of emitted buffers, and atomic file
+  output with typed I/O failures;
 - `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`,
   `ThreadLocalMode`, and `ComdatSelectionKind` as typed enums with unknown-code
   preservation;
@@ -139,7 +145,7 @@ Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
 `sllvm::functions`, `sllvm::blocks`, `sllvm::values`, `sllvm::builder`,
 `sllvm::metadata`, `sllvm::debug`, `sllvm::enums`, `sllvm::globals`,
 `sllvm::attributes`, and `sllvm::io`. The internal `ffi` layer is not exposed.
-Later pass pipeline and native emission APIs are not implemented yet;
+Later pass pipeline and JIT APIs are not implemented yet;
 [architecture.md](architecture.md) explains the layer and safety model they
 build on.
 
@@ -167,13 +173,13 @@ $ seal doc --project . --format json
 | `src/error.sl` | `Error`, `ErrorKind`, formatting, and standard error integration. |
 | `src/support.sl` | Runtime LLVM version, baseline constants, and compatibility checks. |
 | `src/targets.sl` | Target registry initialization and native host validation; `src/targets/registry.sl` adds `Target` enumeration, lookup, and queries; `src/targets/triple.sl` adds host triple, normalization, and host CPU helpers; `src/targets/data_layout.sl` adds owned `TargetData` and layout queries. |
-| `src/target_machine.sl` | Module documentation; `src/target_machine/options.sl` adds owned `TargetMachineOptions` and setters; `src/target_machine/machine.sl` adds `TargetMachine` creation, getters, data layout, module configuration, toggles, and `Drop`. |
+| `src/target_machine.sl` | Module documentation; `src/target_machine/options.sl` adds owned `TargetMachineOptions` and setters; `src/target_machine/machine.sl` adds `TargetMachine` creation, getters, data layout, module configuration, toggles, and `Drop`; `src/target_machine/emission.sl` adds compatibility and verification gates plus object/assembly emission to memory buffers and atomic files. |
 | `src/context.sl` | `Context` ownership, options, and diagnostic capture. |
 | `src/types.sl` | `Type` borrowed handles; `src/types/scalars.sl`, `src/types/special.sl`, and `src/types/compound.sl` hold the `Context` constructors; `src/types/structs.sl` holds named lookup, struct queries, and body updates; `src/types/target_ext.sl` holds target-extension construction and queries; `src/types/kind.sl` holds `TypeKind`; `src/types/queries.sl` holds classification and structure queries. |
 | `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing; `src/modules/io.sl` adds IR/bitcode output, `src/modules/input.sl` adds IR/bitcode parsing, `src/modules/composition.sl` adds cloning and linking, and `src/modules/inline_asm.sl` adds module inline assembly. |
-| `src/io.sl` | Owned `MemoryBuffer` and atomic file writer; `src/io/buffer.sl` adds buffer operations and text validation; `src/io/atomic.sl` adds `write_file_atomic`. |
+| `src/io.sl` | Owned `MemoryBuffer` and atomic file writer; `src/io/buffer.sl` adds buffer operations, owned LLVM buffer transfer, and text validation; `src/io/atomic.sl` adds `write_file_atomic`. |
 | `src/functions.sl` | Borrowed `Function` and `Parameter` handles, function creation, verification, lookups, parameter access; `src/functions/properties.sl` adds function properties and `add_target_dependent_attr`. |
-| `src/enums.sl` | Property enums (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), comparison predicates (`IntPredicate`, `RealPredicate`), atomic/tail-call enums (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`), `CodeGenOptimizationLevel`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, and `ByteOrder` with code/name helpers and unknown-code preservation. |
+| `src/enums.sl` | Property enums (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), comparison predicates (`IntPredicate`, `RealPredicate`), atomic/tail-call enums (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`), `CodeGenOptimizationLevel`, `CodeGenFileType`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, and `ByteOrder` with code/name helpers and unknown-code preservation. |
 | `src/attributes.sl` | `Attribute`, `AttributeKind`, `AttributeLocation`, and attribute CRUD; `src/attributes/catalog.sl` holds `EnumAttribute`; `src/attributes/attribute.sl` holds creation and queries; `src/attributes/editing.sl` holds validated function, parameter, and call-site editing. |
 | `src/globals.sl` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat`; `src/globals/` holds creation, lookup, properties, initializers, deletion, and conversions. |
 | `src/blocks.sl` | Borrowed `BasicBlock` handles and queries; `src/blocks/editing.sl` adds insertion, movement, and validated deletion; `src/blocks/queries.sl` adds neighbors, terminators, predecessors, and instruction iteration. |
@@ -181,11 +187,15 @@ $ seal doc --project . --format json
 | `src/metadata.sl` | `Metadata` and `MetadataValue` handles, strings, nodes, and ownership checks; `src/metadata/` adds `MetadataKind`, metadata queries, `NamedMetadata`, module flags, and metadata attachments. |
 | `src/debug.sl` | Debug handles and `DIBuilder`; `src/debug/text.sl` parses LLVM metadata text; `src/debug/scopes.sl`, `types.sl`, `derived.sl`, `composite.sl`, `type_array.sl`, `enumerator.sl`, `subrange.sl`, `subrange_type.sl`, `string_type.sl`, `type_builder.sl`, `module_debug.sl`, `variables.sl`, `locations.sl`, `attachments.sl`, and `builder.sl` add scopes, the complete debug type surface, module debug state, variables, expressions, locations, debug records, and subprogram attachment. |
 | `src/builder.sl` | Owning `Builder` positions, epoch-validated positions, and lifecycle; `src/builder/instructions.sl` adds constants, calls, and basic terminators; `src/builder/arithmetic.sl` and `integer_flags.sl` add integer arithmetic and flags; `bitwise.sl`, `floating.sl`, `comparisons.sl`, `casts.sl`, `casts_pointer.sl`, and `terminators.sl` add bitwise, floating-point, comparison, cast, and extended terminator builders; `memory.sl`, `memory_options.sl`, `gep.sl`, `atomic.sl`, `intrinsics.sl`, `aggregate.sl`, `calls.sl`, and `operand_checks.sl` add memory, GEP, atomic, intrinsic, aggregate/vector, and value-based call builders; `flags.sl` adds flag value types. |
-| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/global/enum/block/value/builder wrappers, epochs, and FFI unit tests. |
+| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/global/enum/block/value/builder/target-machine/emission wrappers, epochs, and FFI unit tests. |
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
 | `tests/targets.sl` | Consumer integration tests for target initialization, registry enumeration and lookup, host resolution, availability flags, triple normalization, host CPU queries, and typed lookup errors. |
 | `tests/target_data.sl` | Consumer integration tests for owned `TargetData` creation, layout round trips, scalar and aggregate queries, struct offsets, address spaces and intptr types, byte order, module snapshots, validation errors, and repeated create/drop. |
 | `tests/target_machine.sl` | Consumer integration tests for codegen enums, target-machine options and validation, host and cross-target machines, getter and data-layout round trips, `configure_module`, toggles, abort modes, and target-dependent attributes. |
+| `tests/native_emission.sl` | Consumer integration tests for `CodeGenFileType`, host object/assembly emission at O0 and O2, atomic file output and destination preservation, compatibility, verification, path and file-kind errors, combined IR/bitcode/object/assembly outputs, determinism, and stale handles after emission. |
+| `tests/native_link.sl` | Consumer integration tests that link and run the emitted object and the emitted assembly through the host compiler driver, asserting exit status 42 and failing clearly without a driver. |
+| `tests/cross_target_emission.sl` | Consumer integration tests that select an installed non-host target with target-machine and asm-backend support (AArch64 preferred), emit an object, and check a different ELF machine field from the host object. |
+| `tests/debug_object_emission.sl` | Consumer integration tests that emit a host object from a complete `DIBuilder` debug module and parse the ELF section-name table for `.debug_info`, `.debug_abbrev`, and `.debug_line`. |
 | `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
 | `tests/types.sl` | Consumer integration tests for type constructors, printing, identity, and validation errors. |
 | `tests/type_queries.sl` | Consumer integration tests for extended scalar and special types, `TypeKind`, predicates, detailed queries, and wrong-kind errors. |
@@ -243,7 +253,10 @@ surface. [targets.md](targets.md) documents target initialization, registry and
 host queries, owned `TargetData`, layout queries, and `ByteOrder`.
 [target_machine.md](target_machine.md) documents target-machine options,
 creation, getters, data layouts, module configuration, toggles, and
-target-dependent function attributes.
+target-dependent function attributes. [codegen.md](codegen.md) documents
+native object and assembly emission, `CodeGenFileType`, validation gates,
+atomic file output, handle invalidation, cross-target and debug-section
+behavior, and toolchain notes.
 [functions.md](functions.md) documents
 function declarations, parameters, properties, and naming. [blocks.md](blocks.md)
 documents basic blocks, editing, queries, deletion epochs, and

@@ -121,6 +121,18 @@ internal func raw_state_bump_instruction(state: *raw mut RawModuleState) {
   }
 }
 
+/// Advances every handle category epoch after a conservative invalidation.
+internal func raw_state_bump_all(state: *raw mut RawModuleState) {
+  if !state.is_null() {
+    // The state is live for the module lifetime and single-thread confined.
+    unsafe {
+      (*state).global_epoch += 1u64;
+      (*state).block_epoch += 1u64;
+      (*state).instruction_epoch += 1u64;
+    }
+  }
+}
+
 /// Pins `block` so its block-address constant cannot dangle.
 internal func raw_state_pin_block(
   state: *raw mut RawModuleState,

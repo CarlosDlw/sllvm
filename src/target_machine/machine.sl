@@ -46,6 +46,13 @@ internal func require_target_machine_support(
 }
 
 impl TargetMachine {
+  /// Returns the private LLVM target-machine handle for internal operations.
+  internal func raw_handle(
+    self: *TargetMachine,
+  ) -> ffi::LLVMTargetMachineRef {
+    (*self).raw
+  }
+
   /// Creates a target machine for `target` and `triple` with `options`.
   ///
   /// The runtime LLVM version is checked and all backends are initialized

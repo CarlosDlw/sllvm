@@ -78,7 +78,8 @@ Its files are:
 | `ffi/target_registry.sl` | Raw target enumeration, lookup, name/description copies, availability flags, host triple/CPU/features, and triple normalization. |
 | `ffi/target_data.sl` | Raw `TargetData` creation/snapshot/disposal, layout-string copies, byte order, pointer sizes, intptr-in-context types, type sizes and alignments, preferred global alignment, and struct offset queries. |
 | `ffi/target_machine.sl` | Raw target-machine options creation, disposal, and setters; machine creation with null-result mapping; triple/CPU/features getters; owned data-layout creation; boolean toggles; abort-mode validation; and target-dependent function attributes. |
-| `ffi/memory_buffer.sl` | Internal owning `RawMemoryBuffer` wrapper with from-file loading, byte views, and `Drop`. |
+| `ffi/target_emission.sl` | Raw `LLVMTargetMachineEmitToMemoryBuffer` declaration and wrapper with file-kind validation, null-handle checks, owned-buffer transfer, failure buffer disposal, and copied or synthesized error messages. |
+| `ffi/memory_buffer.sl` | Internal owning `RawMemoryBuffer` wrapper with from-file loading, owned LLVM buffer transfer, byte views, and `Drop`. |
 | `ffi/context.sl` | Context creation, configuration, diagnostic callback, owned diagnostic sink, and scoped diagnostic handler capture. |
 | `ffi/types.sl` | Raw type constructors, type-kind validation, owner checks, and type printing. |
 | `ffi/type_queries.sl` | Raw type-category queries for bit widths, address spaces, element types, array and vector lengths, function return types, and contained-type traversal for recursion checks. |
@@ -94,7 +95,7 @@ Its files are:
 | `ffi/functions.sl` | Raw function creation, lookup, naming, value types, and parameter access. |
 | `ffi/core_globals.sl` | LLVM 23.1 C declarations for global values, globals, aliases, IFuncs, comdats, and temporal/use queries. |
 | `ffi/core_blocks.sl` | LLVM 23.1 C declarations for function properties, basic-block editing, instruction iteration, and terminator successors. |
-| `ffi/epochs.sl` | Per-module global/block/instruction deletion epochs and block-address pins. |
+| `ffi/epochs.sl` | Per-module global/block/instruction deletion epochs, conservative all-category bumps, and block-address pins. |
 | `ffi/global_values.sl` | Raw global-value/property wrappers, use checks, module operand ownership, and comdat wrappers. |
 | `ffi/globals.sl` | Raw global variable, alias, and IFunc creation, lookup, iteration, initializer, deletion, and target validation. |
 | `ffi/function_properties.sl` | Raw function calling-convention, GC-name, and personality wrappers. |
@@ -154,6 +155,7 @@ Its files are:
 | `ffi/target_registry_tests.sl` | Unit tests for null target handles, lookup with and without messages, owned-message disposal, name/description copies, NUL names, byte-order enum conversion, and registry termination. |
 | `ffi/target_data_tests.sl` | Unit tests for null TargetData/type/global handles, owned layout disposal, borrowed module-layout snapshots, layout-string message disposal, raw query guards, and invalid enum codes. |
 | `ffi/target_machine_tests.sl` | Unit tests for null target-machine options/machine/target handles, option and abort-mode code validation, machine creation null-result mapping, getter message disposal, data-layout ownership, null-safe toggles, and target-dependent attribute validation. |
+| `ffi/target_emission_tests.sl` | Unit tests for raw emission null handles, invalid file-kind codes rejected before LLVM, owned buffer transfer, failed-result buffer disposal, missing-message synthesis, LLVM message disposal, and all-category epoch bumps. |
 
 Every `unsafe` block documents its invariant: non-null, live owner, initialized,
 and ABI-correct arguments.
@@ -162,15 +164,15 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `initialize_native_targets`, `Target`, `TargetData`, `ByteOrder`, `TargetMachine`, `TargetMachineOptions`, `CodeGenOptimizationLevel`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `MemoryBuffer`, `write_file_atomic`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `DIDerivedType`, `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`, `DISubrangeType`, `DIStringType`, `DEBUG_METADATA_VERSION`, `debug_metadata_version`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `initialize_native_targets`, `Target`, `TargetData`, `ByteOrder`, `TargetMachine`, `TargetMachineOptions`, `CodeGenOptimizationLevel`, `CodeGenFileType`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `MemoryBuffer`, `write_file_atomic`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `DIDerivedType`, `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`, `DISubrangeType`, `DIStringType`, `DEBUG_METADATA_VERSION`, `debug_metadata_version`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `IoFailed`, `LinkFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize` and `initialize_native`; `Target` with `all`, `by_name`, `from_triple`, `host`, `name`, `description`, `has_jit`, `has_target_machine`, `has_asm_backend`, and `is_same`; `host_triple`, `normalize_triple`, `host_cpu_name`, and `host_cpu_features`; `TargetData` with `from_layout`, `from_module`, `layout_string`, `size_in_bits`, `store_size`, `abi_size`, `abi_alignment`, `call_frame_alignment`, `preferred_alignment`, `preferred_global_alignment`, `element_at_offset`, `offset_of_element`, `pointer_size`, `pointer_size_for_address_space`, `byte_order`, `intptr_type`, and `intptr_type_for_address_space`; and `ByteOrder` from `enums`. |
-| `target_machine` | `TargetMachineOptions` with `new`, `set_cpu`, `set_features`, `set_abi`, `set_optimization_level`, `set_relocation_mode`, and `set_code_model`; `TargetMachine` with `new`, `target`, `triple`, `cpu`, `features`, `data_layout`, `configure_module`, `set_asm_verbosity`, `set_fast_isel`, `set_global_isel`, `set_global_isel_abort`, and `set_machine_outliner`; `CodeGenOptimizationLevel`, `RelocationMode`, `CodeModel`, and `GlobalISelAbortMode` from `enums`. |
+| `target_machine` | `TargetMachineOptions` with `new`, `set_cpu`, `set_features`, `set_abi`, `set_optimization_level`, `set_relocation_mode`, and `set_code_model`; `TargetMachine` with `new`, `target`, `triple`, `cpu`, `features`, `data_layout`, `configure_module`, `set_asm_verbosity`, `set_fast_isel`, `set_global_isel`, `set_global_isel_abort`, and `set_machine_outliner`, plus `emit_to_memory_buffer`, `emit_object_to_memory_buffer`, `emit_assembly_to_memory_buffer`, `emit_to_file`, `emit_object_to_file`, and `emit_assembly_to_file`; `CodeGenOptimizationLevel`, `CodeGenFileType`, `RelocationMode`, `CodeModel`, and `GlobalISelAbortMode` from `enums`. |
 | `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `sync_scope_id`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
 | `types` | `Type` with `context`, `is_same`, `print_to_string`, `kind`, classification predicates, detailed queries, `set_struct_body`, struct queries, and target-extension queries; `TypeKind` with `name`, `label`, and formatted output; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, `vector_type`, `scalable_vector_type`, and `target_ext_type`, plus `named_type` lookup. |
 | `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, `print_to_string`, `write_ir_to_file`, `write_bitcode_to_memory_buffer`, `write_bitcode_to_file`, `parse_ir`, `parse_ir_file`, `parse_ir_buffer`, `parse_bitcode`, `parse_bitcode_file`, `parse_bitcode_buffer`, `clone`, `link_from`, `inline_asm`, `set_inline_asm`, and `append_inline_asm`. |
-| `io` | `MemoryBuffer` with `from_bytes`, `from_file`, `len`, `is_empty`, `bytes`, and `to_vec`; `write_file_atomic`. |
+| `io` | `MemoryBuffer` with `from_bytes`, `from_file`, `len`, `is_empty`, `bytes`, and `to_vec`, including zero-copy ownership of emitted buffers; `write_file_atomic`. |
 | `functions` | `Function` with `name`, `set_name`, `function_type`, `verify`, `is_declaration`, `is_definition`, `is_same`, `param_count`, `param`, `to_value`, linkage/visibility/DLL/unnamed/alignment/section/calling-convention/GC/personality/comdat properties, `add_target_dependent_attr`, and `Value` property access; `Parameter` with `name`, `set_name`, `param_type`, `is_same`, and `to_value`; `Module` methods `add_function`, `function_count`, `function_at`, and `named_function`. |
 | `enums` | `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`, `CodeGenOptimizationLevel`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, and `ByteOrder` with `code`, `name`, equality including `Unknown(u32)`, and `Format`. |
 | `attributes` | `Attribute`, `AttributeKind`, `AttributeLocation`, and `EnumAttribute`; context constructors; queries; and validated CRUD on functions, parameters, returns, and call sites. |
@@ -238,7 +240,11 @@ failures become `IoFailed` with the operation, path, OS message, and raw OS
 code when available; invalid paths and buffer names use `InvalidArgument`, and
 interior NUL bytes use `NulInString`. Invalid IR or bitcode returns
 `InvalidArgument` with copied parse diagnostics; module link failures return
-`LinkFailed` with the captured LLVM diagnostic.
+`LinkFailed` with the captured LLVM diagnostic. Emission rejects an unknown
+file type with `InvalidArgument`, an unconfigured module or a triple/data
+layout mismatch and LLVM emitter failures with `EmitFailed` and an explicit
+message (or `target machine emission failed` when LLVM provides none), and an
+invalid module returns `VerifyFailed` before the emitter is called.
 
 Caller mistakes never become undefined behavior, LLVM assertions, or silent
 fallbacks. Public methods in this foundation return errors for invalid input
@@ -661,8 +667,20 @@ validates the function epoch, a non-empty name, and NUL-free name/value before
 calling LLVM. `LLVMAddAnalysisPasses` is intentionally omitted because it
 requires the excluded legacy pass manager; Phase 7 uses `LLVMRunPasses`.
 
-See [targets.md](targets.md) for the complete 6a surface and
-[target_machine.md](target_machine.md) for the complete 6b surface.
+Emission validates `CodeGenFileType`, requires a module configured with the
+machine's normalized triple and canonical data layout, verifies the module,
+and emits through `LLVMTargetMachineEmitToMemoryBuffer` only. Success takes
+ownership of LLVM's returned buffer without a copy; failure disposes any
+returned buffer and copies or synthesizes `EmitFailed` messages. File methods
+write the emitted bytes through `write_file_atomic`, preserving the destination
+on every failure. After any LLVM emission call, all module handle epochs advance
+conservatively because codegen can mutate IR and replace the module layout;
+stale handles are rejected with typed errors. `LLVMTargetMachineEmitToFile` is
+not declared.
+
+See [targets.md](targets.md) for the complete 6a surface,
+[target_machine.md](target_machine.md) for the 6b surface, and
+[codegen.md](codegen.md) for the complete 6c emission surface.
 
 ## Safety model
 

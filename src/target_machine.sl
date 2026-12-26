@@ -5,9 +5,10 @@
 //! features, ABI, optimization level, relocation mode, and code model.
 //! [`TargetMachine`] owns one LLVM target machine created from a live
 //! [`crate::targets::Target`] and options, reads its identity and data layout,
-//! configures modules with its target triple and layout, and toggles codegen
-//! behavior. Every fallible operation returns `Result<T, Error>` and validates
-//! inputs before calling LLVM.
+//! configures modules with its target triple and layout, toggles codegen
+//! behavior, and emits native objects or assembly to owned memory buffers or
+//! atomically written files. Every fallible operation returns
+//! `Result<T, Error>` and validates inputs before calling LLVM.
 //!
 //! `LLVMAddAnalysisPasses` is intentionally not wrapped: it requires the
 //! removed legacy `LLVMPassManagerRef`, while sllvm targets LLVM's New Pass

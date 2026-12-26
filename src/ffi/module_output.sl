@@ -27,5 +27,5 @@ internal func raw_write_bitcode_to_memory_buffer(
   if raw.is_null() {
     return Result::Err(Error::new(ErrorKind::EmitFailed));
   }
-  Result::Ok(RawMemoryBuffer { raw: raw })
+  RawMemoryBuffer::from_owned_llvm(raw)
 }

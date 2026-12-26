@@ -14,25 +14,27 @@ mutable global state.
 
 ## Status
 
-Phases 0 through 5 are implemented and verified, including slices 5a and 5b.
-Phase 6 slice 6a adds the target registry, target and triple lookup, host
-queries, owned `TargetData` layouts, and `ByteOrder`. Phase 6 slice 6b adds
-`TargetMachineOptions`, `TargetMachine` creation, getters, owned data layouts,
-module configuration, codegen toggles, typed codegen enums, and
-target-dependent function attributes. Current public capabilities:
+Phases 0 through 6 are implemented and verified, including slices 6a, 6b, and
+6c. Phase 6 adds the target registry, target and triple lookup, host queries,
+owned `TargetData` layouts, `ByteOrder`, `TargetMachineOptions` and
+`TargetMachine`, module configuration, codegen toggles, target-dependent
+function attributes, and native object and assembly emission to owned memory
+buffers or atomic files. Current public capabilities:
 
 - `Error` and `ErrorKind` for typed, fallible operations with LLVM messages,
-  including `IoFailed` and `LinkFailed`;
+  including `IoFailed`, `LinkFailed`, `EmitFailed`, and `VerifyFailed`;
 - LLVM version checks and idempotent target-registry initialization, including
   native host validation;
 - `Target` registry enumeration and lookup, `ByteOrder`, host triple, triple
   normalization, and host CPU queries, plus owned `TargetData` layouts with
   size, alignment, pointer, offset, and intptr queries;
 - `TargetMachineOptions`, `TargetMachine`, `CodeGenOptimizationLevel`,
-  `RelocationMode`, `CodeModel`, and `GlobalISelAbortMode` for target-machine
-  creation, triple/CPU/features and data-layout getters, module configuration
-  with rollback on failure, codegen toggles, and target-dependent function
-  attributes;
+  `CodeGenFileType`, `RelocationMode`, `CodeModel`, and `GlobalISelAbortMode`
+  for target-machine creation, triple/CPU/features and data-layout getters,
+  module configuration with rollback on failure, codegen toggles,
+  target-dependent function attributes, and native object/assembly emission to
+  owned memory buffers or atomically written files, with epoch invalidation of
+  stale handles after emission;
 - `Context` ownership with options and opt-in diagnostic capture;
 - `Type` handles, `TypeKind`, type constructors for integers, bytes, floating
   formats, pointers, functions, literal and identified structs with named
@@ -72,15 +74,14 @@ target-dependent function attributes. Current public capabilities:
 - `DIBuilder` and debug handles for scopes, compile units, subprograms,
   variables, expressions, locations, debug records, types, and end-to-end
   debug modules, plus debug version and stripping helpers;
-- `MemoryBuffer` and `write_file_atomic` for owned LLVM memory buffers and
-  atomic file output;
+- `MemoryBuffer` and `write_file_atomic` for owned LLVM memory buffers,
+  zero-copy ownership of emitted buffers, and atomic file output;
 - `Builder` for insertion positions, integer and floating-point constants,
   arithmetic with flags, comparisons, casts, memory and atomic operations,
   GEP, memory intrinsics, aggregate and vector operations, calls, and all
   terminators.
 
-Not yet implemented: optimization pass pipelines, native code emission, and
-JIT execution.
+Not yet implemented: optimization pass pipelines and JIT execution.
 
 ## Example
 
@@ -116,9 +117,10 @@ returns `i32 42`.
 - [Documentação em português do Brasil](docs/pt_br/README.md)
 
 Guides cover the context, types, constants and constant expressions, modules,
-I/O, targets and data layouts, target machines, functions, globals and property
-enums, basic blocks, typed values, generic `Value`, attributes, builder,
-metadata, and debug information in both languages.
+I/O, targets and data layouts, target machines, native code emission,
+functions, globals and property enums, basic blocks, typed values, generic
+`Value`, attributes, builder, metadata, and debug information in both
+languages.
 
 ## Project layout
 

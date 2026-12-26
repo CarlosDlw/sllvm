@@ -82,6 +82,11 @@ impl<'ctx> Module<'ctx> {
     ffi::raw_state_bump_instruction((*self).state)
   }
 
+  /// Advances every handle category epoch after a conservative invalidation.
+  internal func bump_all_epochs(self: *Module<'ctx>) {
+    ffi::raw_state_bump_all((*self).state)
+  }
+
   /// Pins a basic block that owns a block-address constant.
   internal func pin_block(
     self: *Module<'ctx>,

@@ -16,9 +16,11 @@
 //!   queries, and [`ByteOrder`] for data-layout byte ordering;
 //! - [`TargetMachineOptions`] and [`TargetMachine`] for typed target-machine
 //!   creation, identity and data-layout getters, module configuration, codegen
-//!   toggles, and target-dependent function attributes, with
-//!   [`CodeGenOptimizationLevel`], [`RelocationMode`], [`CodeModel`], and
-//!   [`GlobalISelAbortMode`] for options and selection behavior;
+//!   toggles, target-dependent function attributes, and native object or
+//!   assembly emission to memory buffers or atomic files, with
+//!   [`CodeGenOptimizationLevel`], [`RelocationMode`], [`CodeModel`],
+//!   [`GlobalISelAbortMode`], and [`CodeGenFileType`] for options, selection
+//!   behavior, and output format;
 //! - [`Context`], [`ContextOptions`], [`Diagnostic`], and
 //!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;
 //! - [`Type`], [`TypeKind`], and context type constructors for integers,
@@ -49,9 +51,9 @@
 //!   [`CallingConv`], [`ThreadLocalMode`], [`ComdatSelectionKind`],
 //!   [`IntPredicate`], [`RealPredicate`], [`AtomicOrdering`],
 //!   [`AtomicRMWBinOp`], [`TailCallKind`], [`CodeGenOptimizationLevel`],
-//!   [`RelocationMode`], [`CodeModel`], and [`GlobalISelAbortMode`] for
-//!   global-value, function, comparison, atomic, tail-call, and codegen
-//!   enums;
+//!   [`RelocationMode`], [`CodeModel`], [`GlobalISelAbortMode`], and
+//!   [`CodeGenFileType`] for global-value, function, comparison, atomic,
+//!   tail-call, and codegen enums;
 //! - [`ConstantValue`], [`ValueKind`], [`Opcode`], [`GEPNoWrapFlags`], and
 //!   [`RealConstant`] for scalar, string, aggregate, data-array, vector,
 //!   pointer-auth, size, and constant-expression constructors, queries, and
@@ -187,6 +189,7 @@ public use support::is_supported_version;
 public use support::llvm_version;
 public use support::require_supported_version;
 public use enums::ByteOrder;
+public use enums::CodeGenFileType;
 public use enums::CodeGenOptimizationLevel;
 public use enums::CodeModel;
 public use enums::GlobalISelAbortMode;

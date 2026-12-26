@@ -100,6 +100,22 @@ impl MemoryBuffer {
     MemoryBuffer { raw: raw }
   }
 
+  /// Wraps a newly owned LLVM memory buffer without copying its bytes.
+  ///
+  /// A null handle returns `ErrorKind::NullHandle`. The returned buffer
+  /// disposes the LLVM allocation exactly once when dropped.
+  internal func from_owned_raw(
+    raw: ffi::LLVMMemoryBufferRef,
+  ) -> Result<MemoryBuffer, Error> {
+    let owned = match ffi::RawMemoryBuffer::from_owned_llvm(raw) {
+      Result::Ok(value) => value,
+      Result::Err(error) => {
+        return Result::Err(error);
+      }
+    };
+    Result::Ok(MemoryBuffer { raw: owned })
+  }
+
   /// Returns the private LLVM buffer handle for synchronous module parsers.
   internal func raw_handle(self: *MemoryBuffer) -> ffi::LLVMMemoryBufferRef {
     (*self).raw.raw_handle()

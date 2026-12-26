@@ -18,6 +18,19 @@ internal struct RawMemoryBuffer {
 }
 
 impl RawMemoryBuffer {
+  /// Wraps a newly owned LLVM memory buffer without copying its bytes.
+  ///
+  /// A null handle returns `ErrorKind::NullHandle`. The returned owner
+  /// disposes the LLVM buffer exactly once when dropped.
+  internal func from_owned_llvm(
+    raw: LLVMMemoryBufferRef,
+  ) -> Result<RawMemoryBuffer, Error> {
+    if raw.is_null() {
+      return Result::Err(Error::new(ErrorKind::NullHandle));
+    }
+    Result::Ok(RawMemoryBuffer { raw: raw })
+  }
+
   /// Creates an LLVM memory buffer that owns a copy of `bytes`.
   ///
   /// `name` is a Seal string converted to a C string; an interior zero byte

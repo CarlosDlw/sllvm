@@ -2,9 +2,10 @@
 
 The `target_machine` module covers owned target-machine options, target-machine
 creation and lifecycle, getters, owned data layouts, module configuration,
-codegen toggles, and target-dependent function attributes. The public API is
-pure Seal: no raw pointers, C handles, or `unsafe` blocks appear in signatures,
-and every fallible operation returns `Result<T, Error>`.
+codegen toggles, target-dependent function attributes, and native object or
+assembly emission. The public API is pure Seal: no raw pointers, C handles, or
+`unsafe` blocks appear in signatures, and every fallible operation returns
+`Result<T, Error>`.
 
 `TargetMachineOptions` and `TargetMachine` are owned values with `Drop`; both
 are independent of LLVM contexts and modules and dispose their LLVM allocation
@@ -13,13 +14,14 @@ and initializes all backends through the same internal path as `targets`.
 
 ## Codegen enums
 
-Four typed enums mirror LLVM's codegen codes. Each implements `Copy`, `Clone`,
+Five typed enums mirror LLVM's codegen codes. Each implements `Copy`, `Clone`,
 `PartialEq`, `Eq`, `code()`, and `name()`, and is re-exported from the root
 facade. Equality is exact: an `Unknown` variant never equals a known variant.
 
 | Enum | Variants (code) |
 |------|-----------------|
 | `CodeGenOptimizationLevel` | `None` (0), `Less` (1), `Default` (2), `Aggressive` (3), `Unknown(u32)` |
+| `CodeGenFileType` | `Assembly` (0), `Object` (1), `Unknown(u32)` |
 | `RelocationMode` | `Default` (0), `Static` (1), `PIC` (2), `DynamicNoPic` (3), `ROPI` (4), `RWPI` (5), `ROPI_RWPI` (6), `Unknown(u32)` |
 | `CodeModel` | `Default` (0), `JITDefault` (1), `Tiny` (2), `Small` (3), `Kernel` (4), `Medium` (5), `Large` (6), `Unknown(u32)` |
 | `GlobalISelAbortMode` | `Enable` (0), `Disable` (1), `DisableWithDiag` (2), `Unknown(u32)` |
@@ -160,6 +162,19 @@ LLVM is called.
 integrates the target machine directly with the new pass manager through
 `LLVMRunPasses`.
 
+## Native object and assembly emission
+
+`TargetMachine` emits verified modules to owned memory buffers or atomic files
+with `emit_to_memory_buffer`, `emit_object_to_memory_buffer`,
+`emit_assembly_to_memory_buffer`, `emit_to_file`, `emit_object_to_file`, and
+`emit_assembly_to_file`. Emission borrows the module shared because mutation
+goes through LLVM interior handles; compatibility checks require a configured
+module with matching normalized triple and canonical data layout, verification
+runs before LLVM, and every LLVM emission call advances all module handle
+epochs. `LLVMTargetMachineEmitToFile` is never declared or used. See
+[codegen.md](codegen.md) for the complete validation order, error messages,
+handle invalidation, cross-target and debug-section behavior, and examples.
+
 ## Target-dependent function attributes
 
 `Function::add_target_dependent_attr(name, value)` adds a target-dependent
@@ -215,6 +230,10 @@ All operations return typed errors:
   unknown option or abort-mode codes, stale function handles, and empty
   attribute names;
 - `AllocationFailed` when an options or data-layout allocation fails;
+- `EmitFailed` for unconfigured module emission, triple or data-layout
+  mismatch, and LLVM emission failures;
+- `VerifyFailed` when an emitted module fails verification before LLVM;
+- `IoFailed` when atomic emission file output fails;
 - `NullHandle` when an internal raw handle is null.
 
 Safety invariants:

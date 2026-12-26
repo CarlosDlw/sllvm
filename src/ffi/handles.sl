@@ -179,6 +179,9 @@ internal type LLVMCodeModel = c_uint;
 /// C `LLVMGlobalISelAbortMode`, an enum whose values fit in 32 bits.
 internal type LLVMGlobalISelAbortMode = c_uint;
 
+/// C `LLVMCodeGenFileType`, an enum whose values fit in 32 bits.
+internal type LLVMCodeGenFileType = c_uint;
+
 /// C `struct LLVMUse *`, a borrowed use-list node.
 extern type LLVMOpaqueUse;
 internal type LLVMUseRef = *raw mut LLVMOpaqueUse;

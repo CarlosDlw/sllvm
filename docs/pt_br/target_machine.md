@@ -2,10 +2,10 @@
 
 O módulo `target_machine` cobre opções de target machine com dono, criação e
 ciclo de vida de target machines, getters, layouts de dados com dono,
-configuração de módulo, toggles de codegen e atributos de função dependentes de
-target. A API pública é Seal puro: nenhum ponteiro cru, handle C ou bloco
-`unsafe` aparece nas assinaturas, e toda operação que pode falhar retorna
-`Result<T, Error>`.
+configuração de módulo, toggles de codegen, atributos de função dependentes de
+target e emissão nativa de objeto ou assembly. A API pública é Seal puro:
+nenhum ponteiro cru, handle C ou bloco `unsafe` aparece nas assinaturas, e toda
+operação que pode falhar retorna `Result<T, Error>`.
 
 `TargetMachineOptions` e `TargetMachine` são valores com dono e `Drop`; ambos
 são independentes de contextos e módulos LLVM e liberam sua alocação LLVM
@@ -15,7 +15,7 @@ tempo de execução e inicializa todos os backends pelo mesmo caminho interno de
 
 ## Enums de codegen
 
-Quatro enums tipados espelham os códigos de codegen do LLVM. Cada um implementa
+Cinco enums tipados espelham os códigos de codegen do LLVM. Cada um implementa
 `Copy`, `Clone`, `PartialEq`, `Eq`, `code()` e `name()`, e é reexportado da
 fachada raiz. A igualdade é exata: uma variante `Unknown` nunca é igual a uma
 variante conhecida.
@@ -23,6 +23,7 @@ variante conhecida.
 | Enum | Variantes (código) |
 |------|--------------------|
 | `CodeGenOptimizationLevel` | `None` (0), `Less` (1), `Default` (2), `Aggressive` (3), `Unknown(u32)` |
+| `CodeGenFileType` | `Assembly` (0), `Object` (1), `Unknown(u32)` |
 | `RelocationMode` | `Default` (0), `Static` (1), `PIC` (2), `DynamicNoPic` (3), `ROPI` (4), `RWPI` (5), `ROPI_RWPI` (6), `Unknown(u32)` |
 | `CodeModel` | `Default` (0), `JITDefault` (1), `Tiny` (2), `Small` (3), `Kernel` (4), `Medium` (5), `Large` (6), `Unknown(u32)` |
 | `GlobalISelAbortMode` | `Enable` (0), `Disable` (1), `DisableWithDiag` (2), `Unknown(u32)` |
@@ -163,6 +164,21 @@ chamar o LLVM.
 Fase 7 integra a target machine diretamente ao novo gerenciador de passes por
 `LLVMRunPasses`.
 
+## Emissão nativa de objeto e assembly
+
+`TargetMachine` emite módulos verificados em memory buffers com dono ou
+arquivos atômicos com `emit_to_memory_buffer`, `emit_object_to_memory_buffer`,
+`emit_assembly_to_memory_buffer`, `emit_to_file`, `emit_object_to_file` e
+`emit_assembly_to_file`. A emissão empresta o módulo de forma compartilhada
+porque a mutação passa pelos handles internos do LLVM; as checagens de
+compatibilidade exigem um módulo configurado com triple normalizado e data
+layout canônico iguais aos da máquina, a verificação roda antes do LLVM, e toda
+chamada ao emissor do LLVM avança as épocas de todos os handles do módulo.
+`LLVMTargetMachineEmitToFile` nunca é declarada nem usada. Veja
+[codegen.md](codegen.md) para a ordem completa de validação, mensagens de erro,
+invalidação de handles, comportamento cross-target e de seções de debug, e
+exemplos.
+
 ## Atributos de função dependentes de target
 
 `Function::add_target_dependent_attr(name, value)` adiciona um atributo
@@ -219,6 +235,10 @@ Todas as operações retornam erros tipados:
   machine, códigos desconhecidos de opções ou abort mode, handles de função
   desatualizados e nomes vazios de atributos;
 - `AllocationFailed` quando uma alocação de opções ou layout de dados falha;
+- `EmitFailed` para emissão de módulo não configurado, divergência de triple
+  ou data layout, e falhas de emissão do LLVM;
+- `VerifyFailed` quando um módulo emitido falha na verificação antes do LLVM;
+- `IoFailed` quando a saída atômica de arquivo de emissão falha;
 - `NullHandle` quando um handle cru interno é nulo.
 
 Invariantes de segurança:
