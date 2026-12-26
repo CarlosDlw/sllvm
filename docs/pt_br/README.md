@@ -21,16 +21,33 @@ ponta. O slice 5a da Fase 5 adiciona buffers de memória com dono, saída atômi
 de arquivos, saída de IR e bitcode do módulo e verificação de funções. O slice
 5b da Fase 5 adiciona parsing de IR e bitcode a partir de texto, bytes,
 arquivos e buffers, clonagem de módulo, link com erros tipados de conflito,
-assembly inline de módulo e `ErrorKind::LinkFailed`. O sllvm fornece
-atualmente:
+assembly inline de módulo e `ErrorKind::LinkFailed`. O slice 6a da Fase 6
+adiciona inicialização de targets com validação nativa do host, enumeração e
+busca no registro, consultas de triple/CPU do host, normalização de triple,
+layouts `TargetData` com dono e consultas de layout, e `ByteOrder`. O sllvm
+fornece atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
 - `LlvmVersion`, `llvm_version()`, `is_supported_version()`,
   `require_supported_version()` e as constantes da linha de base
   `SUPPORTED_LLVM_MAJOR` e `SUPPORTED_LLVM_MINOR`;
-- `initialize_targets()` (também disponível como `targets::initialize()`) para
-  inicialização idempotente do registro de targets do LLVM;
+- `initialize_targets()` e `initialize_native_targets()` (também disponíveis
+  como `targets::initialize()` e `targets::initialize_native()`) para
+  inicialização idempotente do registro de targets do LLVM e validação do
+  backend do host;
+- `Target` para enumeração e busca no registro por nome, triple ou host, com
+  cópias de nome/descrição e disponibilidade de JIT, target machine e backend
+  de assembly;
+- `targets::host_triple()`, `normalize_triple()`, `host_cpu_name()` e
+  `host_cpu_features()` para consultas de triple e CPU do host com strings com
+  dono;
+- `TargetData` para layouts com dono e independentes de contexto, criados a
+  partir de uma string de layout ou de um snapshot de módulo, com round trip da
+  string, tamanhos, tamanho/store/ABI, alinhamentos ABI/call-frame/preferido,
+  alinhamento preferido de global, offset de elemento e elemento em offset de
+  struct, tamanhos de ponteiro, ordem de bytes e tipos intptr com contexto;
+- `ByteOrder` com `BigEndian`, `LittleEndian` e `Unknown(u32)`;
 - `Context`, `ContextOptions`, `Diagnostic` e `DiagnosticSeverity` para posse
   do contexto do LLVM, controle de descarte de nomes de valores e captura
   opcional de diagnósticos;
@@ -150,13 +167,13 @@ $ seal doc --project . --format json
 | `src/lib.sl` | Raiz do pacote e fachada pública. |
 | `src/error.sl` | `Error`, `ErrorKind`, formatação e integração com o erro padrão. |
 | `src/support.sl` | Versão do LLVM em tempo de execução, constantes da linha de base e checagens de compatibilidade. |
-| `src/targets.sl` | Inicialização do registro de targets. |
+| `src/targets.sl` | Inicialização do registro de targets e validação nativa do host; `src/targets/registry.sl` adiciona enumeração, busca e consultas de `Target`; `src/targets/triple.sl` adiciona triple do host, normalização e helpers de CPU do host; `src/targets/data_layout.sl` adiciona `TargetData` com dono e consultas de layout. |
 | `src/context.sl` | Posse de `Context`, opções e captura de diagnósticos. |
 | `src/types.sl` | Handles emprestados `Type`; `src/types/scalars.sl`, `src/types/special.sl` e `src/types/compound.sl` contêm os construtores em `Context`; `src/types/structs.sl` contém busca nomeada, consultas de struct e atualização de corpo; `src/types/target_ext.sl` contém construção e consultas de target extension; `src/types/kind.sl` contém `TypeKind`; `src/types/queries.sl` contém classificação e consultas de estrutura. |
 | `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação e impressão; `src/modules/io.sl` adiciona saída de IR/bitcode, `src/modules/input.sl` adiciona parsing de IR/bitcode, `src/modules/composition.sl` adiciona clonagem e link, e `src/modules/inline_asm.sl` adiciona assembly inline de módulo. |
 | `src/io.sl` | `MemoryBuffer` com dono e escritor atômico de arquivos; `src/io/buffer.sl` adiciona operações de buffer e validação de texto; `src/io/atomic.sl` adiciona `write_file_atomic`. |
 | `src/functions.sl` | Handles emprestados `Function` e `Parameter`, criação de funções, verificação, buscas, acesso a parâmetros; `src/functions/properties.sl` adiciona propriedades de função. |
-| `src/enums.sl` | Enums de propriedades (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), predicados de comparação (`IntPredicate`, `RealPredicate`) e enums atômicos/tail-call (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`) com helpers de código/nome e preservação de códigos desconhecidos. |
+| `src/enums.sl` | Enums de propriedades (`Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `ModuleFlagBehavior`), predicados de comparação (`IntPredicate`, `RealPredicate`), enums atômicos/tail-call (`AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`) e `ByteOrder` com helpers de código/nome e preservação de códigos desconhecidos. |
 | `src/attributes.sl` | `Attribute`, `AttributeKind`, `AttributeLocation` e CRUD de atributos; `src/attributes/catalog.sl` contém `EnumAttribute`; `src/attributes/attribute.sl` contém criação e consultas; `src/attributes/editing.sl` contém edição validada de função, parâmetro e call site. |
 | `src/globals.sl` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc` e `Comdat`; `src/globals/` contém criação, busca, propriedades, inicializadores, exclusão e conversões. |
 | `src/blocks.sl` | Handles emprestados `BasicBlock` e consultas; `src/blocks/editing.sl` adiciona inserção, movimentação e exclusão validada; `src/blocks/queries.sl` adiciona vizinhos, terminadores, predecessores e iteração de instruções. |
@@ -166,6 +183,8 @@ $ seal doc --project . --format json
 | `src/builder.sl` | Posições com validação de epoch, ciclo de vida do `Builder` com dono; `src/builder/instructions.sl` adiciona constantes, chamadas e terminadores básicos; `src/builder/arithmetic.sl` e `integer_flags.sl` adicionam aritmética inteira e flags; `bitwise.sl`, `floating.sl`, `comparisons.sl`, `casts.sl`, `casts_pointer.sl` e `terminators.sl` adicionam bit a bit, ponto flutuante, comparações, casts e terminadores estendidos; `memory.sl`, `memory_options.sl`, `gep.sl`, `atomic.sl`, `intrinsics.sl`, `aggregate.sl`, `calls.sl` e `operand_checks.sl` adicionam builders de memória, GEP, atômicos, intrínsecos, agregados/vetores e chamadas por valor; `flags.sl` adiciona tipos de flag. |
 | `src/ffi/` | Declarações FFI privadas, tipos de handle, conversões, buffers com dono, wrappers de contexto/tipos/módulos/funções/globais/enums/blocos/valores/builder, epochs e testes unitários do FFI. |
 | `tests/foundation.sl` | Testes de integração de consumidor para link, versão, erros e inicialização de targets. |
+| `tests/targets.sl` | Testes de integração de consumidor para inicialização de targets, enumeração e busca no registro, resolução do host, flags de disponibilidade, normalização de triple, consultas de CPU do host e erros tipados de busca. |
+| `tests/target_data.sl` | Testes de integração de consumidor para criação de `TargetData` com dono, round trips de layout, consultas escalares e de agregados, offsets de struct, espaços de endereço e tipos intptr, ordem de bytes, snapshots de módulo, erros de validação e criação/drop repetidos. |
 | `tests/context.sl` | Testes de integração de consumidor para criação de contexto, opções, controles de diagnóstico e segurança no drop. |
 | `tests/types.sl` | Testes de integração de consumidor para construtores de tipos, impressão, identidade e erros de validação. |
 | `tests/type_queries.sl` | Testes de integração de consumidor para tipos escalares e especiais estendidos, `TypeKind`, predicados, consultas detalhadas e erros de categoria errada. |
@@ -219,7 +238,9 @@ documenta a criação de contexto, opções e captura de diagnósticos.
 data layout, verificação, impressão, saída de IR/bitcode, parsing, clonagem,
 link e assembly inline. [io.md](io.md) documenta buffers de memória, métodos de
 entrada e composição de módulos, escrita atômica de arquivos e a superfície
-completa de saída de texto. [functions.md](functions.md) documenta
+completa de saída de texto. [targets.md](targets.md) documenta inicialização de
+targets, consultas de registro e host, `TargetData` com dono, consultas de
+layout e `ByteOrder`. [functions.md](functions.md) documenta
 declarações de funções, parâmetros, propriedades e nomes. [blocks.md](blocks.md)
 documenta blocos básicos, edição, consultas, epochs de exclusão e transições
 entre declaração e definição. [values.md](values.md) documenta handles tipados

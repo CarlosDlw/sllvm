@@ -1105,12 +1105,4 @@ extern "c" {
   func LLVMConsumeError(error: LLVMErrorRef);
   func LLVMCreateStringError(message: *raw c_char) -> LLVMErrorRef;
 
-  // llvm-c/TargetMachine.h
-  func LLVMGetTargetFromTriple(
-    triple: *raw c_char,
-    target: *raw mut LLVMTargetRef,
-    error_message: *raw mut *raw mut c_char,
-  ) -> LLVMBool;
-  func LLVMGetTargetName(target: LLVMTargetRef) -> *raw c_char;
-  func LLVMGetTargetDescription(target: LLVMTargetRef) -> *raw c_char;
 }

@@ -1,5 +1,6 @@
 /seal/cache/
 /seal/target/
 /seal/toolchains/
+/seal/worker/
 /target/
 /.local/

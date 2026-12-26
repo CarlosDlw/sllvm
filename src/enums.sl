@@ -1,5 +1,5 @@
 //! Public wrappers for LLVM 23.1 property, comparison, atomic, tail-call,
-//! and debug-information enums and flag masks.
+//! debug-information, and byte-order enums and flag masks.
 //!
 //! Each enum mirrors the LLVM C enum codes. Unknown numeric codes are
 //! preserved through `Unknown(u32)` on getters; setters reject them with a

@@ -151,6 +151,13 @@ internal type LLVMMemoryBufferRef = *raw mut LLVMOpaqueMemoryBuffer;
 extern type LLVMOpaqueTarget;
 internal type LLVMTargetRef = *raw mut LLVMOpaqueTarget;
 
+/// C `struct LLVMOpaqueTargetData *`, an owned data-layout handle.
+extern type LLVMOpaqueTargetData;
+internal type LLVMTargetDataRef = *raw mut LLVMOpaqueTargetData;
+
+/// C `LLVMByteOrdering`, an enum whose values fit in 32 bits.
+internal type LLVMByteOrdering = c_uint;
+
 /// C `struct LLVMUse *`, a borrowed use-list node.
 extern type LLVMOpaqueUse;
 internal type LLVMUseRef = *raw mut LLVMOpaqueUse;

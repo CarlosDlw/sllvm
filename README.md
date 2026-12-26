@@ -15,11 +15,17 @@ mutable global state.
 ## Status
 
 Phases 0 through 5 are implemented and verified, including slices 5a and 5b.
-Current public capabilities:
+Phase 6 slice 6a adds the target registry, target and triple lookup, host
+queries, owned `TargetData` layouts, and `ByteOrder`. Current public
+capabilities:
 
 - `Error` and `ErrorKind` for typed, fallible operations with LLVM messages,
   including `IoFailed` and `LinkFailed`;
-- LLVM version checks and idempotent target-registry initialization;
+- LLVM version checks and idempotent target-registry initialization, including
+  native host validation;
+- `Target` registry enumeration and lookup, `ByteOrder`, host triple, triple
+  normalization, and host CPU queries, plus owned `TargetData` layouts with
+  size, alignment, pointer, offset, and intptr queries;
 - `Context` ownership with options and opt-in diagnostic capture;
 - `Type` handles, `TypeKind`, type constructors for integers, bytes, floating
   formats, pointers, functions, literal and identified structs with named
@@ -103,9 +109,9 @@ returns `i32 42`.
 - [Documentação em português do Brasil](docs/pt_br/README.md)
 
 Guides cover the context, types, constants and constant expressions, modules,
-I/O, functions, globals and property enums, basic blocks, typed values, generic
-`Value`, attributes, builder, metadata, and debug information in both
-languages.
+I/O, targets and data layouts, functions, globals and property enums, basic
+blocks, typed values, generic `Value`, attributes, builder, metadata, and debug
+information in both languages.
 
 ## Project layout
 

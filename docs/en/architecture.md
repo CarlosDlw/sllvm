@@ -74,7 +74,8 @@ Its files are:
 | `ffi/init.sl` | Target registry initializer declarations for all backends in `libLLVM`. |
 | `ffi/raw.sl` | Safe internal wrappers around the unsafe version and initialization calls. |
 | `ffi/strings.sl` | C string conversion, UTF-8 handling, error references, and owned LLVM messages. |
-| `ffi/target.sl` | Target lookup and target name conversion. |
+| `ffi/target_registry.sl` | Raw target enumeration, lookup, name/description copies, availability flags, host triple/CPU/features, and triple normalization. |
+| `ffi/target_data.sl` | Raw `TargetData` creation/snapshot/disposal, layout-string copies, byte order, pointer sizes, intptr-in-context types, type sizes and alignments, preferred global alignment, and struct offset queries. |
 | `ffi/memory_buffer.sl` | Internal owning `RawMemoryBuffer` wrapper with from-file loading, byte views, and `Drop`. |
 | `ffi/context.sl` | Context creation, configuration, diagnostic callback, owned diagnostic sink, and scoped diagnostic handler capture. |
 | `ffi/types.sl` | Raw type constructors, type-kind validation, owner checks, and type printing. |
@@ -148,6 +149,8 @@ Its files are:
 | `ffi/builder_operations_tests.sl` | Unit tests for 3c raw builder, sync-scope, aggregate, atomic, and instruction-utility wrappers. |
 | `ffi/debug_builder_tests.sl` | Unit tests for raw DIBuilder handles, kind and string validation, debug records, debug queries, and disposer lifecycle. |
 | `ffi/debug_types_tests.sl` | Unit tests for raw debug type constructors, validation errors, type arrays, replacement, and module debug state. |
+| `ffi/target_registry_tests.sl` | Unit tests for null target handles, lookup with and without messages, owned-message disposal, name/description copies, NUL names, byte-order enum conversion, and registry termination. |
+| `ffi/target_data_tests.sl` | Unit tests for null TargetData/type/global handles, owned layout disposal, borrowed module-layout snapshots, layout-string message disposal, raw query guards, and invalid enum codes. |
 
 Every `unsafe` block documents its invariant: non-null, live owner, initialized,
 and ABI-correct arguments.
@@ -156,16 +159,16 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `MemoryBuffer`, `write_file_atomic`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `DIDerivedType`, `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`, `DISubrangeType`, `DIStringType`, `DEBUG_METADATA_VERSION`, `debug_metadata_version`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `initialize_native_targets`, `Target`, `TargetData`, `ByteOrder`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `MemoryBuffer`, `write_file_atomic`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `DIDerivedType`, `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`, `DISubrangeType`, `DIStringType`, `DEBUG_METADATA_VERSION`, `debug_metadata_version`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `IoFailed`, `LinkFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
-| `targets` | `initialize`, returning `Result<(), Error>`. |
+| `targets` | `initialize` and `initialize_native`; `Target` with `all`, `by_name`, `from_triple`, `host`, `name`, `description`, `has_jit`, `has_target_machine`, `has_asm_backend`, and `is_same`; `host_triple`, `normalize_triple`, `host_cpu_name`, and `host_cpu_features`; `TargetData` with `from_layout`, `from_module`, `layout_string`, `size_in_bits`, `store_size`, `abi_size`, `abi_alignment`, `call_frame_alignment`, `preferred_alignment`, `preferred_global_alignment`, `element_at_offset`, `offset_of_element`, `pointer_size`, `pointer_size_for_address_space`, `byte_order`, `intptr_type`, and `intptr_type_for_address_space`; and `ByteOrder` from `enums`. |
 | `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `sync_scope_id`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
 | `types` | `Type` with `context`, `is_same`, `print_to_string`, `kind`, classification predicates, detailed queries, `set_struct_body`, struct queries, and target-extension queries; `TypeKind` with `name`, `label`, and formatted output; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, `vector_type`, `scalable_vector_type`, and `target_ext_type`, plus `named_type` lookup. |
 | `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, `print_to_string`, `write_ir_to_file`, `write_bitcode_to_memory_buffer`, `write_bitcode_to_file`, `parse_ir`, `parse_ir_file`, `parse_ir_buffer`, `parse_bitcode`, `parse_bitcode_file`, `parse_bitcode_buffer`, `clone`, `link_from`, `inline_asm`, `set_inline_asm`, and `append_inline_asm`. |
 | `io` | `MemoryBuffer` with `from_bytes`, `from_file`, `len`, `is_empty`, `bytes`, and `to_vec`; `write_file_atomic`. |
 | `functions` | `Function` with `name`, `set_name`, `function_type`, `verify`, `is_declaration`, `is_definition`, `is_same`, `param_count`, `param`, `to_value`, linkage/visibility/DLL/unnamed/alignment/section/calling-convention/GC/personality/comdat properties, and `Value` property access; `Parameter` with `name`, `set_name`, `param_type`, `is_same`, and `to_value`; `Module` methods `add_function`, `function_count`, `function_at`, and `named_function`. |
-| `enums` | `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, and `TailCallKind` with `code`, `name`, equality including `Unknown(u32)`, and `Format`. |
+| `enums` | `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `TailCallKind`, and `ByteOrder` with `code`, `name`, equality including `Unknown(u32)`, and `Format`. |
 | `attributes` | `Attribute`, `AttributeKind`, `AttributeLocation`, and `EnumAttribute`; context constructors; queries; and validated CRUD on functions, parameters, returns, and call sites. |
 | `globals` | `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, and `Comdat`; module creation, lookup, count/at iteration, address spaces, properties, initializers, thread-local/externally-initialized state, aliasee/resolver access, validated deletion, and `Value` conversions. |
 | `blocks` | `BasicBlock` with `name`, `set_name`, `is_same`, `to_value`, `function`, `next_block`, `previous_block`, `terminator`, `instruction_count`, `first_instruction`, `last_instruction`, `instruction_at`, `predecessor_count`, and `predecessor_at`; `Function` methods `basic_block_count`, `append_basic_block`, `insert_basic_block_before`, `insert_basic_block_after`, `last_basic_block`, `move_basic_block_before`, `move_basic_block_after`, `delete_basic_block`, `entry_block`, `basic_block_at`, and `named_basic_block`. |
@@ -191,9 +194,12 @@ borrowed handles tied to their module and context regions. `IntValue<'m, 'ctx>`,
 `FunctionValue<'m, 'ctx>`, `InstructionValue<'m, 'ctx>`, `Value<'m, 'ctx>`,
 `GlobalVariable<'m, 'ctx>`, `GlobalAlias<'m, 'ctx>`,
 `GlobalIFunc<'m, 'ctx>`, and `Comdat<'m, 'ctx>` are `Copy` and `Clone`
-borrowed handles tied to their module and context regions. `MemoryBuffer`
-owns one LLVM memory buffer independently of every context and implements
-`Drop`. Property enums are `Copy` values with `PartialEq` and `Eq`.
+borrowed handles tied to their module and context regions. `Target` is a `Copy`
+and `Clone` borrowed handle over LLVM's process-global registry. `TargetData`
+owns one LLVM data layout independently of every context and module and
+implements `Drop`. `MemoryBuffer` owns one LLVM memory buffer independently of
+every context and implements `Drop`. Property enums and `ByteOrder` are `Copy`
+values with `PartialEq` and `Eq`.
 `Builder<'m, 'ctx>` owns its LLVM builder, borrows the module, and implements
 `Drop`.
 
@@ -610,6 +616,29 @@ more than once. Initialization changes process-global LLVM state and is
 documented as single-thread-confined; sllvm keeps no mutable global state of
 its own.
 
+`targets::initialize_native()` (re-exported as `initialize_native_targets()`)
+runs the same checks and initializer set, then resolves LLVM's default host
+triple and confirms that the host target reports target-machine and asm-backend
+support. A version mismatch returns `UnsupportedVersion`; an unresolvable host
+triple or missing host backend returns `InvalidArgument` with a message.
+
+Every public target, triple, host, `TargetData`, and future `TargetMachine`
+entry point calls the version check and full initialization internally.
+`Target` enumerates and looks up registry entries by name, triple, or host and
+copies name/description strings before return; `Target::all` maps allocation
+failure to `AllocationFailed`. `host_triple`, `normalize_triple` (which
+normalizes the empty string to `unknown`), `host_cpu_name`, and
+`host_cpu_features` return owned strings copied from LLVM messages, disposed on
+every path. `TargetData` validates layout strings through the same parser as
+`Module::set_data_layout`, snapshots modules through
+`LLVMCopyStringRepOfTargetData` plus `LLVMCreateTargetData`, and disposes its
+layout exactly once. Its queries validate fixed-size types, struct categories,
+index/offset bounds, and global-variable liveness before LLVM. `ByteOrder`
+mirrors `LLVMByteOrdering` with `BigEndian`, `LittleEndian`, and
+`Unknown(u32)`.
+
+See [targets.md](targets.md) for the complete 6a surface.
+
 ## Safety model
 
 - Public signatures, fields, and type aliases contain no raw pointers, C
@@ -643,6 +672,13 @@ its own.
   positions return typed `InvalidArgument` errors. Global type categories, alias
   targets, IFunc resolvers, deletion preconditions, and block-address pins are
   checked before LLVM can reach an assertion.
+- `Target` is a borrowed `Copy` handle over LLVM's process-global registry and
+  never disposes the entry. `TargetData` owns its layout, validates layout
+  strings, struct categories, fixed-size types, and index/offset bounds before
+  LLVM, and disposes its allocation exactly once. `host_triple`,
+  `normalize_triple`, `host_cpu_name`, `host_cpu_features`, target names and
+  descriptions, and layout strings copy LLVM-owned text and dispose it on every
+  path; invalid UTF-8 and interior NUL bytes return typed errors.
 - `Builder<'m, 'ctx>` owns and drops its LLVM builder; its module borrow
   prevents dropping or mutably borrowing the module while it is live. All
   builder operations validate positions, ownership, operand and branch types,

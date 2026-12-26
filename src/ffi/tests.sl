@@ -214,7 +214,7 @@ func memory_buffer_name_rejects_interior_nul() {
 @test
 func target_lookup_failure_copies_and_disposes_llvm_message() {
   raw_initialize_targets();
-  match target_from_triple("not-a-real-llvm-triple-zzz") {
+      match raw_target_from_triple("not-a-real-llvm-triple-zzz") {
     Result::Ok(_) => panic("an unknown triple must fail"),
     Result::Err(error) => {
       let kind = error.kind();
@@ -232,11 +232,11 @@ func target_lookup_failure_copies_and_disposes_llvm_message() {
 func initialization_registers_targets_and_is_idempotent() {
   raw_initialize_targets();
   raw_initialize_targets();
-  let target = match target_from_triple("x86_64-unknown-linux-gnu") {
+  let target = match raw_target_from_triple("x86_64-unknown-linux-gnu") {
     Result::Ok(value) => value,
     Result::Err(_) => panic("the host target must resolve after initialization"),
   };
-  let name = match target_name(target) {
+  let name = match raw_target_name(target) {
     Result::Ok(value) => value,
     Result::Err(_) => panic("the target name must copy"),
   };

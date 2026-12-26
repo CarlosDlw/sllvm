@@ -10,7 +10,10 @@
 //! - [`Error`] and [`ErrorKind`] for every fallible operation;
 //! - [`LlvmVersion`], [`llvm_version`], and [`require_supported_version`] for
 //!   the LLVM 23.1 baseline;
-//! - [`initialize_targets`] for idempotent target-registry initialization;
+//! - [`initialize_targets`] and [`initialize_native_targets`] for idempotent
+//!   target-registry initialization, [`Target`] for borrowed registry entries,
+//!   triple and host helpers in `targets`, [`TargetData`] for owned layout
+//!   queries, and [`ByteOrder`] for data-layout byte ordering;
 //! - [`Context`], [`ContextOptions`], [`Diagnostic`], and
 //!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;
 //! - [`Type`], [`TypeKind`], and context type constructors for integers,
@@ -176,4 +179,8 @@ public use support::SUPPORTED_LLVM_MINOR;
 public use support::is_supported_version;
 public use support::llvm_version;
 public use support::require_supported_version;
+public use enums::ByteOrder;
+public use targets::Target;
+public use targets::TargetData;
 public use targets::initialize as initialize_targets;
+public use targets::initialize_native as initialize_native_targets;
