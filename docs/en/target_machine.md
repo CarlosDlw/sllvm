@@ -160,7 +160,9 @@ LLVM is called.
 `LLVMAddAnalysisPasses` is intentionally not wrapped. It requires a legacy
 `LLVMPassManagerRef`, and sllvm excludes the legacy pass manager. Phase 7
 integrates the target machine directly with the new pass manager through
-`LLVMRunPasses`.
+`LLVMRunPasses` and `LLVMRunPassesOnFunction` from the `passes` module; see
+[passes.md](passes.md) for `PassBuilderOptions`, presets, pipeline runners,
+and stale-handle rules.
 
 ## Native object and assembly emission
 

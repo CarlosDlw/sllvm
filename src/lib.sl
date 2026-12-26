@@ -21,6 +21,10 @@
 //!   [`CodeGenOptimizationLevel`], [`RelocationMode`], [`CodeModel`],
 //!   [`GlobalISelAbortMode`], and [`CodeGenFileType`] for options, selection
 //!   behavior, and output format;
+//! - [`PassBuilderOptions`], [`PassPipelinePreset`], [`run_passes`], and
+//!   [`run_passes_on_function`] for New Pass Manager options, standard
+//!   optimization presets, validated module and function pipelines, and
+//!   conservative handle-epoch invalidation after every pass run;
 //! - [`Context`], [`ContextOptions`], [`Diagnostic`], and
 //!   [`DiagnosticSeverity`] for LLVM context ownership and diagnostic capture;
 //! - [`Type`], [`TypeKind`], and context type constructors for integers,
@@ -81,9 +85,9 @@
 //!   options.
 //!
 //! The package exposes the modules `error`, `support`, `targets`,
-//! `target_machine`, `context`, `types`, `modules`, `functions`, `blocks`,
-//! `values`, `attributes`, `builder`, `metadata`, `debug`, `enums`, `globals`,
-//! and `io`, and re-exports their principal items here.
+//! `target_machine`, `passes`, `context`, `types`, `modules`, `functions`,
+//! `blocks`, `values`, `attributes`, `builder`, `metadata`, `debug`, `enums`,
+//! `globals`, and `io`, and re-exports their principal items here.
 
 public use context::Context;
 public use context::ContextOptions;
@@ -196,6 +200,10 @@ public use enums::GlobalISelAbortMode;
 public use enums::RelocationMode;
 public use target_machine::TargetMachine;
 public use target_machine::TargetMachineOptions;
+public use passes::PassBuilderOptions;
+public use passes::PassPipelinePreset;
+public use passes::run_passes;
+public use passes::run_passes_on_function;
 public use targets::Target;
 public use targets::TargetData;
 public use targets::initialize as initialize_targets;

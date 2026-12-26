@@ -162,7 +162,9 @@ chamar o LLVM.
 `LLVMAddAnalysisPasses` não é envolvido intencionalmente. Ele exige um
 `LLVMPassManagerRef` legado, e o sllvm exclui o gerenciador de passes legado. A
 Fase 7 integra a target machine diretamente ao novo gerenciador de passes por
-`LLVMRunPasses`.
+`LLVMRunPasses` e `LLVMRunPassesOnFunction` do módulo `passes`; veja
+[passes.md](passes.md) para `PassBuilderOptions`, presets, runners de pipeline
+e regras de handles obsoletos.
 
 ## Emissão nativa de objeto e assembly
 

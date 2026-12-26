@@ -37,10 +37,10 @@ functions do not leak into this layer.
 
 The current public modules are `sllvm` (root facade and re-exports),
 `sllvm::error`, `sllvm::support`, `sllvm::targets`, `sllvm::target_machine`,
-`sllvm::context`, `sllvm::types`, `sllvm::modules`, `sllvm::functions`,
-`sllvm::blocks`, `sllvm::values`, `sllvm::builder`, `sllvm::metadata`,
-`sllvm::debug`, `sllvm::enums`, `sllvm::globals`, `sllvm::attributes`, and
-`sllvm::io`.
+`sllvm::passes`, `sllvm::context`, `sllvm::types`, `sllvm::modules`,
+`sllvm::functions`, `sllvm::blocks`, `sllvm::values`, `sllvm::builder`,
+`sllvm::metadata`, `sllvm::debug`, `sllvm::enums`, `sllvm::globals`,
+`sllvm::attributes`, and `sllvm::io`.
 
 ### Internal safe helpers
 
@@ -79,6 +79,7 @@ Its files are:
 | `ffi/target_data.sl` | Raw `TargetData` creation/snapshot/disposal, layout-string copies, byte order, pointer sizes, intptr-in-context types, type sizes and alignments, preferred global alignment, and struct offset queries. |
 | `ffi/target_machine.sl` | Raw target-machine options creation, disposal, and setters; machine creation with null-result mapping; triple/CPU/features getters; owned data-layout creation; boolean toggles; abort-mode validation; and target-dependent function attributes. |
 | `ffi/target_emission.sl` | Raw `LLVMTargetMachineEmitToMemoryBuffer` declaration and wrapper with file-kind validation, null-handle checks, owned-buffer transfer, failure buffer disposal, and copied or synthesized error messages. |
+| `ffi/pass_builder.sl` | Raw New Pass Manager option create/dispose/setters, boolean flag conversion, AA borrowed-pointer installation with owned buffer validation, inliner threshold range validation, module and function pass runners, and consumed error-reference message copying and disposal. |
 | `ffi/memory_buffer.sl` | Internal owning `RawMemoryBuffer` wrapper with from-file loading, owned LLVM buffer transfer, byte views, and `Drop`. |
 | `ffi/context.sl` | Context creation, configuration, diagnostic callback, owned diagnostic sink, and scoped diagnostic handler capture. |
 | `ffi/types.sl` | Raw type constructors, type-kind validation, owner checks, and type printing. |
@@ -156,6 +157,7 @@ Its files are:
 | `ffi/target_data_tests.sl` | Unit tests for null TargetData/type/global handles, owned layout disposal, borrowed module-layout snapshots, layout-string message disposal, raw query guards, and invalid enum codes. |
 | `ffi/target_machine_tests.sl` | Unit tests for null target-machine options/machine/target handles, option and abort-mode code validation, machine creation null-result mapping, getter message disposal, data-layout ownership, null-safe toggles, and target-dependent attribute validation. |
 | `ffi/target_emission_tests.sl` | Unit tests for raw emission null handles, invalid file-kind codes rejected before LLVM, owned buffer transfer, failed-result buffer disposal, missing-message synthesis, LLVM message disposal, and all-category epoch bumps. |
+| `ffi/pass_builder_tests.sl` | Unit tests for null pass-builder option handles, boolean flag conversion, empty and NUL AA pipelines, out-of-range inliner thresholds, raw runner null and stale-handle checks, consumed error messages, missing-message fallback, and conservative epoch bumps after pass calls. |
 
 Every `unsafe` block documents its invariant: non-null, live owner, initialized,
 and ABI-correct arguments.
@@ -164,11 +166,12 @@ and ABI-correct arguments.
 
 | Module | Public items |
 |--------|--------------|
-| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `initialize_native_targets`, `Target`, `TargetData`, `ByteOrder`, `TargetMachine`, `TargetMachineOptions`, `CodeGenOptimizationLevel`, `CodeGenFileType`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `MemoryBuffer`, `write_file_atomic`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `DIDerivedType`, `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`, `DISubrangeType`, `DIStringType`, `DEBUG_METADATA_VERSION`, `debug_metadata_version`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
+| `root` | Re-exports `Error`, `ErrorKind`, `LlvmVersion`, `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `is_supported_version`, `llvm_version`, `require_supported_version`, `initialize_targets`, `initialize_native_targets`, `Target`, `TargetData`, `ByteOrder`, `TargetMachine`, `TargetMachineOptions`, `CodeGenOptimizationLevel`, `CodeGenFileType`, `RelocationMode`, `CodeModel`, `GlobalISelAbortMode`, `PassBuilderOptions`, `PassPipelinePreset`, `run_passes`, `run_passes_on_function`, `Context`, `ContextOptions`, `Diagnostic`, `DiagnosticSeverity`, `Type`, `TypeKind`, `Module`, `MemoryBuffer`, `write_file_atomic`, `Function`, `Parameter`, `BasicBlock`, `IntValue`, `FunctionValue`, `InstructionValue`, `PointerValue`, `StructValue`, `ArrayValue`, `VectorValue`, `Value`, `ConstantValue`, `ValueKind`, `Opcode`, `GEPNoWrapFlags`, `RealConstant`, `InlineAsmValue`, `InlineAsmDialect`, `BlockAddressValue`, `Metadata`, `MetadataKind`, `MetadataValue`, `NamedMetadata`, `ModuleFlag`, `DIBuilder`, `DIFile`, `DICompileUnit`, `DISubprogram`, `DILexicalBlock`, `DILexicalBlockFile`, `DINamespace`, `DIModule`, `DIImportedEntity`, `DIType`, `DIBasicType`, `DISubroutineType`, `DIExpression`, `DIGlobalVariable`, `DIGlobalVariableExpression`, `DILocalVariable`, `DILabel`, `DILocation`, `DIScope`, `DIDerivedType`, `DICompositeType`, `DITypeArray`, `DIEnumerator`, `DISubrange`, `DISubrangeType`, `DIStringType`, `DEBUG_METADATA_VERSION`, `debug_metadata_version`, `Linkage`, `Visibility`, `DLLStorageClass`, `UnnamedAddr`, `CallingConv`, `ThreadLocalMode`, `ComdatSelectionKind`, `FloatValue`, `GlobalVariable`, `GlobalAlias`, `GlobalIFunc`, `Comdat`, `Attribute`, `AttributeKind`, `AttributeLocation`, `EnumAttribute`, `IntPredicate`, `RealPredicate`, `AtomicOrdering`, `AtomicRMWBinOp`, `ModuleFlagBehavior`, `DWARFSourceLanguage`, `DWARFEmissionKind`, `ChecksumKind`, `TypeEncoding`, `DebugFlag`, `DebugFlags`, `TailCallKind`, `LoadOptions`, `StoreOptions`, `AtomicCmpXchgOptions`, `FastMathFlags`, `IntegerArithmeticFlags`, and `Builder`. |
 | `error` | `ErrorKind` with `NulInString`, `InvalidUtf8`, `NullHandle`, `InvalidArgument`, `WrongOwner`, `VerifyFailed`, `EmitFailed`, `IoFailed`, `LinkFailed`, `PassPipelineFailed`, `UnsupportedVersion`, `LlvmMessage`, and `AllocationFailed`; `Error` with `new`, `with_message`, `kind`, `message`, and `is`; `ErrorKind::name`. |
 | `support` | `SUPPORTED_LLVM_MAJOR`, `SUPPORTED_LLVM_MINOR`, `LlvmVersion`, `llvm_version`, `is_supported_version`, and `require_supported_version`. |
 | `targets` | `initialize` and `initialize_native`; `Target` with `all`, `by_name`, `from_triple`, `host`, `name`, `description`, `has_jit`, `has_target_machine`, `has_asm_backend`, and `is_same`; `host_triple`, `normalize_triple`, `host_cpu_name`, and `host_cpu_features`; `TargetData` with `from_layout`, `from_module`, `layout_string`, `size_in_bits`, `store_size`, `abi_size`, `abi_alignment`, `call_frame_alignment`, `preferred_alignment`, `preferred_global_alignment`, `element_at_offset`, `offset_of_element`, `pointer_size`, `pointer_size_for_address_space`, `byte_order`, `intptr_type`, and `intptr_type_for_address_space`; and `ByteOrder` from `enums`. |
 | `target_machine` | `TargetMachineOptions` with `new`, `set_cpu`, `set_features`, `set_abi`, `set_optimization_level`, `set_relocation_mode`, and `set_code_model`; `TargetMachine` with `new`, `target`, `triple`, `cpu`, `features`, `data_layout`, `configure_module`, `set_asm_verbosity`, `set_fast_isel`, `set_global_isel`, `set_global_isel_abort`, and `set_machine_outliner`, plus `emit_to_memory_buffer`, `emit_object_to_memory_buffer`, `emit_assembly_to_memory_buffer`, `emit_to_file`, `emit_object_to_file`, and `emit_assembly_to_file`; `CodeGenOptimizationLevel`, `CodeGenFileType`, `RelocationMode`, `CodeModel`, and `GlobalISelAbortMode` from `enums`. |
+| `passes` | `PassBuilderOptions` with `new`, `set_verify_each`, `set_debug_logging`, `set_aa_pipeline`, `set_loop_interleaving`, `set_loop_vectorization`, `set_slp_vectorization`, `set_loop_unrolling`, `set_forget_all_scev_in_loop_unroll`, `set_licm_mssa_opt_cap`, `set_licm_mssa_no_acc_for_promotion_cap`, `set_call_graph_profile`, `set_merge_functions`, and `set_inliner_threshold`; `PassPipelinePreset` with `O0`, `O1`, `O2`, `O3`, `Os`, `Oz`, `name`, and `pipeline`; `run_passes` and `run_passes_on_function`. |
 | `context` | `Context` with `new`, `with_options`, `set_discard_value_names`, `should_discard_value_names`, `sync_scope_id`, `enable_diagnostics`, `disable_diagnostics`, `diagnostics_enabled`, `diagnostic_count`, `take_diagnostics`, `clear_diagnostics`, and `discarded_diagnostic_count`; `ContextOptions`; `Diagnostic` with `severity` and `message`; `DiagnosticSeverity`. |
 | `types` | `Type` with `context`, `is_same`, `print_to_string`, `kind`, classification predicates, detailed queries, `set_struct_body`, struct queries, and target-extension queries; `TypeKind` with `name`, `label`, and formatted output; `Context` constructors `void_type`, `int1_type`, `int8_type`, `int16_type`, `int32_type`, `int64_type`, `int128_type`, `int_type`, `byte_type`, `half_type`, `bfloat_type`, `float_type`, `double_type`, `x86_fp80_type`, `fp128_type`, `ppc_fp128_type`, `label_type`, `metadata_type`, `token_type`, `x86_amx_type`, `pointer_type`, `pointer_type_with_address_space`, `function_type`, `struct_type`, `opaque_struct_type`, `array_type`, `vector_type`, `scalable_vector_type`, and `target_ext_type`, plus `named_type` lookup. |
 | `modules` | `Module` with `new`, `context`, `identifier`, `set_identifier`, `source_filename`, `set_source_filename`, `target_triple`, `set_target_triple`, `data_layout`, `set_data_layout`, `verify`, `print_to_string`, `write_ir_to_file`, `write_bitcode_to_memory_buffer`, `write_bitcode_to_file`, `parse_ir`, `parse_ir_file`, `parse_ir_buffer`, `parse_bitcode`, `parse_bitcode_file`, `parse_bitcode_buffer`, `clone`, `link_from`, `inline_asm`, `set_inline_asm`, and `append_inline_asm`. |
@@ -678,18 +681,34 @@ conservatively because codegen can mutate IR and replace the module layout;
 stale handles are rejected with typed errors. `LLVMTargetMachineEmitToFile` is
 not declared.
 
+`PassBuilderOptions` owns its LLVM options allocation and the copied AA pipeline
+buffer, because LLVM retains that pointer without copying. Setters validate the
+handle, non-empty NUL-free AA text, and the 32-bit signed inliner threshold
+before calling LLVM. `PassPipelinePreset` exposes the exact standard New Pass
+Manager preset strings. `run_passes` validates non-empty pipeline text, rejects
+combined pipelines containing the LLVM 23 removed `default<Os>` or
+`default<Oz>` tokens before LLVM, verifies the module before calling LLVM,
+attaches `optsize` or `minsize` for the exact size presets, runs
+`LLVMRunPasses`, consumes and disposes any error reference into
+`PassPipelineFailed`, bumps all module handle epochs conservatively on success
+and failure, and post-verifies the module when `set_verify_each(true)` is
+active. `run_passes_on_function` rejects module presets and runs function
+pipelines through `LLVMRunPassesOnFunction` with the same validation, epoch,
+and post-verification rules.
+
 See [targets.md](targets.md) for the complete 6a surface,
-[target_machine.md](target_machine.md) for the 6b surface, and
-[codegen.md](codegen.md) for the complete 6c emission surface.
+[target_machine.md](target_machine.md) for the 6b surface,
+[codegen.md](codegen.md) for the complete 6c emission surface, and
+[passes.md](passes.md) for the complete Phase 7 pass-pipeline surface.
 
 ## Safety model
 
 - Public signatures, fields, and type aliases contain no raw pointers, C
   scalar types, opaque LLVM handles, or `unsafe`.
 - The public API snapshot exposes `root`, `error`, `support`, `targets`,
-  `target_machine`, `context`, `types`, `modules`, `functions`, `blocks`,
-  `values`, `builder`, `metadata`, `enums`, `globals`, and `attributes`; `ffi` is present in metadata as unexposed
-  and has no public items.
+  `target_machine`, `passes`, `context`, `types`, `modules`, `functions`,
+  `blocks`, `values`, `builder`, `metadata`, `enums`, `globals`, `attributes`,
+  and `io`; `ffi` is present in metadata as unexposed and has no public items.
 - `LlvmVersion` is a `Copy` value type; `Error` owns its message copy.
 - LLVM-owned messages and memory buffers are owned and disposed by private
   wrappers, never by callers.
@@ -730,6 +749,13 @@ See [targets.md](targets.md) for the complete 6a surface,
   fails, and toggles ignore null handles defensively.
 - `Function::add_target_dependent_attr` validates the module global-value epoch,
   non-empty attribute names, and interior NUL bytes before calling LLVM.
+- `PassBuilderOptions` owns its LLVM allocation and the copied AA pipeline
+  buffer, replacing it only after validation; option setters validate handles,
+  NUL-free text, and the inliner threshold range before LLVM. Both runners
+  validate pipeline text, function handles, and module IR before LLVM, consume
+  every returned LLVM error reference, and bump all module handle epochs after
+  every LLVM pass call, on success and on failure; stale handles return typed
+  errors.
 - `Builder<'m, 'ctx>` owns and drops its LLVM builder; its module borrow
   prevents dropping or mutably borrowing the module while it is live. All
   builder operations validate positions, ownership, operand and branch types,

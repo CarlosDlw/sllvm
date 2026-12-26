@@ -27,7 +27,12 @@ triple/CPU/features/data-layout getters, module configuration with rollback,
 codegen toggles, and target-dependent function attributes. Phase 6 slice 6c
 adds native object and assembly emission to owned memory buffers or atomic
 files, `CodeGenFileType`, compatibility and verification gates, and epoch
-invalidation of stale handles after emission. sllvm currently provides:
+invalidation of stale handles after emission. Phase 7 adds the New Pass
+Manager surface in the `passes` module: typed `PassBuilderOptions`,
+`PassPipelinePreset`, validated module and function pipeline runners, LLVM 23
+`optsize`/`minsize` handling for `Os`/`Oz`, typed `PassPipelineFailed`
+errors, and conservative stale-handle invalidation after every pass run.
+sllvm currently provides:
 
 - `Error` and `ErrorKind` for fallible operations, with human and developer
   formatting and `std::error::Error`;
@@ -55,6 +60,11 @@ invalidation of stale handles after emission. sllvm currently provides:
   codegen toggles, target-dependent function attributes, and native object or
   assembly emission to owned memory buffers or atomically written files, with
   stale-handle invalidation after emission;
+- `PassBuilderOptions`, `PassPipelinePreset`, `run_passes`, and
+  `run_passes_on_function` for New Pass Manager options, standard optimization
+  presets, validated module and function pipelines, LLVM 23 size-preset
+  attributes, typed pipeline errors, and stale-handle invalidation after every
+  pass run;
 - `Context`, `ContextOptions`, `Diagnostic`, and `DiagnosticSeverity` for LLVM
   context ownership, discard-value-names control, and opt-in diagnostic
   capture;
@@ -141,11 +151,11 @@ invalidation of stale handles after emission. sllvm currently provides:
   declarations.
 
 Public modules are `sllvm`, `sllvm::error`, `sllvm::support`, `sllvm::targets`,
-`sllvm::target_machine`, `sllvm::context`, `sllvm::types`, `sllvm::modules`,
-`sllvm::functions`, `sllvm::blocks`, `sllvm::values`, `sllvm::builder`,
-`sllvm::metadata`, `sllvm::debug`, `sllvm::enums`, `sllvm::globals`,
-`sllvm::attributes`, and `sllvm::io`. The internal `ffi` layer is not exposed.
-Later pass pipeline and JIT APIs are not implemented yet;
+`sllvm::target_machine`, `sllvm::passes`, `sllvm::context`, `sllvm::types`,
+`sllvm::modules`, `sllvm::functions`, `sllvm::blocks`, `sllvm::values`,
+`sllvm::builder`, `sllvm::metadata`, `sllvm::debug`, `sllvm::enums`,
+`sllvm::globals`, `sllvm::attributes`, and `sllvm::io`. The internal `ffi`
+layer is not exposed. The JIT API is not implemented yet;
 [architecture.md](architecture.md) explains the layer and safety model they
 build on.
 
@@ -174,6 +184,7 @@ $ seal doc --project . --format json
 | `src/support.sl` | Runtime LLVM version, baseline constants, and compatibility checks. |
 | `src/targets.sl` | Target registry initialization and native host validation; `src/targets/registry.sl` adds `Target` enumeration, lookup, and queries; `src/targets/triple.sl` adds host triple, normalization, and host CPU helpers; `src/targets/data_layout.sl` adds owned `TargetData` and layout queries. |
 | `src/target_machine.sl` | Module documentation; `src/target_machine/options.sl` adds owned `TargetMachineOptions` and setters; `src/target_machine/machine.sl` adds `TargetMachine` creation, getters, data layout, module configuration, toggles, and `Drop`; `src/target_machine/emission.sl` adds compatibility and verification gates plus object/assembly emission to memory buffers and atomic files. |
+| `src/passes.sl` | Module documentation; `src/passes/preset.sl` adds `PassPipelinePreset`; `src/passes/options.sl` adds owned `PassBuilderOptions` and validated setters; `src/passes/run.sl` adds pipeline validation, LLVM 23 size-attribute handling, module and function runners, post-run verification, and handle invalidation. |
 | `src/context.sl` | `Context` ownership, options, and diagnostic capture. |
 | `src/types.sl` | `Type` borrowed handles; `src/types/scalars.sl`, `src/types/special.sl`, and `src/types/compound.sl` hold the `Context` constructors; `src/types/structs.sl` holds named lookup, struct queries, and body updates; `src/types/target_ext.sl` holds target-extension construction and queries; `src/types/kind.sl` holds `TypeKind`; `src/types/queries.sl` holds classification and structure queries. |
 | `src/modules.sl` | Owning `Module` with context borrow, metadata methods, verification, and printing; `src/modules/io.sl` adds IR/bitcode output, `src/modules/input.sl` adds IR/bitcode parsing, `src/modules/composition.sl` adds cloning and linking, and `src/modules/inline_asm.sl` adds module inline assembly. |
@@ -187,7 +198,7 @@ $ seal doc --project . --format json
 | `src/metadata.sl` | `Metadata` and `MetadataValue` handles, strings, nodes, and ownership checks; `src/metadata/` adds `MetadataKind`, metadata queries, `NamedMetadata`, module flags, and metadata attachments. |
 | `src/debug.sl` | Debug handles and `DIBuilder`; `src/debug/text.sl` parses LLVM metadata text; `src/debug/scopes.sl`, `types.sl`, `derived.sl`, `composite.sl`, `type_array.sl`, `enumerator.sl`, `subrange.sl`, `subrange_type.sl`, `string_type.sl`, `type_builder.sl`, `module_debug.sl`, `variables.sl`, `locations.sl`, `attachments.sl`, and `builder.sl` add scopes, the complete debug type surface, module debug state, variables, expressions, locations, debug records, and subprogram attachment. |
 | `src/builder.sl` | Owning `Builder` positions, epoch-validated positions, and lifecycle; `src/builder/instructions.sl` adds constants, calls, and basic terminators; `src/builder/arithmetic.sl` and `integer_flags.sl` add integer arithmetic and flags; `bitwise.sl`, `floating.sl`, `comparisons.sl`, `casts.sl`, `casts_pointer.sl`, and `terminators.sl` add bitwise, floating-point, comparison, cast, and extended terminator builders; `memory.sl`, `memory_options.sl`, `gep.sl`, `atomic.sl`, `intrinsics.sl`, `aggregate.sl`, `calls.sl`, and `operand_checks.sl` add memory, GEP, atomic, intrinsic, aggregate/vector, and value-based call builders; `flags.sl` adds flag value types. |
-| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/global/enum/block/value/builder/target-machine/emission wrappers, epochs, and FFI unit tests. |
+| `src/ffi/` | Private FFI declarations, handle types, conversions, owned buffers, context/type/module/function/global/enum/block/value/builder/target-machine/emission/pass-builder wrappers, epochs, and FFI unit tests. |
 | `tests/foundation.sl` | Consumer integration tests for linkage, version, errors, and target initialization. |
 | `tests/targets.sl` | Consumer integration tests for target initialization, registry enumeration and lookup, host resolution, availability flags, triple normalization, host CPU queries, and typed lookup errors. |
 | `tests/target_data.sl` | Consumer integration tests for owned `TargetData` creation, layout round trips, scalar and aggregate queries, struct offsets, address spaces and intptr types, byte order, module snapshots, validation errors, and repeated create/drop. |
@@ -196,6 +207,8 @@ $ seal doc --project . --format json
 | `tests/native_link.sl` | Consumer integration tests that link and run the emitted object and the emitted assembly through the host compiler driver, asserting exit status 42 and failing clearly without a driver. |
 | `tests/cross_target_emission.sl` | Consumer integration tests that select an installed non-host target with target-machine and asm-backend support (AArch64 preferred), emit an object, and check a different ELF machine field from the host object. |
 | `tests/debug_object_emission.sl` | Consumer integration tests that emit a host object from a complete `DIBuilder` debug module and parse the ELF section-name table for `.debug_info`, `.debug_abbrev`, and `.debug_line`. |
+| `tests/passes.sl` | Consumer integration tests for preset and options validation, pipeline folding and DCE, loop vectorization, LLVM 23 `Os`/`Oz` attributes, invalid-pipeline errors preserving the module and gating stale handles, function pipelines, and AA pipeline lifetime across repeated runs. |
+| `tests/pass_pipeline_e2e.sl` | Consumer end-to-end test that optimizes a loop module with every preset, emits an object, links and runs it through the host compiler driver, and checks exit status 55. |
 | `tests/context.sl` | Consumer integration tests for context creation, options, diagnostics controls, and drop safety. |
 | `tests/types.sl` | Consumer integration tests for type constructors, printing, identity, and validation errors. |
 | `tests/type_queries.sl` | Consumer integration tests for extended scalar and special types, `TypeKind`, predicates, detailed queries, and wrong-kind errors. |
@@ -256,7 +269,10 @@ creation, getters, data layouts, module configuration, toggles, and
 target-dependent function attributes. [codegen.md](codegen.md) documents
 native object and assembly emission, `CodeGenFileType`, validation gates,
 atomic file output, handle invalidation, cross-target and debug-section
-behavior, and toolchain notes.
+behavior, and toolchain notes. [passes.md](passes.md) documents
+`PassBuilderOptions`, `PassPipelinePreset`, module and function pipeline
+runners, LLVM 23 `Os`/`Oz` handling, pipeline validation, stale handles, error
+messages, and an end-to-end optimize-emit-link-run example.
 [functions.md](functions.md) documents
 function declarations, parameters, properties, and naming. [blocks.md](blocks.md)
 documents basic blocks, editing, queries, deletion epochs, and

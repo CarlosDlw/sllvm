@@ -14,12 +14,15 @@ mutable global state.
 
 ## Status
 
-Phases 0 through 6 are implemented and verified, including slices 6a, 6b, and
-6c. Phase 6 adds the target registry, target and triple lookup, host queries,
-owned `TargetData` layouts, `ByteOrder`, `TargetMachineOptions` and
-`TargetMachine`, module configuration, codegen toggles, target-dependent
-function attributes, and native object and assembly emission to owned memory
-buffers or atomic files. Current public capabilities:
+Phases 0 through 7 are implemented and verified, including slices 6a, 6b, and
+6c. Phase 7 adds the New Pass Manager surface: typed `PassBuilderOptions`,
+`PassPipelinePreset`, validated module and function pipeline runners, LLVM 23
+size-preset handling, and conservative stale-handle invalidation. Phase 6 adds
+the target registry, target and triple lookup, host queries, owned `TargetData`
+layouts, `ByteOrder`, `TargetMachineOptions` and `TargetMachine`, module
+configuration, codegen toggles, target-dependent function attributes, and
+native object and assembly emission to owned memory buffers or atomic files.
+Current public capabilities:
 
 - `Error` and `ErrorKind` for typed, fallible operations with LLVM messages,
   including `IoFailed`, `LinkFailed`, `EmitFailed`, and `VerifyFailed`;
@@ -35,6 +38,11 @@ buffers or atomic files. Current public capabilities:
   target-dependent function attributes, and native object/assembly emission to
   owned memory buffers or atomically written files, with epoch invalidation of
   stale handles after emission;
+- `PassBuilderOptions`, `PassPipelinePreset`, `run_passes`, and
+  `run_passes_on_function` for New Pass Manager options, standard optimization
+  presets, validated module and function pipelines, LLVM 23 `optsize`/`minsize`
+  handling for `Os`/`Oz`, typed pipeline errors, and stale-handle invalidation
+  after every pass run;
 - `Context` ownership with options and opt-in diagnostic capture;
 - `Type` handles, `TypeKind`, type constructors for integers, bytes, floating
   formats, pointers, functions, literal and identified structs with named
@@ -81,7 +89,7 @@ buffers or atomic files. Current public capabilities:
   GEP, memory intrinsics, aggregate and vector operations, calls, and all
   terminators.
 
-Not yet implemented: optimization pass pipelines and JIT execution.
+Not yet implemented: JIT execution.
 
 ## Example
 
@@ -117,9 +125,9 @@ returns `i32 42`.
 - [Documentação em português do Brasil](docs/pt_br/README.md)
 
 Guides cover the context, types, constants and constant expressions, modules,
-I/O, targets and data layouts, target machines, native code emission,
-functions, globals and property enums, basic blocks, typed values, generic
-`Value`, attributes, builder, metadata, and debug information in both
+I/O, targets and data layouts, target machines, native code emission, pass
+pipelines, functions, globals and property enums, basic blocks, typed values,
+generic `Value`, attributes, builder, metadata, and debug information in both
 languages.
 
 ## Project layout

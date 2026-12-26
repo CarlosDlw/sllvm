@@ -31,7 +31,12 @@ configuração de módulo com rollback, toggles de codegen e atributos de funç�
 dependentes de target. O slice 6c da Fase 6 adiciona emissão nativa de objeto e
 assembly em memory buffers com dono ou arquivos atômicos, `CodeGenFileType`,
 portas de compatibilidade e verificação, e invalidação de handles obsoletos por
-epoch após a emissão. O sllvm fornece atualmente:
+epoch após a emissão. A Fase 7 adiciona a superfície do New Pass Manager no
+módulo `passes`: `PassBuilderOptions` tipadas, `PassPipelinePreset`, runners
+validados de pipelines de módulo e função, tratamento de `optsize`/`minsize` do
+LLVM 23 para `Os`/`Oz`, erros tipados `PassPipelineFailed` e invalidação
+conservadora de handles obsoletos depois de cada execução de passes. O sllvm
+fornece atualmente:
 
 - `Error` e `ErrorKind` para operações falíveis, com formatação humana e de
   desenvolvedor e integração com `std::error::Error`;
@@ -61,6 +66,11 @@ epoch após a emissão. O sllvm fornece atualmente:
   de target e emissão nativa de objeto ou assembly em memory buffers com dono
   ou arquivos escritos atomicamente, com invalidação de handles obsoletos após
   a emissão;
+- `PassBuilderOptions`, `PassPipelinePreset`, `run_passes` e
+  `run_passes_on_function` para opções do New Pass Manager, presets de
+  otimização padrão, pipelines validados de módulo e função, atributos de
+  tamanho do LLVM 23, erros tipados de pipeline e invalidação de handles
+  obsoletos após cada execução de passes;
 - `Context`, `ContextOptions`, `Diagnostic` e `DiagnosticSeverity` para posse
   do contexto do LLVM, controle de descarte de nomes de valores e captura
   opcional de diagnósticos;
@@ -149,13 +159,13 @@ epoch após a emissão. O sllvm fornece atualmente:
   LLVM 23.1.
 
 Os módulos públicos são `sllvm`, `sllvm::error`, `sllvm::support`,
-`sllvm::targets`, `sllvm::target_machine`, `sllvm::context`, `sllvm::types`,
-`sllvm::modules`, `sllvm::functions`, `sllvm::blocks`, `sllvm::values`,
-`sllvm::builder`, `sllvm::metadata`, `sllvm::debug`, `sllvm::enums`,
-`sllvm::globals`, `sllvm::attributes` e `sllvm::io`. A camada interna `ffi` não
-é exposta. APIs posteriores de pipelines de passes e JIT ainda não estão
-implementadas; [architecture.md](architecture.md) explica a camada e o modelo
-de segurança sobre os quais elas serão construídas.
+`sllvm::targets`, `sllvm::target_machine`, `sllvm::passes`, `sllvm::context`,
+`sllvm::types`, `sllvm::modules`, `sllvm::functions`, `sllvm::blocks`,
+`sllvm::values`, `sllvm::builder`, `sllvm::metadata`, `sllvm::debug`,
+`sllvm::enums`, `sllvm::globals`, `sllvm::attributes` e `sllvm::io`. A camada
+interna `ffi` não é exposta. A API de JIT ainda não está implementada;
+[architecture.md](architecture.md) explica a camada e o modelo de segurança
+sobre os quais elas serão construídas.
 
 ## Requisitos
 
@@ -183,6 +193,7 @@ $ seal doc --project . --format json
 | `src/support.sl` | Versão do LLVM em tempo de execução, constantes da linha de base e checagens de compatibilidade. |
 | `src/targets.sl` | Inicialização do registro de targets e validação nativa do host; `src/targets/registry.sl` adiciona enumeração, busca e consultas de `Target`; `src/targets/triple.sl` adiciona triple do host, normalização e helpers de CPU do host; `src/targets/data_layout.sl` adiciona `TargetData` com dono e consultas de layout. |
 | `src/target_machine.sl` | Documentação do módulo; `src/target_machine/options.sl` adiciona `TargetMachineOptions` com dono e setters; `src/target_machine/machine.sl` adiciona criação de `TargetMachine`, getters, layout de dados, configuração de módulo, toggles e `Drop`; `src/target_machine/emission.sl` adiciona portas de compatibilidade e verificação e emissão de objeto/assembly em memory buffers e arquivos atômicos. |
+| `src/passes.sl` | Documentação do módulo; `src/passes/preset.sl` adiciona `PassPipelinePreset`; `src/passes/options.sl` adiciona `PassBuilderOptions` com dono e setters validados; `src/passes/run.sl` adiciona validação de pipelines, tratamento de atributos de tamanho do LLVM 23, runners de módulo e função, verificação após execução e invalidação de handles. |
 | `src/context.sl` | Posse de `Context`, opções e captura de diagnósticos. |
 | `src/types.sl` | Handles emprestados `Type`; `src/types/scalars.sl`, `src/types/special.sl` e `src/types/compound.sl` contêm os construtores em `Context`; `src/types/structs.sl` contém busca nomeada, consultas de struct e atualização de corpo; `src/types/target_ext.sl` contém construção e consultas de target extension; `src/types/kind.sl` contém `TypeKind`; `src/types/queries.sl` contém classificação e consultas de estrutura. |
 | `src/modules.sl` | `Module` com dono, empréstimo de contexto, métodos de metadados, verificação e impressão; `src/modules/io.sl` adiciona saída de IR/bitcode, `src/modules/input.sl` adiciona parsing de IR/bitcode, `src/modules/composition.sl` adiciona clonagem e link, e `src/modules/inline_asm.sl` adiciona assembly inline de módulo. |
@@ -196,7 +207,7 @@ $ seal doc --project . --format json
 | `src/metadata.sl` | Handles `Metadata` e `MetadataValue`, strings, nós e checagens de posse; `src/metadata/` adiciona `MetadataKind`, consultas de metadados, `NamedMetadata`, flags de módulo e anexos de metadados. |
 | `src/debug.sl` | Handles de debug e `DIBuilder`; `src/debug/text.sl` analisa o texto de metadados do LLVM; `src/debug/scopes.sl`, `types.sl`, `derived.sl`, `composite.sl`, `type_array.sl`, `enumerator.sl`, `subrange.sl`, `subrange_type.sl`, `string_type.sl`, `type_builder.sl`, `module_debug.sl`, `variables.sl`, `locations.sl`, `attachments.sl` e `builder.sl` adicionam escopos, a superfície completa de tipos de debug, estado de debug do módulo, variáveis, expressões, localizações, registros de debug e anexo de subprogramas. |
 | `src/builder.sl` | Posições com validação de epoch, ciclo de vida do `Builder` com dono; `src/builder/instructions.sl` adiciona constantes, chamadas e terminadores básicos; `src/builder/arithmetic.sl` e `integer_flags.sl` adicionam aritmética inteira e flags; `bitwise.sl`, `floating.sl`, `comparisons.sl`, `casts.sl`, `casts_pointer.sl` e `terminators.sl` adicionam bit a bit, ponto flutuante, comparações, casts e terminadores estendidos; `memory.sl`, `memory_options.sl`, `gep.sl`, `atomic.sl`, `intrinsics.sl`, `aggregate.sl`, `calls.sl` e `operand_checks.sl` adicionam builders de memória, GEP, atômicos, intrínsecos, agregados/vetores e chamadas por valor; `flags.sl` adiciona tipos de flag. |
-| `src/ffi/` | Declarações FFI privadas, tipos de handle, conversões, buffers com dono, wrappers de contexto/tipos/módulos/funções/globais/enums/blocos/valores/builder/target machine/emissão, epochs e testes unitários do FFI. |
+| `src/ffi/` | Declarações FFI privadas, tipos de handle, conversões, buffers com dono, wrappers de contexto/tipos/módulos/funções/globais/enums/blocos/valores/builder/target machine/emissão/pass builder, epochs e testes unitários do FFI. |
 | `tests/foundation.sl` | Testes de integração de consumidor para link, versão, erros e inicialização de targets. |
 | `tests/targets.sl` | Testes de integração de consumidor para inicialização de targets, enumeração e busca no registro, resolução do host, flags de disponibilidade, normalização de triple, consultas de CPU do host e erros tipados de busca. |
 | `tests/target_data.sl` | Testes de integração de consumidor para criação de `TargetData` com dono, round trips de layout, consultas escalares e de agregados, offsets de struct, espaços de endereço e tipos intptr, ordem de bytes, snapshots de módulo, erros de validação e criação/drop repetidos. |
@@ -205,6 +216,8 @@ $ seal doc --project . --format json
 | `tests/native_link.sl` | Testes de integração de consumidor que linkam e executam o objeto emitido e o assembly emitido pelo driver do compilador host, verificando status de saída 42 e falhando claramente sem driver. |
 | `tests/cross_target_emission.sl` | Testes de integração de consumidor que selecionam um target não host instalado com suporte a target machine e backend de assembly (AArch64 preferido), emitem um objeto e verificam campo machine ELF diferente do objeto host. |
 | `tests/debug_object_emission.sl` | Testes de integração de consumidor que emitem um objeto host de um módulo de debug completo do `DIBuilder` e analisam a tabela de nomes de seções ELF para `.debug_info`, `.debug_abbrev` e `.debug_line`. |
+| `tests/passes.sl` | Testes de integração de consumidor para validação de presets e opções, folding e DCE de pipelines, vetorização de loops, atributos `Os`/`Oz` do LLVM 23, erros de pipeline inválido preservando o módulo e barrando handles obsoletos, pipelines de função e vida útil do pipeline AA em execuções repetidas. |
+| `tests/pass_pipeline_e2e.sl` | Teste de ponta a ponta de consumidor que otimiza um módulo de loop com cada preset, emite um objeto, linka e executa pelo driver do compilador host e verifica o código de saída 55. |
 | `tests/context.sl` | Testes de integração de consumidor para criação de contexto, opções, controles de diagnóstico e segurança no drop. |
 | `tests/types.sl` | Testes de integração de consumidor para construtores de tipos, impressão, identidade e erros de validação. |
 | `tests/type_queries.sl` | Testes de integração de consumidor para tipos escalares e especiais estendidos, `TypeKind`, predicados, consultas detalhadas e erros de categoria errada. |
@@ -265,7 +278,11 @@ de target machine, criação, getters, layouts de dados, configuração de módu
 toggles e atributos de função dependentes de target. [codegen.md](codegen.md)
 documenta emissão nativa de objeto e assembly, `CodeGenFileType`, portas de
 validação, saída atômica de arquivos, invalidação de handles, comportamento
-cross-target e de seções de debug, e notas de toolchain.
+cross-target e de seções de debug, e notas de toolchain. [passes.md](passes.md)
+documenta `PassBuilderOptions`, `PassPipelinePreset`, runners de pipeline de
+módulo e função, tratamento de `Os`/`Oz` do LLVM 23, validação de pipelines,
+handles obsoletos, mensagens de erro e um exemplo de ponta a ponta de
+otimizar, emitir, linkar e executar.
 [functions.md](functions.md) documenta
 declarações de funções, parâmetros, propriedades e nomes. [blocks.md](blocks.md)
 documenta blocos básicos, edição, consultas, epochs de exclusão e transições

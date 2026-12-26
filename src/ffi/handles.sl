@@ -167,6 +167,12 @@ internal type LLVMTargetMachineOptionsRef =
 extern type LLVMOpaqueTargetMachine;
 internal type LLVMTargetMachineRef = *raw mut LLVMOpaqueTargetMachine;
 
+/// C `struct LLVMOpaquePassBuilderOptions *`, the owned New Pass Manager
+/// options handle.
+extern type LLVMOpaquePassBuilderOptions;
+internal type LLVMPassBuilderOptionsRef =
+  *raw mut LLVMOpaquePassBuilderOptions;
+
 /// C `LLVMCodeGenOptLevel`, an enum whose values fit in 32 bits.
 internal type LLVMCodeGenOptLevel = c_uint;
 
